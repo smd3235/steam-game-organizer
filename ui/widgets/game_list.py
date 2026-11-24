@@ -19,7 +19,7 @@ class GameList(ctk.CTkFrame):
         self.auto_scroll = False
         hdr = CTkFrame(self, fg_color=BG)
         hdr.pack(fill="x", pady=(0, 7))
-        CTkLabel(hdr, text="GAME QUEUE TEST", fg_color=ACCENT_HI, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold")).pack(side="left")
+        CTkLabel(hdr, text="GAME QUEUE", fg_color=ACCENT_HI, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold")).pack(side="left")
         self.count = CTkLabel(hdr, text="0", fg_color=MUTED, text_color=MUTED, font=("TkDefaultFont", 8, "bold"))
         self.count.pack(side="right")
         wrap = CTkFrame(self, fg_color=BG)

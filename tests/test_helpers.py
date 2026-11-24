@@ -299,7 +299,7 @@ def _labels(widget) -> list:
     for child in widget.winfo_children():
         try:
             found.append(str(child.cget("text")))
-        except tk.TclError:
+        except (tk.TclError, ValueError):
             pass
         found.extend(_labels(child))
     return found

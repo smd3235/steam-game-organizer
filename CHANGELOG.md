@@ -23,6 +23,18 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-11-24 — feat: Overhaul UI for functional CustomTkinter screens
+- ui/main_window.py: Fixed nav buttons packed twice (double pack() call broke layout); removed dead pack call.
+- ui/review_view.py: Rebuilt on GameList/GameCard widgets that were built but never wired in during the CustomTkinter migration. Replaced CTkTextbox game queue with a real GameList of GameCards. Wired MetadataPanel and CategoryEvidencePanel into the detail pane. Implemented Accept / Skip / Wrong Match / Use All Suggestions / Approve All Verified / Continue to Organization buttons. Added per-game status badge and title/category edit row.
+- ui/scan_view.py: Wired all progress callbacks (discovery, repair, verification, artwork) to show live telemetry in the activity feed and current-file label instead of being no-ops. Added Path import.
+- ui/organize_view.py: Added Start Organize / Stop Run buttons and a Preview Only toggle. Plan list shows accepted games with category, size, and artwork status. Live work panel renders per-file stage timeline and feed during runs.
+- ui/done_view.py: Rebuilt to show a real run summary: headline with converted/rebuilt/skipped/failed counts, per-archive results list with conversion badges and byte savings, facts rail (undo count, library root, free space), and Undo / Open Library / Scan Again / Scan + Artwork buttons.
+- ui/widgets/game_list.py: Fixed leftover "GAME QUEUE TEST" header text → "GAME QUEUE".
+- tests/test_helpers.py: _labels() now catches ValueError (CTkFrame cget("text")) in addition to tk.TclError.
+- tests/test_the_populated_review_screen_tests.py: Updated to new ReviewView structure (evidence panel, status badge, accept/skip/wrong-match/use-all/approve-all actions).
+- tests/test_the_app_stops_reporting_work_it_did_not_do.py: DoneView._paint_facts() now accepts optional durations/copies/notes args for backward compatibility with existing tests.
+- DoneView.summary restored as headline label; _paint_facts() signature kept compatible.
+
 ### 2026-11-24 — fix: Isolate GUI tests that corrupt Tkinter state when run in a batch
 - tests/conftest.py: New file — deselects @pytest.mark.isolated tests by default; use --run-isolated to include them (run each file alone). Tkinter state on Windows corrupts when multiple tk.Tk() roots are created and destroyed in one process.
 - tests/pytest.ini: Added isolated marker definition.

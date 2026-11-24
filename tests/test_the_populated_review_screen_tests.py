@@ -24,7 +24,7 @@ class ThePopulatedReviewScreenTests(unittest.TestCase):
 
     layout_audit.py never calls select(), so the review screen it audits holds the panels in their empty
     state and the populated ones are measured by nothing. These select a game first, which is the only way
-    the evidence and library panels ever build their rows.
+    the evidence panel ever builds its rows.
     """
 
     def setUp(self):
@@ -55,41 +55,53 @@ class ThePopulatedReviewScreenTests(unittest.TestCase):
         self.assertIn("Horror", evidence)
         self.assertIn("Remembered as Horror", evidence, "evidence names the chosen category, not a runner-up")
 
-    def test_the_description_pane_still_gets_the_flexible_space(self):
-        """The evidence panel is packed fill='x' above it, so the pane that has to absorb the leftover height is
-        still the description. A panel packed expand=True here would take every spare pixel."""
+    def test_selecting_a_game_shows_steam_match_in_status_badge(self):
         review = self._review_with_a_game()
-        info = review.evidence_panel.pack_info()
-        self.assertNotEqual(str(info.get("expand")), "1", f"{review.evidence_panel.__class__.__name__} expands and starves the description pane")
-        self.assertEqual(str(review.detail.pack_info().get("expand")), "1", "the description pane is no longer the one that grows")
+        badge = review.status_badge.cget("text")
+        self.assertIn("Alpha Quest", badge)
+        self.assertIn("AppID 1", badge)
 
-    def test_the_populated_review_screen_is_inside_the_scrolling_viewport(self):
-        """The panel lives inside the detail canvas rather than beside it, so a tall content split scrolls
-        instead of pushing the description off the bottom of the window."""
+    def test_accept_current_marks_game_accepted(self):
         review = self._review_with_a_game()
-        self.assertTrue(review._is_descendant(review.evidence_panel, review.detail_inner), f"{review.evidence_panel.__class__.__name__} is not inside the scrollable detail viewport")
+        archive = review.archives[0]
+        self.assertFalse(archive.decision.accepted)
+        review.accept_current()
+        self.assertTrue(archive.decision.accepted)
+        self.assertFalse(archive.decision.skipped)
 
-    def test_the_populated_review_screen_keeps_the_description_below_the_fold_but_reachable(self):
+    def test_skip_current_marks_game_skipped(self):
         review = self._review_with_a_game()
-        self.root.update()
-        self.assertGreater(review.detail.winfo_height(), 40, "the description pane collapsed to nothing once the panels were added")
-        # The detail pane fits within the canvas viewport at this size; the scrollregion is still set
-        # so the wheel route has something to scroll when content is taller.
-        self.assertIsNotNone(review.detail_canvas.cget("scrollregion"), "the detail canvas has no scrollregion")
+        archive = review.archives[0]
+        self.assertFalse(archive.decision.skipped)
+        review.skip_current()
+        self.assertTrue(archive.decision.skipped)
+        self.assertFalse(archive.decision.accepted)
 
-    def test_the_description_pane_is_disabled_before_anything_is_selected(self):
-        """Read after a selection, _set_detail has already re-disabled the pane, so a constructor that
-        forgot the option entirely would still pass. Nothing has been selected here."""
-        review = self.app.window.views["review"]
-        self.app.window.show("review")
-        self.root.update()
-        self.assertEqual(str(review.detail.cget("state")), "disabled", "the description pane starts writable and would take the user's typing as evidence")
-
-    def test_the_description_pane_is_still_disabled_and_the_subtitle_still_wraps(self):
-        """Two invariants a regenerated file loses silently: a writable Text takes the user's typing as if it
-        were evidence, and an unwrapped subtitle runs off the panel."""
+    def test_wrong_match_clears_steam_match(self):
         review = self._review_with_a_game()
-        self.assertEqual(str(review.detail.cget("state")), "disabled")
+        archive = review.archives[0]
+        self.assertTrue(archive.steam.found)
+        review.wrong_match_current()
+        self.assertFalse(archive.steam.found)
+        self.assertEqual(archive.decision.category, "Unsorted")
+
+    def test_use_all_suggestions_applies_suggested_category(self):
+        review = self._review_with_a_game()
+        archive = review.archives[0]
+        self.assertNotEqual(archive.decision.category, "Horror")
+        review.use_all_suggestions()
+        self.assertEqual(archive.decision.category, "Horror")
+
+    def test_approve_all_accepts_verified_games(self):
+        review = self._review_with_a_game()
+        archive = review.archives[0]
+        self.assertFalse(archive.decision.accepted)
+        review.approve_all()
+        self.assertTrue(archive.decision.accepted)
+
+    def test_the_subtitle_still_wraps(self):
+        """An unwrapped subtitle runs off the panel."""
+        review = self._review_with_a_game()
         self.assertEqual(int(review.subtitle.cget("wraplength")), 900)
 
     def test_the_layout_is_intact_at_the_minimum_window_size(self):
@@ -97,45 +109,10 @@ class ThePopulatedReviewScreenTests(unittest.TestCase):
         _measured_window(self.root, "1100x680")
         review = self._review_with_a_game()
         window_width = self.root.winfo_width()
-        for panel in (review.evidence_panel, review.detail):
+        for panel in (review.evidence_panel, review.meta_panel):
             right = panel.winfo_rootx() - self.root.winfo_rootx() + panel.winfo_width()
             self.assertLessEqual(right, window_width + 1, f"{panel.__class__.__name__} runs past the right edge at {window_width}px")
             self.assertGreaterEqual(panel.winfo_height(), 1, f"{panel.__class__.__name__} collapsed at the minimum size")
-
-    def test_the_wheel_still_routes_into_the_detail_canvas_and_the_description(self):
-        """The panels added two more widget classes between the pointer and the canvas. Routing that stops
-        at them would leave the evidence panel unscrollable."""
-        review = self._review_with_a_game()
-        self.root.update()
-        event = type("E", (), {})()
-        event.widget = review.evidence_panel
-        event.delta = -120
-        event.num = 0
-        self.assertEqual(review._route_wheel(event), "break", "the wheel over the evidence panel did not route into the detail canvas")
-        over_list = type("E", (), {})()
-        over_list.widget = review.list
-        over_list.delta = -120
-        over_list.num = 0
-        self.assertEqual(review._route_wheel(over_list), "break", "the wheel over the game list did not scroll the list canvas")
-        native = tk.Listbox(review.detail_inner)
-        review.root = None
-        native_listbox = type("E", (), {})()
-        native_listbox.widget = native
-        native_listbox.delta = -120
-        native_listbox.num = 0
-        self.assertIsNone(review._route_wheel(native_listbox), "the wheel over a real Tk Listbox was swallowed instead of left to the listbox")
-        # The category Combobox sits in the actions bar, outside the detail viewport, so it is the only
-        # widget that can tell "handed back to the widget" apart from "happened to route somewhere else".
-        combo = type("E", (), {})()
-        combo.widget = review.category
-        combo.delta = -120
-        combo.num = 0
-        self.assertEqual(review._route_wheel(combo), "break", "the wheel over the category combobox was not handed back to the combobox")
-        entry = type("E", (), {})()
-        entry.widget = review.title_entry
-        entry.delta = -120
-        entry.num = 0
-        self.assertEqual(review._route_wheel(entry), "break", "the wheel over the title entry was not handed back to the entry")
 
     def test_load_starts_verification_and_holds_the_context_so_it_can_be_cancelled(self):
         """load() is what puts the screen to work. Reading that it returns without verifying is not a

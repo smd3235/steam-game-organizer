@@ -12,6 +12,7 @@ from __future__ import annotations
 import customtkinter as ctk
 import tkinter as tk
 import threading
+from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.parse import urlparse
 from .custom_theme import CTkFrame, CTkLabel, CTkButton, CTkTextbox, CTkCheckBox, CTkProgressBar, panel
@@ -281,30 +282,106 @@ class ScanView(ctk.CTkFrame):
         self.activity.see("end")
         self.activity.configure(state="disabled")
 
+    # ------------------------------------------------------------------ live telemetry from the run
+    # These are the sinks MainWindow pumps during a scan. Discovery, repair,
+    # verification and artwork each report on their own cadence, and every line
+    # lands in the activity feed so the user can see what the run is actually
+    # doing instead of watching a frozen progress bar.
+
+    def progress_update(self, *event):
+        """Discovery progress: seven positional values (candidates, index, total,
+        total_size, supported, skipped, path). Rendered as a feed line and a
+        live 'current file' label."""
+        if not event:
+            return
+        candidates, index, total, total_size, supported, skipped, path = event[:7]
+        name = str(Path(path).name) if path else ""
+        msg = f"Discovered {index} of {total}  •  {supported} supported  •  {skipped} skipped"
+        if name:
+            msg += f"  •  {name}"
+        self._feed(msg)
+        self.current.configure(text=f"Discovering: {name}" if name else "Discovering…")
+        try:
+            self.progress.set((index / total) if total else 0)
+        except tk.TclError:
+            pass
+
+    def repair_update(self, event):
+        """Conversion-repair progress: a structured dict with stage, message, and
+        optional index/total/file/game. Rendered into the feed and the current label."""
+        stage = event.get("stage", "")
+        message = event.get("message", "")
+        index = event.get("index", 0)
+        total = event.get("total", 0)
+        file = event.get("file", "")
+        game = event.get("game", "")
+        if message:
+            prefix = f"[{index} of {total}] " if total else ""
+            self._feed(f"Repair {stage}: {prefix}{message}")
+        if file:
+            self.current.configure(text=f"Repairing: {file}")
+        elif game:
+            self.current.configure(text=f"Repairing: {game}")
+        try:
+            if total:
+                self.progress.set(index / total)
+        except tk.TclError:
+            pass
+
+    def artwork_update(self, index, total, archive, asset_event):
+        """Artwork download progress: one line per asset event, plus the current
+        archive being processed."""
+        message = asset_event.get("message", "") if isinstance(asset_event, dict) else str(asset_event)
+        name = getattr(archive, "display_name", None) or str(archive.path.name)
+        if message:
+            self._feed(f"Artwork [{index} of {total}] {name}: {message}")
+        self.current.configure(text=f"Artwork: {name}")
+        try:
+            if total:
+                self.progress.set(index / total)
+        except tk.TclError:
+            pass
+
+    def verification_update(self, index, total, archive, steam_match):
+        """Steam verification progress: one line per archive with the match result."""
+        name = getattr(archive, "display_name", None) or str(archive.path.name)
+        steam = getattr(archive, "steam", None)
+        if steam and steam.found:
+            self._feed(f"Verified [{index} of {total}] {name} → {steam.name} (AppID {steam.appid})")
+        else:
+            self._feed(f"Verified [{index} of {total}] {name} → no Steam match")
+        self.current.configure(text=f"Verifying: {name}")
+        try:
+            if total:
+                self.progress.set(index / total)
+        except tk.TclError:
+            pass
+
+    def finish_artwork_scan(self, archives):
+        """Called when a quick artwork scan finishes. Marks the artwork phase done
+        and reports the count."""
+        self.timeline.done("artwork")
+        count = len(archives or [])
+        self._feed(f"Artwork scan complete — {count} archive(s) processed")
+        self.current.configure(text=f"Artwork scan complete — {count} archive(s)")
+        try:
+            self.progress.set(1.0)
+        except tk.TclError:
+            pass
+
     def set_elapsed(self, text):
         if self.current == "scan":
             self.current.configure(text=f"RUNNING  •  {text}")
 
-    # ------------------------------------------------------------------ callbacks MainWindow wires to
-    # These are lightweight sinks for the telemetry MainWindow pumps during a run. The scan panel renders
-    # what it can (phase timeline, activity feed) and swallows the rest so a run never crashes on a callback
-    # the view does not implement.
-
-    def progress_update(self, *event):
-        pass
-
-    def repair_update(self, event):
-        pass
-
-    def artwork_update(self, index, total, archive, asset_event):
-        pass
-
-    def verification_update(self, index, total, archive, steam_match):
-        pass
-
-    def finish_artwork_scan(self, archives):
-        pass
-
     def set_result(self, result):
         """Keep the last scan result so MainWindow can hand it to Review/Done after verification."""
         self.scan_result = result
+        archives = list(getattr(result, "archives", []) or [])
+        total = len(archives)
+        matched = sum(1 for a in archives if getattr(a.steam, "found", False))
+        self._feed(f"Scan complete — {total} archive(s) found, {matched} matched on Steam")
+        self.current.configure(text=f"Scan complete — {total} archive(s)")
+        try:
+            self.progress.set(1.0)
+        except tk.TclError:
+            pass

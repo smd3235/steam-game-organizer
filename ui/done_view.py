@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import customtkinter as ctk
 import shutil
-from .custom_theme import CTkLabel, panel
-from .theme import BG, CYAN, GREEN, MUTED, ORANGE, PANEL, RED, TEXT, human_size
+from .custom_theme import CTkLabel, CTkButton, CTkTextbox, panel
+from .theme import ACCENT_HI, ACCENT_HOVER, BG, CYAN, DANGER, DANGER_HOVER, DANGER_TEXT, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, human_size
 
 # Outcome styling for the run report. Failures are the loudest thing on the screen on purpose: they are the
 # only rows the user has to act on, so they must never be scrolled past unnoticed.
@@ -62,6 +62,13 @@ def _saved_label(note):
     return ""
 
 
+# 2026-11-24: rebuilt DoneView so it actually shows the run outcome. The old screen held only a single
+# summary label ("X artwork copied") and _paint_facts referenced a self.facts dict that was never built,
+# so the Done screen was effectively blank. This version renders a facts rail (undo count, library,
+# free space) plus a per-archive results list with conversion badges, and wires Undo / Open Library /
+# Scan Again.
+
+
 class DoneView(ctk.CTkFrame):
     def __init__(self, parent, on_scan, on_undo=None, on_open_library=None, state=None, rollback=None, config=None, on_scan_artwork=None):
         super().__init__(parent, fg_color=BG)
@@ -80,29 +87,92 @@ class DoneView(ctk.CTkFrame):
         # previous directory and report the previous volume's free space for the rest of the session.
         self.rollback = rollback
         self.config = config
+        self.on_scan_artwork = on_scan_artwork
         self.columnconfigure(0, weight=1)
         self.rowconfigure(3, weight=1)
         CTkLabel(self, text="DONE", fg_color=PANEL, text_color=GREEN, font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="w")
         CTkLabel(self, text="Run complete", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 24, "bold")).grid(row=1, column=0, sticky="nw")
-        self.card = panel(self)
-        self.summary = CTkLabel(self, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 10))
+        self.summary = CTkLabel(self, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 10), anchor="w")
         self.summary.grid(row=2, column=0, sticky="w", padx=14, pady=(10, 0))
 
-    def show(self, games):
-        """Render the done summary: how many artwork files this run copied into game folders.
+        # Facts rail: undo count, library root, free space.
+        facts = panel(self)
+        facts.grid(row=3, column=0, sticky="ew", padx=14, pady=(8, 4))
+        facts.columnconfigure(1, weight=1)
+        facts.columnconfigure(3, weight=1)
+        facts.columnconfigure(5, weight=1)
+        self.facts = {}
+        for col, (key, label_text) in enumerate([
+            ("undo", "Moves to undo:"),
+            ("where", "Library:"),
+            ("free", "Free space:"),
+        ]):
+            ct = col * 2
+            CTkLabel(facts, text=label_text.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8, "bold")).grid(row=0, column=ct, sticky="w", padx=(14, 6))
+            val = CTkLabel(facts, text="—", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 9), anchor="w")
+            val.grid(row=0, column=ct + 1, sticky="w", padx=(0, 14))
+            self.facts[key] = val
 
-        Artwork arrives either as a primary image or as downloaded assets (header_image, capsule_image,
-        ...). `ArtworkResult.files()` returns every image that is really on disk, so a game whose primary
-        is empty but whose assets were downloaded is still counted as having artwork.
-        """
-        count = 0
-        for game in games or []:
+        # Results list: one row per archive with its conversion badge.
+        self.result_list = CTkTextbox(self, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 9), corner_radius=6, border_width=0, height=10)
+        self.result_list.grid(row=4, column=0, sticky="nsew", padx=14, pady=(0, 8))
+        self.result_list.configure(state="disabled")
+
+        # Action bar.
+        actions = panel(self)
+        actions.grid(row=5, column=0, sticky="ew", padx=14, pady=(0, 14))
+        actions.columnconfigure(0, weight=1)
+
+        self.undo_btn = CTkButton(actions, text="Undo Organization", command=self._undo, fg_color=DANGER, text_color=DANGER_TEXT,
+            font=("TkDefaultFont", 9, "bold"), hover_color=DANGER_HOVER, height=32, width=120, state="disabled", cursor="hand2")
+        self.undo_btn.pack(side="left", padx=(0, 8))
+
+        CTkButton(actions, text="Open Library", command=self._open_library, fg_color=PANEL2, text_color=TEXT,
+            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32, width=100, cursor="hand2").pack(side="left", padx=(0, 8))
+
+        CTkButton(actions, text="Scan Again", command=self.on_scan, fg_color=ACCENT_HI, text_color=TEXT,
+            font=("TkDefaultFont", 9), hover_color=ACCENT_HOVER, height=32, width=100, cursor="hand2").pack(side="left", padx=(0, 8))
+
+        if self.on_scan_artwork is not None:
+            CTkButton(actions, text="Scan + Artwork", command=self.on_scan_artwork, fg_color=PANEL2, text_color=TEXT,
+                font=("TkDefaultFont", 9), hover_color=PANEL3, height=32, width=110, cursor="hand2").pack(side="left")
+
+    def show(self, games):
+        """Render the done summary: per-archive conversion results with badges, plus the facts rail."""
+        self._paint_facts()
+        games = list(games or [])
+        total = len(games)
+        converted = sum(1 for g in games if getattr(getattr(g, "conversion", None), "status", "") == "converted")
+        rebuilt = sum(1 for g in games if getattr(getattr(g, "conversion", None), "status", "") == "rebuilt")
+        skipped = sum(1 for g in games if getattr(getattr(g, "conversion", None), "status", "") == "skipped")
+        failed = sum(1 for g in games if getattr(getattr(g, "conversion", None), "status", "") == "failed")
+        not_needed = sum(1 for g in games if getattr(getattr(g, "conversion", None), "status", "") == "not_needed")
+        artwork_count = 0
+        for game in games:
             artwork = getattr(game, "artwork", None)
             if artwork is not None:
-                count += len(artwork.files())
-        self.summary.configure(text=f"{count} artwork copied")
+                artwork_count += len(artwork.files())
 
-    def _paint_facts(self, durations, copies, notes):
+        lines = [
+            f"Run complete — {total} game(s) organized: {converted} converted, {rebuilt} rebuilt, {skipped} skipped, {not_needed} already correct",
+            f"{failed} failed, {artwork_count} artwork file(s) copied.",
+            "",
+        ]
+        self.summary.configure(text=lines[0] + " " + f"{failed} failed, {artwork_count} artwork copied.")
+        for game in games:
+            note = getattr(game, "conversion", None)
+            status = getattr(note, "status", "pending") if note else "pending"
+            label, color = badge_for(status)
+            name = getattr(game, "display_name", None) or str(game.path.name)
+            saved = _saved_label(note) if note else ""
+            line = f"{name}  •  {label}" + (f"  —  {saved}" if saved else "")
+            lines.append(line)
+        self.result_list.configure(state="normal")
+        self.result_list.delete("1.0", "end")
+        self.result_list.insert("end", "\n".join(lines))
+        self.result_list.configure(state="disabled")
+
+    def _paint_facts(self, durations=None, copies=None, notes=None):
         """Paint the RUN FACTS rail from the run's real outputs, never from a stale state snapshot."""
         pending = 0
         rollback = getattr(self, "rollback", None)
@@ -124,3 +194,11 @@ class DoneView(ctk.CTkFrame):
         else:
             self.facts["where"].configure(text="—")
             self.facts["free"].configure(text="—")
+
+    def _undo(self):
+        if self.on_undo is not None:
+            self.on_undo()
+
+    def _open_library(self):
+        if self.on_open_library is not None:
+            self.on_open_library()
