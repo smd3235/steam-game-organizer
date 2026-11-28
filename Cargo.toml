@@ -47,6 +47,8 @@ rfd = "0.18.0"
 
 # Image processing for OCR screenshot preprocessing (grayscale, threshold, contrast, upscale)
 image = "0.25"
+# Imageproc for drawing text and shapes on CPU-rendered UI diagrams
+imageproc = "0.24"
 
 # SHA-256 for config hash verification
 sha2 = "0.10"

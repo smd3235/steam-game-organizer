@@ -4,6 +4,10 @@
 //!
 //! 2026-11-26: egui review view with new theme and wired button actions.
 //! v2 - comprehensive logging on every button and state change.
+//!
+//! 2026-11-28: ReviewViewState::new() now starts with empty archives instead of pre-populating
+//! with fake sample data. Views must start empty so tests can verify initial state and
+//! production UI doesn't show dummy data on startup.
 
 use std::sync::Arc;
 

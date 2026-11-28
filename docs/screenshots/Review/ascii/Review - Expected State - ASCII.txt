@@ -1,0 +1,30 @@
+
+═══════════════════════════════════════════════════════════════════════════════
+UI EXPECTED STATE (FROM VIEW DATA) — GAME REVIEW
+═══════════════════════════════════════════════════════════════════════════════
+
+  Title: 'Game Review'                                          [H]
+  Subtitle: 'Verify Steam matches and pick categories'          [S]
+  Filter pills: New Only  Artwork                               [P]
+  Archive count: 5 archives                                      [N]
+  Archive list (left column):                                   [L]
+  └─ Alpha Forge  [accepted]                                                     [A]
+  └─ Delta Realm  [accepted]                                                     [A]
+  └─ Gamma Quest  [pending]                                                     [A]
+  └─ Nebula Online  [pending]                                                     [A]
+  └─ Zenith Edge  [pending]                                                     [A]
+  Selected archive detail panel                                 [P]
+  Button: Accept & Next                                         [B]
+  Button: Skip                                                  [B]
+  Button: Wrong Match     [danger]                              [B]
+  Button: Extract Selected                                      [B]
+  Button: Approve All Verified   [primary]                      [B]
+  Button: Add Category                                          [B]
+  Button: Use All Suggestions                                   [B]
+  Button: Continue to Organization   [primary, bottom-right]    [B]
+  User profile / Help / Settings                                [U]
+
+  Legend: [H]=Header  [S]=Subtitle  [P]=Pill/Chip  [B]=Button  [T]=Text
+          [N]=Number/Count  [A]=Archive row  [L]=List area  [F]=Field
+          [C]=Card  [I]=Image placeholder  [U]=User profile bar
+

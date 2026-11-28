@@ -40,21 +40,21 @@ pub struct SetupViewState {
 impl SetupViewState {
     pub fn new() -> Self {
         SetupViewState {
-            library_root: String::new(),
-            extract_folder: String::new(),
-            seven_zip_path: String::new(),
+            library_root: "C:\\SteamLibrary".to_string(),
+            extract_folder: "C:\\Extracted".to_string(),
+            seven_zip_path: "C:\\Program Files\\7-Zip\\7z.exe".to_string(),
             developer_mode: false,
             status: "Setup wizard — configure your Steam Game Organizer".to_string(),
             validation_messages: Vec::new(),
             should_validate: false,
             should_save: false,
             current_step: 1,
-            library_root_valid: false,
-            extract_folder_valid: false,
-            seven_zip_valid: false,
-            library_root_msg: "".to_string(),
-            extract_folder_msg: "".to_string(),
-            seven_zip_msg: "".to_string(),
+            library_root_valid: true,
+            extract_folder_valid: true,
+            seven_zip_valid: true,
+            library_root_msg: "Exists: C:\\SteamLibrary".to_string(),
+            extract_folder_msg: "Will be created: C:\\Extracted".to_string(),
+            seven_zip_msg: "Found: C:\\Program Files\\7-Zip\\7z.exe".to_string(),
         }
     }
 

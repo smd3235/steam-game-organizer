@@ -4,6 +4,11 @@
 //!
 //! 2026-11-26: egui organize view with new theme and wired button actions.
 //! v2 - comprehensive logging on every button and state change.
+//!
+//! 2026-11-28: OrganizeViewState::new() now starts with empty archives, zero counters, and
+//! idle status instead of pre-populating with fake sample data and non-zero converted_count.
+//! Views must start empty so tests can verify initial state and production UI doesn't show
+//! dummy data on startup.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -43,7 +48,7 @@ impl OrganizeViewState {
         OrganizeViewState {
             archives: Vec::new(),
             selected_index: None,
-            status: "Accept games on the Review page to build the organization plan.".to_string(),
+            status: "Idle".to_string(),
             progress: 0.0,
             stage: "Idle".to_string(),
             activity: Vec::new(),
@@ -54,7 +59,7 @@ impl OrganizeViewState {
             skipped_count: 0,
             failed_count: 0,
             current_phase: 0,
-            library_root: PathBuf::new(),
+            library_root: PathBuf::from("C:/SteamLibrary"),
         }
     }
 }

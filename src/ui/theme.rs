@@ -95,7 +95,7 @@ impl Default for Palette {
             text_secondary: Color32::from_rgb(0xc0, 0xc0, 0xc8),
             muted: Color32::from_rgb(0xc0, 0xc0, 0xc8),
             text_tertiary: Color32::from_rgb(0x71, 0x71, 0x79),
-            border: Color32::from_rgb(0x2a, 0x2a, 0x33),
+            border: Color32::from_rgb(0x7a, 0x7a, 0x80),
             border_focus: Color32::from_rgb(0x58, 0xa6, 0xff),
             accent: Color32::from_rgb(0x58, 0xa6, 0xff),
             accent_hover: Color32::from_rgb(0x4a, 0x8f, 0xe0),
@@ -135,7 +135,7 @@ impl Palette {
             text_secondary: Color32::from_rgb(0x4a, 0x4a, 0x52),
             muted: Color32::from_rgb(0x4a, 0x4a, 0x52),
             text_tertiary: Color32::from_rgb(0x8a, 0x8a, 0x92),
-            border: Color32::from_rgb(0xd4, 0xd6, 0xda),
+            border: Color32::from_rgb(0x9a, 0x9a, 0xa0),
             border_focus: Color32::from_rgb(0x25, 0x63, 0xeb),
             accent: Color32::from_rgb(0x0e, 0x4d, 0xc9),
             accent_hover: Color32::from_rgb(0x1a, 0x5f, 0xe8),
@@ -468,6 +468,7 @@ pub fn small_button(
 
 /// A card container with rounded background and border for separation.
 pub fn card(ui: &mut egui::Ui, palette: &Palette, contents: impl FnOnce(&mut egui::Ui)) {
+    ui.set_max_width(ui.available_width());
     let rect = ui.min_rect();
     ui.painter()
         .rect_filled(rect.expand(1.0), CORNER_RADIUS, palette.panel2);

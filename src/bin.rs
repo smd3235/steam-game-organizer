@@ -3,6 +3,11 @@
 //!
 //! 2026-11-26: Wired real AppLogger with panic hooks, HH:MM:SS timestamps, and watchdog into GUI path.
 //! Fixed `uri` default_value bug that forced headless CLI path instead of GUI.
+//!
+//! 2026-11-28: Fixed mock_mode propagation — `Arc::make_mut(&mut config).mock_mode = args.mock;`
+//! ensures MainWindow receives the same mock_mode setting as Application, so mock archives
+//! are populated into scan view state and all downstream views (Review, Organize, Artwork,
+//! Done) show content instead of empty states in screenshots.
 
 use clap::Parser;
 use std::path::{Path, PathBuf};
@@ -372,7 +377,7 @@ fn main() {
     let project_root = resolve_project_root();
 
     // Create config from project root
-    let config = Arc::new(AppConfig::new(project_root.as_path()));
+    let mut config = Arc::new(AppConfig::new(project_root.as_path()));
 
     // Create a timestamped log file under logs/ with HH:MM:SS timestamps
     let log_dir = project_root.join("logs");
@@ -413,6 +418,9 @@ fn main() {
         &args.scenario,
     );
     app.controller.set_config(Arc::clone(&config));
+
+    // Ensure MainWindow receives the same mock_mode setting as Application
+    Arc::make_mut(&mut config).mock_mode = args.mock;
 
     let logger_for_shutdown = Arc::clone(&logger);
 

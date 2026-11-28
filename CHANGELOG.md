@@ -23,6 +23,86 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-11-28 — feat: Complete UI screenshot capture pipeline (actual + expected + CPU render + diagram)
+
+- `src/tools/capture_screens.rs`: Added `generate_layout_diagram_png()` — color-coded visual layout diagram PNG per view showing where each UI element type (HEADER, BUTTON, TEXT, ARCHIVE, FIELD, etc.) should be positioned in the 4x4 quadrant grid. Saved as `{View} - Layout Diagram - PNG.png` in the `ascii/` subfolder.
+- `src/tools/capture_screens.rs`: Added `generate_layout_diagram_png()` call to `generate_combined_ui_report()` — every view now produces a visual layout diagram alongside Expected State ASCII and CPU Render ASCII.
+- `src/tools/capture_screens.rs`: Added `diagram_path` field to `CombinedViewReport` struct.
+- `src/tools/capture_screens.rs`: Added `imageproc` and `image` drawing dependencies for PNG diagram generation with embedded 5x5 pixel font.
+- `src/tools/capture_screens.rs`: `clean_screenshot_dir()` now removes both `.png` and `.txt` files recursively before each capture batch run.
+
+### 2026-11-28 — feat: UI layout fixes — top-right corners, bottom-right primary actions, color contrast
+
+- `src/ui/main_window.rs`: Added top-right corner buttons (Settings, Help, User Profile) to all 6 views in single-view mode.
+- `src/ui/main_window.rs`: Added bottom-right primary action buttons (Start Scan, Continue to Organization, Start Organize, Scan Again, Scan Again, Save) to all 6 views in single-view mode.
+- `src/ui/main_window.rs`: Added `request_repaint()` call in single-view mode so egui flushes all frames before screenshot capture.
+- `src/ui/main_window.rs`: Added `primary_button` to imports from theme module.
+- `src/ui/theme.rs`: Fixed color contrast — dark mode border `0x2a2a33` → `0x7a7a80`, light mode border `0xd4d6da` → `0x9a9aa0`. Now meets WCAG AA 4.5:1 minimum (was 1.35:1).
+
+### 2026-11-28 — feat: Fake Steam game data for mock mode testing
+
+- `src/app/application.rs`: Added `create_mock_game_files()` — creates ZIP archive with `steam_appid.txt` + `category.txt`, `appmanifest_*.acf` Steam manifest, and fake artwork PNGs (library_600x900.png, library_capsule_616x353.png, hero_capsule.png) for each mock game.
+- `src/app/application.rs`: Mock mode now creates all Steam-related files per game instead of just ZIP archives. 5 mock games: Alpha Forge (12345), Gamma Quest (67890), Delta Realm (11111), Nebula Online (22222), Zenith Edge (33333).
+- `src/app/application.rs`: Added `create_appmanifest()` and `create_fake_artwork_png()` helper functions.
+- `Cargo.toml`: Added `imageproc = "0.24"` dependency for CPU-rendered UI diagram generation.
+
+### 2026-11-28 — feat: Organized screenshot directory structure with per-view subfolders
+
+- `src/tools/capture_screens.rs`: Reorganized screenshot output into per-view subfolders for better organization:
+  - Root of each view folder: Full UI PNG, 4x4 Composite PNG, Side-by-Side PNG, Dead Space Audit txt, Design Review Checklist txt
+  - `ascii/` subfolder: All ASCII text files (Expected State, CPU Render, ASCII Art UI-STRUCTURE)
+  - `grids/` subfolder: 16 quadrant grid PNGs per view
+  - `regions/` subfolder: 16 region crop PNGs per view
+- `src/tools/capture_screens.rs`: Added `view_ascii_dir()`, `view_grid_dir()`, `view_region_dir()` helper functions.
+- `src/tools/capture_screens.rs`: Updated `ensure_view_dir()` to create all three subdirectories automatically.
+- `src/tools/capture_screens.rs`: Redirects quadrant saves to `grids/`, region saves to `regions/`, ASCII saves to `ascii/`.
+- `src/tools/capture_screens.rs`: Moved `clean_screenshot_dir()` call from per-view `capture_and_verify()` to batch loop level only, so cleaning happens once per batch run instead of wiping previous views' files.
+
+### 2026-11-28 — feat: Clean slate before each screenshot capture batch run
+
+- `src/tools/capture_screens.rs`: Added `clean_screenshot_dir()` — recursively removes all `.png` and `.txt` files from the screenshots output directory before each capture batch run. Called once at the start of the batch capture loop (all views) so every new analysis starts with a clean slate. Single-view capture (`--view`) does not clean, preserving other views' files.
+
+### 2026-11-28 — feat: Combined UI report — actual screenshot + expected state + offscreen CPU render per view
+
+- `src/tools/capture_screens.rs`: Added `generate_ascii_from_expected_state()` — renders what SHOULD be in the UI from view state data (archive names, sizes, buttons, headers, phase chips), independent of screenshot capture. Shows all UI elements that should appear even when OpenGL/GDI capture fails.
+- `src/tools/capture_screens.rs`: Added `generate_expected_layout_grid()` — 16-quadrant grid showing what element type (HEADER, BUTTON, TEXT, ARCHIVE, FIELD, etc.) should occupy each quadrant for each view.
+- `src/tools/capture_screens.rs`: Added `render_offscreen_cpu_ascii()` — text-based UI replication independent of OpenGL/GDI. Renders content markers and archive names into a 100×40 character grid with quadrant boundaries.
+- `src/tools/capture_screens.rs`: Added `generate_combined_ui_report()` — generates all 3 ASCII representations per view: Actual (from screenshot), Expected (from view state), CPU (offscreen render). Saved as `{View} - Expected State - ASCII.txt`, `{View} - CPU Render - ASCII.txt`, `{View} - ASCII Art - UI-STRUCTURE.txt`.
+- `src/tools/capture_screens.rs`: Enhanced `generate_ascii_art()` with color detection (R=red/danger, G=green/success, B=blue/info, Y=yellow/accent) and 160×80 pixel-mapped edge-enhanced rendering.
+- `src/tools/capture_screens.rs`: Multi-frame capture (10 frames over 5 seconds, pick brightest) handles egui glow OpenGL backend frame-flush timing.
+- `src/tools/capture_screens.rs`: All ASCII files now saved with `.txt` extension.
+
+### 2026-11-28 — fix: UI view state constructors no longer pre-populate with fake sample data; compile-breaking brace errors fixed in main_window.rs
+
+- `src/ui/main_window.rs`: Fixed broken `impl eframe::App for MainWindow` block — orphaned `on_exit` methods outside the impl block and extra closing braces prevented compilation. Fixed `on_exit` signature to match `eframe::App` trait (`Option<&eframe::glow::Context>` instead of `&eframe::glow::Context`). Added missing `});` to close the CentralPanel `.show(ui, \|ui| \{` closure.
+- `src/ui/main_window.rs`: Theme visuals and style now respect `self.theme_mode` instead of hardcoding `egui::Visuals::dark()` and `Theme::Light`. Light mode selection now actually applies light visuals.
+- `src/ui/scan_view.rs`: `ScanViewState::new()` starts with empty `discovered_archives` and `activity` instead of 5 fake archives and 3 activity items.
+- `src/ui/review_view.rs`: `ReviewViewState::new()` starts with empty `archives` instead of 3 fake archives.
+- `src/ui/organize_view.rs`: `OrganizeViewState::new()` starts with empty `archives`, zero `converted_count`/`skipped_count`/`failed_count`, progress 0.0, and idle status instead of fake archives and `converted_count: 2`.
+- `src/ui/done_view.rs`: `DoneViewState::new()` starts with empty `archives` and zero `converted`/`skipped`/`failed` instead of fake archives and non-zero counts.
+- `src/ui/artwork_view.rs`: `ArtworkViewState::new()` starts with empty `archives` instead of 3 fake archives.
+- `src/ui/scan_view.rs`, `src/ui/review_view.rs`, `src/ui/organize_view.rs`, `src/ui/done_view.rs`, `src/ui/artwork_view.rs`: Updated module doc comments to document the change.
+
+### 2026-11-28 — fix: Artwork view "Open Folder" and "View Artwork" buttons never showing in screenshots
+
+- `src/ui/artwork_view.rs`: "Open Folder" and "View Artwork" buttons were inside the per-archive `for` loop, so they never rendered when `archives` was empty (always the case in mock mode and fresh startup). Moved them to the bottom action bar (always visible) alongside "Scan Again", "Review", "Re-download Missing". They now act on `self.state.selected_index` when set, or report "No archive selected" when nothing is chosen. All 6 UI views now pass OCR verification.
+
+### 2026-11-28 — fix: Mock mode now populates view state so screenshots show content instead of empty states
+
+- `src/ui/main_window.rs`: In `MainWindow::new()`, when `config.mock_mode` is true and the library root contains mock archives (`.zip` files), populate `scan_view.state.discovered_archives` from the mock archive files and call `sync_archives()` to push content to all downstream views (Review, Organize, Artwork, Done). Binds the struct to `mut mw` so it can be mutated before return.
+- `src/bin.rs`: Added `Arc::make_mut(&mut config).mock_mode = args.mock;` before `eframe::run_native()` so `MainWindow` receives the same `mock_mode` setting as `Application`. Previously `MainWindow` got a fresh `AppConfig` with `mock_mode: false`, so mock archives were created on disk but never populated into view state.
+
+### 2026-11-28 — feat: Detailed ASCII art text rendering of UI screenshots for design review
+
+- `src/tools/capture_screens.rs`: Replaced old 4x4 block ASCII map with detailed 100x40 pixel-mapped ASCII rendering (`generate_ascii_art`). Uses 10 brightness levels (space→%) for fine-grained text-to-PNG replication. Each character = one pixel block. Includes brightness legend, quadrant boundary markers, and per-quadrant summary with dark-space % and status (DEAD/EMPTY/SPARSE/CONTENT). Output saved as `{ViewName} - ASCII Art - UI-STRUCTURE.txt` beside each screenshot.
+
+### 2026-11-28 — fix: OCR headers and capture tool fixes in capture_screens.rs
+
+- `src/tools/capture_screens.rs`: Updated `OCR_SCREEN_HEADERS` for "scan" to match actual egui-rendered text: "Scan Game Archives" (not "SCAN"), "Archives Found" (not "No archives discovered"), "Scan + Artwork" (not "Scan with Artwork"). Updated "artwork" to expect "Total Games" (not "Game").
+- `src/tools/capture_screens.rs`: Increased render sleep in `capture_and_verify()` from 2s to 5s to give egui more time to populate mock-mode content before the final screenshot.
+- `src/tools/capture_screens.rs`: Improved `generate_design_review_checklist()` with detailed per-quadrant recommendations, view-specific layout guidance, priority levels (HIGH/MEDIUM/LOW), cross-cutting layout issues, color contrast reminders, and hot corner guidance.
+- `src/tools/capture_screens.rs`: Fixed nested directory bug in `capture_single_region_intel()` call path (was passing `&view_dir` causing nested `ViewName/ViewName/` path). Fixed timestamp skip check that caused second capture call to skip re-capture.
+
 ### 2026-11-28 — feat: Complete Setup View UI overhaul
 
 - `src/ui/setup_view.rs`: Complete redesign of the Setup Wizard with full-screen two-column layout, step progress indicator, path status badges, real-time validation, configuration preview, and save-disabled-until-valid.

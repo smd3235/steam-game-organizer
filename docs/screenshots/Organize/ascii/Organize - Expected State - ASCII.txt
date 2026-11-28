@@ -1,0 +1,24 @@
+
+═══════════════════════════════════════════════════════════════════════════════
+UI EXPECTED STATE (FROM VIEW DATA) — ORGANIZE ARCHIVES
+═══════════════════════════════════════════════════════════════════════════════
+
+  Title: 'Organize Archives'                                    [H]
+  Subtitle: 'Convert ZIP/RAR to 7z, organize into folders'      [S]
+  Stage indicator: Idle                                         [T]
+  Progress bar: [====================                    ] 0%%                                     [B]
+  Archive count: 5 archives to organize                         [N]
+  Converts/Skipped/Failed stat cards                            [N]
+  └─ Alpha Forge  [converting...]                                        [A]
+  └─ Delta Realm  [converting...]                                        [A]
+  └─ Gamma Quest  [converting...]                                        [A]
+  └─ Nebula Online  [converting...]                                        [A]
+  └─ Zenith Edge  [converting...]                                        [A]
+  Button: Start Organize   [primary]                            [B]
+  Button: Preview Only   [checkbox]                             [B]
+  User profile / Help / Settings                                [U]
+
+  Legend: [H]=Header  [S]=Subtitle  [P]=Pill/Chip  [B]=Button  [T]=Text
+          [N]=Number/Count  [A]=Archive row  [L]=List area  [F]=Field
+          [C]=Card  [I]=Image placeholder  [U]=User profile bar
+

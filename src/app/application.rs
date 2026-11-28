@@ -199,21 +199,24 @@ fn create_mock_archives(lib_root: &Path, populated: bool, logger: &AppLogger) {
             );
             continue;
         }
-        let zip_path = lib_root.join(format!("{}.zip", name));
-        if zip_path.exists() {
-            continue;
-        }
-        // Create a minimal ZIP file with a steam_appid.txt inside
-        match create_zip_with_appid(&zip_path, appid.to_string(), category.to_string(), size) {
-            Ok(_) => {}
+        // Create all Steam-related files: ZIP archive, appmanifest ACF, artwork PNGs
+        match create_mock_game_files(lib_root, name, appid, category, size) {
+            Ok(_) => {
+                logger.info(
+                    "APPLICATION",
+                    &format!(
+                        "MOCK_GAME_CREATED name=[{}] appid=[{}] category=[{}] size=[{}]",
+                        name, appid, category, size
+                    ),
+                    "",
+                );
+            }
             Err(e) => {
                 logger.info(
                     "APPLICATION",
                     &format!(
-                        "MOCK_ARCHIVE_CREATE_FAILED name=[{}] path=[{}] error={}",
-                        name,
-                        zip_path.display(),
-                        e
+                        "MOCK_GAME_CREATE_FAILED name=[{}] error={}",
+                        name, e
                     ),
                     "",
                 );
@@ -221,7 +224,6 @@ fn create_mock_archives(lib_root: &Path, populated: bool, logger: &AppLogger) {
         }
     }
 }
-
 /// Create a ZIP file containing steam_appid.txt and a dummy file of approximate size.
 fn create_zip_with_appid(
     zip_path: &Path,
@@ -234,6 +236,7 @@ fn create_zip_with_appid(
 
     let file = std::fs::File::create(zip_path)?;
     let mut zip = zip::ZipWriter::new(file);
+
     let options: zip::write::FileOptions<'_, '_, ()> =
         FileOptions::default().compression_method(zip::CompressionMethod::Stored);
 
@@ -244,6 +247,65 @@ fn create_zip_with_appid(
     zip.write_all(category.as_bytes())?;
 
     zip.finish()?;
+    Ok(())
+}
+
+/// Create a Steam appmanifest_*.acf file alongside a ZIP archive.
+fn create_appmanifest(lib_root: &Path, appid: &str, name: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let manifest_path = lib_root.join(format!("appmanifest_{}.acf", appid));
+    let content = format!(
+        "\"AppState\"\n{{\n\t\"appid\"\t\t\"{}\"\n\t\"name\"\t\t\"{}\"\n\t\"installed\"\t\"1\"\n}}\n",
+        appid, name
+    );
+    std::fs::write(manifest_path, content)?;
+    Ok(())
+}
+
+/// Create a fake artwork PNG file for a game.
+fn create_fake_artwork_png(
+    lib_root: &Path,
+    game_name: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use image::{RgbaImage, ImageBuffer, Rgba};
+
+    let artwork_dir = lib_root.join("steam_settings").join("artwork");
+    std::fs::create_dir_all(&artwork_dir)?;
+
+    // Create a simple colored PNG with the game's initial letter
+    let mut img: RgbaImage = ImageBuffer::from_pixel(200, 300, Rgba([0x2a, 0x2a, 0x33, 0xff]));
+    let letter = game_name.chars().next().unwrap_or('A');
+    
+    // Draw a simple gradient border
+    for x in 0..200 {
+        for y in 0..300 {
+            if x < 5 || x > 194 || y < 5 || y > 294 {
+                img.put_pixel(x, y, Rgba([0x58, 0xa6, 0xff, 0xff]));
+            }
+        }
+    }
+    
+    img.save(artwork_dir.join(format!("{}-library_600x900.png", game_name)))?;
+    img.save(artwork_dir.join(format!("{}-library_capsule_616x353.png", game_name)))?;
+    img.save(artwork_dir.join(format!("{}-hero_capsule.png", game_name)))?;
+    
+    Ok(())
+}
+
+/// Create all Steam-related metadata files for a mock game: ZIP archive,
+/// appmanifest ACF file, and fake artwork PNGs.
+fn create_mock_game_files(
+    lib_root: &Path,
+    name: &str,
+    appid: &str,
+    category: &str,
+    size: u64,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let zip_path = lib_root.join(format!("{}.zip", name));
+    if !zip_path.exists() {
+        create_zip_with_appid(&zip_path, appid.to_string(), category.to_string(), size)?;
+    }
+    create_appmanifest(lib_root, appid, name)?;
+    create_fake_artwork_png(lib_root, name)?;
     Ok(())
 }
 

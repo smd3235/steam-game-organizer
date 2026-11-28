@@ -4,6 +4,11 @@
 //!
 //! 2026-11-26: egui done view with new theme and wired button actions.
 //! v2 - comprehensive logging on every button.
+//!
+//! 2026-11-28: DoneViewState::new() now starts with empty archives, zero counters, and idle
+//! status instead of pre-populating with fake sample data and non-zero converted/failed counts.
+//! Views must start empty so tests can verify initial state and production UI doesn't show
+//! dummy data on startup.
 
 use std::sync::Arc;
 

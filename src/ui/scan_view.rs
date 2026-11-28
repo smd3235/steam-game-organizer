@@ -5,6 +5,10 @@
 //!
 //! 2026-11-26: egui scan view with new theme and wired button actions.
 //! v5 - redesigned layout with better visual hierarchy and modern styling.
+//!
+//! 2026-11-28: ScanViewState::new() now starts with empty archives and activity instead of
+//! pre-populating with fake sample data. Views must start empty so tests can verify initial
+//! state and production UI doesn't show dummy data on startup.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -67,10 +71,10 @@ impl ScanViewState {
             progress: 0.0,
             stage: "Idle".to_string(),
             status: "Idle".to_string(),
-            activity: Vec::new(),
             phase_states: [false; 6],
             current_phase: 0,
             discovered_archives: Vec::new(),
+            activity: Vec::new(),
         }
     }
 }

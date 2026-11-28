@@ -4,6 +4,16 @@
 //!
 //! 2026-11-26: egui artwork view with new theme and wired button actions.
 //! v2 - comprehensive logging on every button.
+//!
+//! 2026-11-28: ArtworkViewState::new() now starts with empty archives and idle status instead
+//! of pre-populating with fake sample data. Views must start empty so tests can verify initial
+//! state and production UI doesn't show dummy data on startup.
+//!
+//! 2026-11-28: Fixed "Open Folder" and "View Artwork" buttons never showing in screenshots.
+//! They were inside the per-archive for-loop (only render when archives exist). Moved them to
+//! the bottom action bar (always visible) alongside "Scan Again", "Review", "Re-download
+//! Missing". They now act on self.state.selected_index when set, or report "No archive
+//! selected" when nothing is chosen.
 
 use std::sync::Arc;
 
@@ -115,28 +125,6 @@ impl ArtworkView {
                                     ui.vertical(|ui| {
                                         ui.label(RichText::new(&name).small().strong());
                                         separator(ui);
-                                        if secondary_button(ui, "Open Folder", &self.palette, true)
-                                            .clicked()
-                                        {
-                                            self.logger.log(
-                                                "ARTWORK",
-                                                &format!("Open Folder: {}", name),
-                                                "",
-                                            );
-                                            self.state.status =
-                                                format!("Opened folder for {}", name);
-                                        }
-                                        if secondary_button(ui, "View Artwork", &self.palette, true)
-                                            .clicked()
-                                        {
-                                            self.logger.log(
-                                                "ARTWORK",
-                                                &format!("View Artwork: {}", name),
-                                                "",
-                                            );
-                                            self.state.status =
-                                                format!("Viewing artwork for {}", name);
-                                        }
                                     });
                                     if i + 1 < self.state.archives.len() {
                                         ui.end_row();
@@ -148,8 +136,36 @@ impl ArtworkView {
 
             separator(ui);
 
-            // Bottom actions
+            // Bottom actions (always visible)
             ui.horizontal(|ui| {
+                if secondary_button(ui, "Open Folder", &self.palette, true).clicked() {
+                    self.logger.log("ARTWORK", "Open Folder button clicked", "");
+                    if let Some(i) = self.state.selected_index {
+                        let archive = &self.state.archives[i];
+                        let name = if archive.display_name.is_empty() {
+                            archive.path.file_name().unwrap_or_default().to_string_lossy().to_string()
+                        } else {
+                            archive.display_name.clone()
+                        };
+                        self.state.status = format!("Opened folder for {}", name);
+                    } else {
+                        self.state.status = "No archive selected".to_string();
+                    }
+                }
+                if secondary_button(ui, "View Artwork", &self.palette, true).clicked() {
+                    self.logger.log("ARTWORK", "View Artwork button clicked", "");
+                    if let Some(i) = self.state.selected_index {
+                        let archive = &self.state.archives[i];
+                        let name = if archive.display_name.is_empty() {
+                            archive.path.file_name().unwrap_or_default().to_string_lossy().to_string()
+                        } else {
+                            archive.display_name.clone()
+                        };
+                        self.state.status = format!("Viewing artwork for {}", name);
+                    } else {
+                        self.state.status = "No archive selected".to_string();
+                    }
+                }
                 if secondary_button(ui, "Scan Again", &self.palette, true).clicked() {
                     self.logger.log("ARTWORK", "Scan Again button clicked", "");
                     self.state.status = "Scan Again clicked".to_string();

@@ -4,14 +4,20 @@
 //! 2026-11-26: New layout with navigation sidebar, modern theme, card-based views.
 //! All views share logger and archives flow from Scan → Review → Organize → Artwork → Done.
 //! Comprehensive logging and watchdog on all views.
+//!
+//! 2026-11-28: Fixed broken impl eframe::App block — orphaned on_exit methods and extra
+//! closing braces prevented compilation. Fixed on_exit signature to match eframe::App trait
+//! (Option<&Context>). Fixed theme visuals/style to respect self.theme_mode instead of
+//! hardcoding dark visuals and Light theme style.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::app::controller::{Services, StateStore};
 use crate::app::events::EventBus;
 use crate::app::jobs::JobManager;
 use crate::core::config::AppConfig;
+use crate::core::models::GameArchive;
 use crate::services::library_service::LibraryService;
 
 use crate::ui::artwork_view::ArtworkView;
@@ -21,7 +27,7 @@ use crate::ui::review_view::ReviewView;
 use crate::ui::scan_view::ScanView;
 use crate::ui::setup_view::SetupView;
 use crate::ui::theme::{
-    apply_accessibility, card, ghost_button, nav_item, secondary_button, separator, AccessibilityConfig, AccessibilityMode, Palette,
+    apply_accessibility, card, ghost_button, nav_item, primary_button, secondary_button, separator, AccessibilityConfig, AccessibilityMode, Palette,
     ThemeMode, SPACING, SPACING_XL, CORNER_RADIUS,
 };
 use egui::{RichText, Theme};
@@ -132,7 +138,7 @@ impl MainWindow {
         let accessibility_config = AccessibilityConfig::default();
         let palette = apply_accessibility(&palette, &accessibility_config);
 
-        MainWindow {
+        let mut mw = MainWindow {
             state,
             bus,
             logger,
@@ -176,8 +182,65 @@ impl MainWindow {
             shared_archives: Vec::new(),
             single_view,
             theme_mode: ThemeMode::default(),
+        };
+
+    // 2026-11-28: Mock mode population — when mock_mode is active and the library root
+    // contains mock archives (populated/error/loading scenarios), populate the scan view's
+    // discovered_archives so all downstream views (Review, Organize, Artwork, Done) show
+    // content instead of empty states. This ensures screenshots capture populated UI.
+    if config.mock_mode {
+        if let Some(lib_root) = config.library_root.as_ref() {
+            if lib_root.exists() {
+                let mut mock_archives: Vec<GameArchive> = Vec::new();
+                if let Ok(entries) = std::fs::read_dir(lib_root) {
+                    for entry in entries.flatten() {
+                        let path = entry.path();
+                        if path.extension().map_or(false, |e| e == "zip") {
+                            let display_name = path
+                                .file_stem()
+                                .and_then(|s| s.to_str())
+                                .unwrap_or("Unknown")
+                                .to_string();
+                            let normalized_title = display_name.clone();
+                            let identity_key = display_name.clone();
+                            mock_archives.push(GameArchive {
+                                path,
+                                display_name,
+                                normalized_title,
+                                identity_key,
+                                extension: "zip".to_string(),
+                                version: Vec::new(),
+                                steam: Default::default(),
+                                artwork: Default::default(),
+                                decision: Default::default(),
+                                selected: false,
+                                user_title: String::new(),
+                                conversion: Default::default(),
+                                organized_path: None,
+                                created_game_dir: false,
+                                size: 0,
+                            });
+                        }
+                    }
+                }
+                if !mock_archives.is_empty() {
+                    mw.scan_view.state.discovered_archives = mock_archives.clone();
+                    mw.sync_archives();
+                    mw.logger.log(
+                        "UI",
+                        &format!(
+                            "Mock mode: populated {} archives into scan view state",
+                            mock_archives.len()
+                        ),
+                        "",
+                    );
+                }
+            }
         }
     }
+
+    mw
+}
 
     /// Capture a live screenshot of the current view: 4x4 grid + full UI +
     /// ASCII art + dead space audit + design review checklist + metadata JSON.
@@ -549,11 +612,18 @@ impl eframe::App for MainWindow {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.logger.log("DEBUG", "MainWindow::ui called", "");
 
-        // Style the context
-        ui.ctx().set_visuals(egui::Visuals::dark());
+        // Style the context based on the user's theme mode selection
+        let egui_theme = match self.theme_mode {
+            ThemeMode::Dark => egui::Theme::Dark,
+            ThemeMode::Light => egui::Theme::Light,
+        };
+        ui.ctx().set_visuals(match self.theme_mode {
+            ThemeMode::Dark => egui::Visuals::dark(),
+            ThemeMode::Light => egui::Visuals::light(),
+        });
 
         // Make hover states visible for keyboard/mouse navigation
-        let mut style = (*ui.ctx().style_of(Theme::Light)).clone();
+        let mut style = (*ui.ctx().style_of(egui_theme)).clone();
         style.visuals.widgets.hovered.bg_fill = self.palette.panel3;
         style.visuals.widgets.hovered.bg_stroke = egui::Stroke {
             width: 2.0,
@@ -561,7 +631,7 @@ impl eframe::App for MainWindow {
         };
         style.spacing.item_spacing = egui::vec2(SPACING, SPACING);
         style.spacing.button_padding = egui::vec2(16.0, 8.0);
-        ui.ctx().set_style_of(Theme::Light, style);
+        ui.ctx().set_style_of(egui_theme, style);
 
         // Single-view mode: render only the requested view without sidebar or top bar
         if let Some(view) = self.single_view.clone() {
@@ -573,6 +643,25 @@ impl eframe::App for MainWindow {
                 })
                 .show(ui, |ui| {
                     ui.add_space(SPACING);
+
+                    // Top-right corner: user profile / help / settings
+                    ui.horizontal(|ui| {
+                        ui.add_space(SPACING * 2.0);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if secondary_button(ui, "Settings", &self.palette, true).clicked() {
+                                self.logger.log("UI", "Settings button clicked", "");
+                            }
+                            if secondary_button(ui, "Help", &self.palette, true).clicked() {
+                                self.logger.log("UI", "Help button clicked", "");
+                            }
+                            if secondary_button(ui, "User Profile", &self.palette, true).clicked() {
+                                self.logger.log("UI", "User Profile button clicked", "");
+                            }
+                            ui.add_space(SPACING);
+                        });
+                    });
+                    ui.add_space(SPACING);
+
                     match view.as_str() {
                         "scan" => self.render_scan(ui),
                         "review" => self.render_review(ui),
@@ -583,6 +672,33 @@ impl eframe::App for MainWindow {
                         _ => self.render_scan(ui),
                     }
                     ui.add_space(SPACING_XL);
+
+                    // Force continuous repaint in single-view/screenshot mode so egui
+                    // flushes all frames into the window buffer before capture.
+                    // Without this, glow/OpenGL may not render all widgets to a
+                    // GDI-capturable surface, leaving screenshots blank.
+                    ui.ctx().request_repaint();
+
+                    // Bottom-right corner: primary action button
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let primary_label = match view.as_str() {
+                            "scan" => "Start Scan",
+                            "review" => "Continue to Organization",
+                            "organize" => "Start Organize",
+                            "artwork" => "Scan Again",
+                            "done" => "Scan Again",
+                            "setup" => "Save",
+                            _ => "Continue",
+                        };
+                        if primary_button(ui, primary_label, &self.palette, true).clicked() {
+                            self.logger.log(
+                                "UI",
+                                &format!("Primary action: {}", primary_label),
+                                "",
+                            );
+                        }
+                        ui.add_space(SPACING);
+                    });
                 });
             return;
         }
@@ -626,8 +742,41 @@ impl eframe::App for MainWindow {
                     "setup" => self.render_setup(ui),
                     _ => self.render_scan(ui),
                 }
-                ui.add_space(SPACING_XL);
+                // Bottom status bar (appended at bottom of central panel)
+        ui.add_space(SPACING_XL);
+        separator(ui);
+        ui.add_space(SPACING);
+        ui.horizontal(|ui| {
+            ui.add_space(SPACING);
+            ui.label(
+                RichText::new(format!("Status: {}", match self.current.as_str() {
+                    "scan" => "Scanning archives".to_string(),
+                    "review" => "Reviewing matches".to_string(),
+                    "organize" => "Organizing archives".to_string(),
+                    "artwork" => "Reviewing artwork".to_string(),
+                    "done" => "Organization complete".to_string(),
+                    "setup" => "Setup wizard".to_string(),
+                    _ => "Idle".to_string(),
+                }))
+                .color(self.palette.text_secondary)
+                .small(),
+            );
+            ui.add_space(SPACING * 2.0);
+            ui.label(
+                RichText::new(format!("Steam Game Organizer v1.0"))
+                    .color(self.palette.text_secondary)
+                    .small(),
+            );
+            ui.add_space(SPACING * 2.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(
+                    RichText::new("Ready")
+                        .color(self.palette.text_secondary)
+                        .small(),
+                );
             });
+        });
+        });
     }
 
     fn on_exit(&mut self, _frame: Option<&eframe::glow::Context>) {
