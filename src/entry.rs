@@ -386,6 +386,8 @@ mod tests {
             library_root: None,
             developer_mode: false,
             mock_mode: false,
+            theme_mode: "Dark".to_string(),
+            reduced_motion: false,
             settings: serde_json::json!({}),
             settings_version: 0,
             log_file: None,

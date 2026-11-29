@@ -239,11 +239,20 @@ $hwnd = $process.MainWindowHandle
 Add-Type -Name WindowUtils -Namespace Win32 -MemberDefinition @'
 [DllImport("user32.dll", SetLastError = true)]
 public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+[DllImport("user32.dll", SetLastError = true)]
+public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+[DllImport("user32.dll", SetLastError = true)]
+public static extern bool SetForegroundWindow(IntPtr hWnd);
 [StructLayout(LayoutKind.Sequential)]
 public struct RECT {{ public int Left; public int Top; public int Right; public int Bottom; }}
 '@
 $rect = New-Object Win32.WindowUtils+RECT
 if (-not [Win32.WindowUtils]::GetWindowRect($hwnd, [ref]$rect)) {{ Write-Output 'GetWindowRect failed'; exit 1 }}
+[Win32.WindowUtils]::ShowWindow($hwnd, 5) | Out-Null
+[Win32.WindowUtils]::SetForegroundWindow($hwnd) | Out-Null
+Start-Sleep -Milliseconds 300
+$rect = New-Object Win32.WindowUtils+RECT
+[Win32.WindowUtils]::GetWindowRect($hwnd, [ref]$rect) | Out-Null
 $left = $rect.Left; $top = $rect.Top
 $right = $rect.Right; $bottom = $rect.Bottom
 $width = $right - $left; $height = $bottom - $top

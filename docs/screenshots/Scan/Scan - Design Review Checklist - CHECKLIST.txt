@@ -14,26 +14,27 @@ UI DESIGN REVIEW CHECKLIST: SCAN
    r4c1-r4c4: Status bar + quick actions
 
 📊 SUMMARY:
-   Content quadrants: 0/16  |  Dead space: 6/16  |  Mostly empty: 9/16
+   Content quadrants: 0/16  |  Dead space: 8/16  |  Mostly empty: 8/16
 
 ⚠️  DEAD SPACE QUADRANTS (>80% dark — needs content or removal):
       [MEDIUM] r2c1 (Mid-Top-Left): 86.73% dark — Add archive count stat card (e.g., '5 archives found')
-      [MEDIUM] r2c3 (Mid-Top-Center-Right): 92.17% dark — Add current status message
-      [MEDIUM] r2c4 (Mid-Top-Right): 93.19% dark — Add activity feed header
+      [MEDIUM] r2c2 (Mid-Top-Center-Left): 86.23% dark — Add discovered archives list or empty state
+      [MEDIUM] r2c3 (Mid-Top-Center-Right): 91.80% dark — Add current status message
+      [MEDIUM] r2c4 (Mid-Top-Right): 92.08% dark — Add activity feed header
       [MEDIUM] r3c1 (Mid-Bottom-Left): 84.46% dark — Add 'Start Scan' primary button
-      [MEDIUM] r3c3 (Mid-Bottom-Center-Right): 92.87% dark — Add secondary action button
-      [MEDIUM] r3c4 (Mid-Bottom-Right): 92.78% dark — Add status indicator
+      [MEDIUM] r3c2 (Mid-Bottom-Center-Left): 83.47% dark — Add 'Scan with Artwork' toggle button
+      [MEDIUM] r3c3 (Mid-Bottom-Center-Right): 93.73% dark — Add secondary action button
+      [MEDIUM] r3c4 (Mid-Bottom-Right): 93.92% dark — Add status indicator
 
 ⚡ MOSTLY EMPTY QUADRANTS (60–80% dark — consider enhancing):
       [LOW] r1c1 (Top-Left): 77.67% dark — Add UI elements or reduce quadrant size
-      [LOW] r1c2 (Top-Center-Left): 78.01% dark — Add UI elements or reduce quadrant size
-      [LOW] r1c3 (Top-Center-Right): 69.74% dark — Add UI elements or reduce quadrant size
-      [LOW] r1c4 (Top-Right): 74.78% dark — Add UI elements or reduce quadrant size
-      [LOW] r2c2 (Mid-Top-Center-Left): 68.43% dark — Add UI elements or reduce quadrant size
+      [LOW] r1c2 (Top-Center-Left): 78.26% dark — Add UI elements or reduce quadrant size
+      [LOW] r1c3 (Top-Center-Right): 69.57% dark — Add UI elements or reduce quadrant size
+      [LOW] r1c4 (Top-Right): 74.31% dark — Add UI elements or reduce quadrant size
       [LOW] r4c1 (Bottom-Left): 77.90% dark — Add UI elements or reduce quadrant size
-      [LOW] r4c2 (Bottom-Center-Left): 77.82% dark — Add UI elements or reduce quadrant size
-      [LOW] r4c3 (Bottom-Center-Right): 78.33% dark — Add UI elements or reduce quadrant size
-      [LOW] r4c4 (Bottom-Right): 63.01% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c2 (Bottom-Center-Left): 78.28% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c3 (Bottom-Center-Right): 78.34% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c4 (Bottom-Right): 63.32% dark — Add UI elements or reduce quadrant size
 
 📐 CROSS-CUTTING LAYOUT ISSUES:
       - Top-right corner (r1c4) is empty: Add user profile, help, or settings button

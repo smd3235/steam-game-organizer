@@ -46,6 +46,8 @@ pub struct AppConfig {
     pub library_root: Option<PathBuf>,
     pub developer_mode: bool,
     pub mock_mode: bool,
+    pub theme_mode: String,
+    pub reduced_motion: bool,
     pub settings: serde_json::Value,
     pub settings_version: i32,
     pub log_file: Option<PathBuf>,
@@ -65,6 +67,8 @@ impl Default for AppConfig {
             library_root: None,
             developer_mode: false,
             mock_mode: false,
+            theme_mode: "Dark".to_string(),
+            reduced_motion: false,
             settings: serde_json::json!({}),
             settings_version: 0,
             log_file: None,
@@ -110,6 +114,8 @@ impl AppConfig {
             library_root: None,
             developer_mode: false,
             mock_mode: false,
+            theme_mode: "Dark".to_string(),
+            reduced_motion: false,
             settings: serde_json::json!({}),
             settings_version: 0,
             log_file: None,
@@ -461,6 +467,15 @@ impl AppConfig {
                         .get("developer_mode")
                         .and_then(|v| v.as_bool())
                         .unwrap_or(false);
+                    self.theme_mode = data
+                        .get("theme_mode")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("Dark")
+                        .to_string();
+                    self.reduced_motion = data
+                        .get("reduced_motion")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
                     self.settings = data;
                     if self.library_root.is_none() {
                         self.library_root = Some(config_default_library_root());
@@ -523,6 +538,14 @@ impl AppConfig {
             obj.insert(
                 "developer_mode".to_string(),
                 serde_json::Value::Bool(self.developer_mode),
+            );
+            obj.insert(
+                "theme_mode".to_string(),
+                serde_json::Value::String(self.theme_mode.clone()),
+            );
+            obj.insert(
+                "reduced_motion".to_string(),
+                serde_json::Value::Bool(self.reduced_motion),
             );
         }
         if let Some(root_str) = data.get("library_root").and_then(|v| v.as_str()) {

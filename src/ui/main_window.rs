@@ -76,6 +76,8 @@ pub struct MainWindow {
     pub single_view: Option<String>,
     /// Current UI theme mode (Dark or Light).
     pub theme_mode: ThemeMode,
+    /// Reduce motion/animations for accessibility.
+    pub reduced_motion: bool,
     /// Accessibility configuration for color blindness and contrast.
     pub accessibility_config: AccessibilityConfig,
 }
@@ -129,8 +131,12 @@ impl MainWindow {
         let config_for_scan = Arc::clone(&config);
         let initial_view = single_view.as_deref().unwrap_or("scan").to_string();
         
-        // Compute palette based on theme mode
-        let palette = match ThemeMode::default() {
+        // Compute palette based on theme mode from config (persisted preference)
+        let theme_mode: ThemeMode = match config.theme_mode.as_str() {
+            "Light" => ThemeMode::Light,
+            _ => ThemeMode::Dark,
+        };
+        let palette = match theme_mode {
             ThemeMode::Dark => Palette::default(),
             ThemeMode::Light => Palette::light_mode(),
         };
@@ -181,7 +187,8 @@ impl MainWindow {
             ),
             shared_archives: Vec::new(),
             single_view,
-            theme_mode: ThemeMode::default(),
+            theme_mode,
+            reduced_motion: config.reduced_motion,
         };
 
     // 2026-11-28: Mock mode population — when mock_mode is active and the library root
@@ -515,6 +522,17 @@ impl MainWindow {
                             "Light",
                         );
                     });
+                // Save theme_mode to config when changed
+                let theme_str = format!("{:?}", self.theme_mode);
+                let config = std::sync::Arc::make_mut(&mut self.config);
+                config.theme_mode = theme_str.clone();
+                if let Some(obj) = config.settings.as_object_mut() {
+                    obj.insert(
+                        "theme_mode".to_string(),
+                        serde_json::Value::String(theme_str),
+                    );
+                }
+                config.save();
                 // Recompute palette when theme changes
                 self.palette = match self.theme_mode {
                     ThemeMode::Dark => Palette::default(),
@@ -580,6 +598,22 @@ impl MainWindow {
                     &mut self.accessibility_config.high_contrast_text,
                     "High Contrast Text",
                 );
+                // Reduced motion toggle
+                ui.add_space(SPACING / 2.0);
+                ui.checkbox(
+                    &mut self.reduced_motion,
+                    "Reduce Motion",
+                );
+                // Save reduced_motion to config when changed
+                let config = std::sync::Arc::make_mut(&mut self.config);
+                config.reduced_motion = self.reduced_motion;
+                if let Some(obj) = config.settings.as_object_mut() {
+                    obj.insert(
+                        "reduced_motion".to_string(),
+                        serde_json::Value::Bool(self.reduced_motion),
+                    );
+                }
+                config.save();
                 // Reapply accessibility after any change
                 self.palette = apply_accessibility(&self.palette, &self.accessibility_config);
                 // Propagate updated palette to all views

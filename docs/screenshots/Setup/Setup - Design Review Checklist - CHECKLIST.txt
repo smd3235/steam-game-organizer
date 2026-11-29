@@ -1,0 +1,59 @@
+
+═════════════════════════════════════════════════════════════════════════
+UI DESIGN REVIEW CHECKLIST: SETUP
+═════════════════════════════════════════════════════════════════════════
+
+🎯 VIEW-SPECIFIC LAYOUT GUIDANCE:
+   r1c1: Title 'Setup Wizard' + subtitle
+   r1c2-r1c3: 4-step progress bar
+   r1c4: User profile / help / settings
+   r2c1-r2c2: Library Root + Extract Folder fields
+   r2c3-r2c4: 7-Zip Path field + Advanced toggle
+   r3c1-r3c3: Config preview card + validation badges
+   r3c4-r4c4: Save button (disabled until valid, primary, bottom-right)
+
+📊 SUMMARY:
+   Content quadrants: 0/16  |  Dead space: 8/16  |  Mostly empty: 8/16
+
+⚠️  DEAD SPACE QUADRANTS (>80% dark — needs content or removal):
+      [MEDIUM] r2c1 (Mid-Top-Left): 86.73% dark — Add 'Library Root' input field
+      [MEDIUM] r2c2 (Mid-Top-Center-Left): 86.23% dark — Add 'Extract Folder' input field
+      [MEDIUM] r2c3 (Mid-Top-Center-Right): 91.80% dark — Add '7-Zip Path' input field
+      [MEDIUM] r2c4 (Mid-Top-Right): 92.08% dark — Add path validation badges
+      [MEDIUM] r3c1 (Mid-Bottom-Left): 84.46% dark — Add config preview card
+      [MEDIUM] r3c2 (Mid-Bottom-Center-Left): 83.47% dark — Add advanced/developer mode toggle
+      [MEDIUM] r3c3 (Mid-Bottom-Center-Right): 93.73% dark — Add real-time validation messages
+      [MEDIUM] r3c4 (Mid-Bottom-Right): 93.92% dark — Add save-disabled-until-valid indicator
+
+⚡ MOSTLY EMPTY QUADRANTS (60–80% dark — consider enhancing):
+      [LOW] r1c1 (Top-Left): 77.67% dark — Add UI elements or reduce quadrant size
+      [LOW] r1c2 (Top-Center-Left): 78.26% dark — Add UI elements or reduce quadrant size
+      [LOW] r1c3 (Top-Center-Right): 69.57% dark — Add UI elements or reduce quadrant size
+      [LOW] r1c4 (Top-Right): 74.31% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c1 (Bottom-Left): 77.90% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c2 (Bottom-Center-Left): 78.28% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c3 (Bottom-Center-Right): 78.34% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c4 (Bottom-Right): 63.31% dark — Add UI elements or reduce quadrant size
+
+📐 CROSS-CUTTING LAYOUT ISSUES:
+      - Top-right corner (r1c4) is empty: Add user profile, help, or settings button
+      - Bottom-right corner (r4c4) is empty: Add primary action button, status bar, credits, or quick actions
+
+🎨 COLOR CONTRAST:
+      - Worst observed pair: Border on panel at 1.35:1 — Needs 4.5:1 for WCAG AA
+      - Fix in src/ui/theme.rs: increase border/panel contrast ratios
+      - Check all text/background pairs against WCAG AA (4.5:1) and AAA (7:1)
+
+🔥 HOT CORNER PRIMARY ACTION:
+      - No primary action detected in bottom-right corner of any view
+      - Add primary action button (Save, Confirm, Scan, Organize) in r4c4 of each view
+
+✅ PASS CRITERIA:
+      - No quadrant should be >80% dark unless intentional (empty state)
+      - Content should be distributed across all quadrants, not clustered
+      - Buttons should be in bottom quadrants (r3/r4) for easy reach
+      - Titles should be in top quadrants (r1/r2) for visibility
+      - Top-right corner should have user profile / help / settings
+      - Bottom-right corner should have primary action or status bar
+      - Color contrast should meet WCAG AA (4.5:1) minimum
+
