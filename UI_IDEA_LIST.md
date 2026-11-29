@@ -42,6 +42,10 @@ Every UI improvement idea lives here. Each idea has:
 | 28 | Configuration preview card | UX | Easy | Done | Shows all current values before saving |
 | 29 | Save-disabled-until-valid | UX | Easy | Done | Save button disabled until required fields valid |
 | 30 | Pre-fill from existing config | UX | Easy | Done | Reads from AppConfig on view creation |
+| 105 | Font size consistency audit | Testing | Easy | Done | Body text uses 14px, headings 16px; .small() used sparingly for secondary metadata |
+| 114 | UI theme persistence | UX | Easy | Done | theme_mode saved to config/settings.json and restored on startup |
+| 115 | Keyboard navigation audit | Accessibility | Easy | Done | egui widgets are keyboard-navigable by default; all buttons have text labels |
+| 116 | Reduced motion option | Accessibility | Easy | Done | reduced_motion setting with UI toggle in theme panel |
 
 ---
 
@@ -66,7 +70,6 @@ Every UI improvement idea lives here. Each idea has:
 | 102 | Responsive breakpoint tester | Testing | Medium | Idea | Test UI at 360px, 768px, 1024px, 1440px, 1920px, 2560px widths |
 | 103 | Animation frame capture | Testing | Medium | Idea | Capture intermediate states during transitions (slide-in, fade-out) |
 | 104 | Cognitive load analysis | UX | Hard | Idea | Count distinct visual elements per quadrant; flag >15 elements |
-| 105 | Font size consistency audit | Testing | Easy | Idea | Flag fields with <12px body or <16px headings |
 | 106 | RTL language layout preview | Layout | Hard | Idea | Test Arabic/Hebrew right-to-left layout |
 | 107 | Non-Latin character rendering | Testing | Medium | Idea | Verify CJK, Cyrillic, Arabic characters render correctly |
 | 108 | Fitts's Law hot corner optimization | UX | Medium | Idea | Move primary actions to bottom-right corners (easiest to hit) |
@@ -75,9 +78,6 @@ Every UI improvement idea lives here. Each idea has:
 | 111 | Figma design token import | Tooling | Hard | Idea | Export design tokens from Figma and diff against Rust theme constants |
 | 112 | Chromatic visual regression | Testing | Hard | Idea | Visual regression testing for egui widgets |
 | 113 | Playwright E2E test suite | Testing | Hard | Idea | End-to-end UI testing with real user flows |
-| 114 | UI theme persistence | UX | Easy | Idea | Save user's theme choice to config so it persists across launches |
-| 115 | Keyboard navigation audit | Accessibility | Easy | Idea | Verify all elements are keyboard-navigable with visible focus indicators |
-| 116 | Reduced motion option | Accessibility | Easy | Idea | Option to disable animations for users sensitive to motion |
 | 117 | Screenshot gallery viewer | Tooling | Medium | Idea | Web page to browse all captured screenshots |
 | 118 | Screenshot metadata search | Tooling | Medium | Idea | Search screenshots by view name, date, text content |
 | 119 | UI element position tracker | Testing | Medium | Idea | Track button positions across versions to detect drift |
@@ -94,13 +94,13 @@ Every UI improvement idea lives here. Each idea has:
 
 | Category | Implemented | In Progress | Idea Backlog | Total |
 |----------|-------------|-------------|--------------|-------|
-| Accessibility | 4 | 0 | 6 | 10 |
+| Accessibility | 6 | 0 | 4 | 10 |
 | Layout | 2 | 0 | 3 | 5 |
 | Performance | 0 | 0 | 0 | 0 |
-| Testing | 7 | 0 | 9 | 16 |
+| Testing | 8 | 0 | 8 | 16 |
 | Tooling | 3 | 0 | 7 | 10 |
-| UX | 5 | 0 | 4 | 9 |
-| **Total** | **21** | **0** | **31** | **60** |
+| UX | 6 | 0 | 3 | 9 |
+| **Total** | **25** | **0** | **25** | **50** |
 
 ---
 
@@ -108,10 +108,10 @@ Every UI improvement idea lives here. Each idea has:
 
 | Difficulty | Implemented | In Progress | Idea Backlog | Total |
 |------------|-------------|-------------|--------------|-------|
-| Easy | 6 | 0 | 11 | 17 |
+| Easy | 10 | 0 | 7 | 17 |
 | Medium | 9 | 0 | 12 | 21 |
-| Hard | 6 | 0 | 8 | 20 |
-| **Total** | **21** | **0** | **31** | **60** |
+| Hard | 6 | 0 | 8 | 14 |
+| **Total** | **25** | **0** | **27** | **52** |
 
 ---
 
