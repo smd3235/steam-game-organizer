@@ -1,23 +1,23 @@
 UI Audit: Organize
-Timestamp: 1795928005
+Timestamp: 1795977586
 
 Quadrant    | Description            | Dark %  | Status
 ------------|------------------------|---------|----------------
-r1c1       | Top-Left              |   77.7% | MOSTLY EMPTY
-r1c2       | Top-Center-Left       |   78.3% | MOSTLY EMPTY
-r1c3       | Top-Center-Right      |   69.6% | MOSTLY EMPTY
-r1c4       | Top-Right             |   74.3% | MOSTLY EMPTY
-r2c1       | Mid-Top-Left          |   86.7% | DEAD SPACE
-r2c2       | Mid-Top-Center-Left   |   86.2% | DEAD SPACE
-r2c3       | Mid-Top-Center-Right  |   91.8% | DEAD SPACE
-r2c4       | Mid-Top-Right         |   92.1% | DEAD SPACE
-r3c1       | Mid-Bottom-Left       |   84.5% | DEAD SPACE
-r3c2       | Mid-Bottom-Center-Left|   83.5% | DEAD SPACE
-r3c3       | Mid-Bottom-Center-Right|   93.7% | DEAD SPACE
-r3c4       | Mid-Bottom-Right      |   93.9% | DEAD SPACE
-r4c1       | Bottom-Left           |   77.9% | MOSTLY EMPTY
-r4c2       | Bottom-Center-Left    |   78.3% | MOSTLY EMPTY
-r4c3       | Bottom-Center-Right   |   78.3% | MOSTLY EMPTY
-r4c4       | Bottom-Right          |   63.3% | MOSTLY EMPTY
+r1c1       | Top-Left              |   94.7% | DEAD SPACE
+r1c2       | Top-Center-Left       |   94.7% | DEAD SPACE
+r1c3       | Top-Center-Right      |   92.3% | DEAD SPACE
+r1c4       | Top-Right             |   93.9% | DEAD SPACE
+r2c1       | Mid-Top-Left          |   96.1% | DEAD SPACE
+r2c2       | Mid-Top-Center-Left   |   86.3% | DEAD SPACE
+r2c3       | Mid-Top-Center-Right  |   96.7% | DEAD SPACE
+r2c4       | Mid-Top-Right         |   99.6% | DEAD SPACE
+r3c1       | Mid-Bottom-Left       |   98.3% | DEAD SPACE
+r3c2       | Mid-Bottom-Center-Left|   90.9% | DEAD SPACE
+r3c3       | Mid-Bottom-Center-Right|   96.7% | DEAD SPACE
+r3c4       | Mid-Bottom-Right      |   98.8% | DEAD SPACE
+r4c1       | Bottom-Left           |   94.7% | DEAD SPACE
+r4c2       | Bottom-Center-Left    |   91.3% | DEAD SPACE
+r4c3       | Bottom-Center-Right   |   92.5% | DEAD SPACE
+r4c4       | Bottom-Right          |   95.6% | DEAD SPACE
 
-Overall dead space: 50.0% of quadrants are >80%% dark
+Overall dead space: 100.0% of quadrants are >80%% dark

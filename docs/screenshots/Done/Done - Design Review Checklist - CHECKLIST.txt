@@ -13,31 +13,27 @@ UI DESIGN REVIEW CHECKLIST: DONE
    r4c1-r4c4: Status bar + quick actions
 
 📊 SUMMARY:
-   Content quadrants: 0/16  |  Dead space: 8/16  |  Mostly empty: 8/16
+   Content quadrants: 16/16  |  Dead space: 0/16  |  Mostly empty: 0/16
 
-⚠️  DEAD SPACE QUADRANTS (>80% dark — needs content or removal):
-      [MEDIUM] r2c1 (Mid-Top-Left): 86.73% dark — Add results list header
-      [MEDIUM] r2c2 (Mid-Top-Center-Left): 86.23% dark — Add per-archive results with status
-      [MEDIUM] r2c3 (Mid-Top-Center-Right): 91.80% dark — Add results summary
-      [MEDIUM] r2c4 (Mid-Top-Right): 92.08% dark — Add conversion rate indicator
-      [MEDIUM] r3c1 (Mid-Bottom-Left): 84.46% dark — Add 'Undo Last Run' button
-      [MEDIUM] r3c2 (Mid-Bottom-Center-Left): 83.47% dark — Add 'Open Library Folder' button
-      [MEDIUM] r3c3 (Mid-Bottom-Center-Right): 93.73% dark — Add 'Scan Again' primary button
-      [MEDIUM] r3c4 (Mid-Bottom-Right): 93.92% dark — Add status message
-
-⚡ MOSTLY EMPTY QUADRANTS (60–80% dark — consider enhancing):
-      [LOW] r1c1 (Top-Left): 77.67% dark — Add UI elements or reduce quadrant size
-      [LOW] r1c2 (Top-Center-Left): 78.26% dark — Add UI elements or reduce quadrant size
-      [LOW] r1c3 (Top-Center-Right): 69.57% dark — Add UI elements or reduce quadrant size
-      [LOW] r1c4 (Top-Right): 74.31% dark — Add UI elements or reduce quadrant size
-      [LOW] r4c1 (Bottom-Left): 77.90% dark — Add UI elements or reduce quadrant size
-      [LOW] r4c2 (Bottom-Center-Left): 78.28% dark — Add UI elements or reduce quadrant size
-      [LOW] r4c3 (Bottom-Center-Right): 78.34% dark — Add UI elements or reduce quadrant size
-      [LOW] r4c4 (Bottom-Right): 63.30% dark — Add UI elements or reduce quadrant size
+✅ CONTENT QUADRANTS (<=40% dark — has UI elements):
+      r1c1 (Top-Left): 0.00% dark — Content present, verify layout
+      r1c2 (Top-Center-Left): 0.00% dark — Content present, verify layout
+      r1c3 (Top-Center-Right): 0.00% dark — Content present, verify layout
+      r1c4 (Top-Right): 0.00% dark — Content present, verify layout
+      r2c1 (Mid-Top-Left): 0.00% dark — Content present, verify layout
+      r2c2 (Mid-Top-Center-Left): 0.00% dark — Content present, verify layout
+      r2c3 (Mid-Top-Center-Right): 0.00% dark — Content present, verify layout
+      r2c4 (Mid-Top-Right): 0.00% dark — Content present, verify layout
+      r3c1 (Mid-Bottom-Left): 0.00% dark — Content present, verify layout
+      r3c2 (Mid-Bottom-Center-Left): 0.00% dark — Content present, verify layout
+      r3c3 (Mid-Bottom-Center-Right): 0.00% dark — Content present, verify layout
+      r3c4 (Mid-Bottom-Right): 0.00% dark — Content present, verify layout
+      r4c1 (Bottom-Left): 16.58% dark — Content present, verify layout
+      r4c2 (Bottom-Center-Left): 7.15% dark — Content present, verify layout
+      r4c3 (Bottom-Center-Right): 2.19% dark — Content present, verify layout
+      r4c4 (Bottom-Right): 0.14% dark — Content present, verify layout
 
 📐 CROSS-CUTTING LAYOUT ISSUES:
-      - Top-right corner (r1c4) is empty: Add user profile, help, or settings button
-      - Bottom-right corner (r4c4) is empty: Add primary action button, status bar, credits, or quick actions
 
 🎨 COLOR CONTRAST:
       - Worst observed pair: Border on panel at 1.35:1 — Needs 4.5:1 for WCAG AA
