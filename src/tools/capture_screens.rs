@@ -273,14 +273,38 @@ Write-Output 'Capture complete: ' + $width + 'x' + $height
 }
 
 /// Multi-method window capture with fallback chain:
-///   1. CopyFromScreen via PowerShell (reads DWM-composited desktop - works with OpenGL)
-///   2. PrintWindow via PowerShell (GDI - fallback for compatibility)
+///   1. Desktop Duplication API (DXGI - works with OpenGL/DirectX) — TODO (Idea #125)
+///   2. Windows Graphics Capture API — TODO (Idea #125)
+///   3. CopyFromScreen via PowerShell (DWM compositor - works with OpenGL)
+///   4. PrintWindow via PowerShell (GDI - fallback for compatibility)
 pub fn capture_window_multi_method(
     window_title: &str,
     output_dir: &Path,
     view_name: &str,
 ) -> Result<DynamicImage, String> {
-    // Try CopyFromScreen first (works with OpenGL/DirectX via DWM composition)
+    // Try Desktop Duplication first (works with OpenGL) — TODO (Idea #125)
+    if let Some(img) = capture_window_dda(window_title) {
+        eprintln!(
+            "  [CAPTURE] Desktop Duplication: success ({}x{})",
+            img.width(),
+            img.height()
+        );
+        return Ok(img);
+    }
+    eprintln!("  [CAPTURE] Desktop Duplication: not yet implemented (Idea #125)");
+
+    // Try Windows Graphics Capture — TODO (Idea #125)
+    if let Some(img) = capture_window_wgc(window_title) {
+        eprintln!(
+            "  [CAPTURE] Windows Graphics Capture: success ({}x{})",
+            img.width(),
+            img.height()
+        );
+        return Ok(img);
+    }
+    eprintln!("  [CAPTURE] Windows Graphics Capture: not yet implemented (Idea #125)");
+
+    // Fall back to CopyFromScreen (DWM compositor - works with OpenGL)
     let copyfromscreen_path = output_dir.join(view_file_name(
         view_name,
         "Full UI",
@@ -308,9 +332,66 @@ pub fn capture_window_multi_method(
     Ok(img)
 }
 
-/// 2026-11-28: Added CopyFromScreen capture (capture_window_copyfromscreen) for OpenGL
-/// window capture where GDI PrintWindow fails. Added multi-method fallback chain
-/// (capture_window_multi_method) that tries CopyFromScreen → PrintWindow → CPU render.
+/// 2026-11-29: TODO — Desktop Duplication API capture (Idea #125)
+///
+/// The `windows` crate 0.59 API changed significantly from 0.52, so the
+/// `IDXGIOutputDuplication` path needs rework. When ready to implement:
+///
+/// ```text
+/// use windows::{
+///     Win32::Graphics::Dxgi::*,
+///     Win32::Graphics::Direct3D11::*,
+///     Win32::System::Com::*,
+/// };
+///
+/// // 1. Create DXGI factory
+/// let factory: IDXGIFactory2 = unsafe { CreateDXGIFactory1() }?;
+///
+/// // 2. Find hardware adapter
+/// let adapter = factory.EnumAdapters1(0)?;
+///
+/// // 3. Create D3D11 device
+/// let (device, context, _) = D3D11CreateDevice(
+///     Some(&adapter),
+///     D3D_DRIVER_TYPE_HARDWARE,
+///     None,
+///     D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+///     None,
+///     D3D11_SDK_VERSION,
+///     &mut device,
+///     &mut feature_level,
+///     &mut context,
+/// )?;
+///
+/// // 4. Find output containing the target window
+/// let output = adapter.EnumOutputs(0)?;
+///
+/// // 5. Create duplication interface
+/// let duplication = output.DuplicateOutput(&device)?;
+///
+/// // 6. Acquire frame, copy to staging texture, map for CPU read
+/// let (frame_info, resource) = duplication.AcquireNextFrame(5000)?;
+/// let texture: ID3D11Texture2D = resource.cast()?;
+/// ...
+/// ```
+///
+/// Returns `None` until implemented — falls back to CopyFromScreen.
+pub fn capture_window_dda(_window_title: &str) -> Option<DynamicImage> {
+    None
+}
+
+/// Windows Graphics Capture API capture (Windows 10 1809+).
+/// Alternative to Desktop Duplication for capturing OpenGL windows.
+/// Requires `Windows.Graphics.Capture` WinRT namespace — not yet implemented.
+pub fn capture_window_wgc(_window_title: &str) -> Option<DynamicImage> {
+    None
+}
+
+/// 2026-11-29: Added Desktop Duplication API stub (capture_window_dda) and
+/// Windows Graphics Capture stub (capture_window_wgc) for OpenGL window capture
+/// where GDI PrintWindow fails. Both are TODO (Idea #125) — they return None
+/// until the `windows` crate 0.59 API is integrated. Multi-method fallback chain
+/// tries DDA → WGC → CopyFromScreen → PrintWindow → CPU render.
 pub fn generate_ascii_art(img: &image::DynamicImage, quadrants: &[(&str, u32, u32, u32, u32)]) -> String {
     let mut art = String::new();
 

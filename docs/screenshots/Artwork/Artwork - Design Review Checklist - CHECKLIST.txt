@@ -13,25 +13,26 @@ UI DESIGN REVIEW CHECKLIST: ARTWORK
    r4c1-r4c4: Status bar + quick actions
 
 📊 SUMMARY:
-   Content quadrants: 0/16  |  Dead space: 16/16  |  Mostly empty: 0/16
+   Content quadrants: 0/16  |  Dead space: 6/16  |  Mostly empty: 9/16
 
 ⚠️  DEAD SPACE QUADRANTS (>80% dark — needs content or removal):
-      [MEDIUM] r1c1 (Top-Left): 92.02% dark — Add view title 'Artwork & Steam Assets' and subtitle
-      [MEDIUM] r1c2 (Top-Center-Left): 92.90% dark — Add 'Total Games' stat card
-      [MEDIUM] r1c3 (Top-Center-Right): 92.90% dark — Add 'Downloaded' / 'Missing' stat cards
-      [MEDIUM] r1c4 (Top-Right): 92.99% dark — Add user profile, help, or settings button
-      [HIGH] r2c1 (Mid-Top-Left): 96.50% dark — Add artwork grid header
-      [HIGH] r2c2 (Mid-Top-Center-Left): 99.43% dark — Add per-archive artwork cards
-      [HIGH] r2c3 (Mid-Top-Center-Right): 99.43% dark — Add selected artwork detail panel
-      [HIGH] r2c4 (Mid-Top-Right): 99.30% dark — Add artwork status summary
-      [HIGH] r3c1 (Mid-Bottom-Left): 99.64% dark — Add 'Open Folder' button
-      [HIGH] r3c2 (Mid-Bottom-Center-Left): 99.72% dark — Add 'View Artwork' button
-      [HIGH] r3c3 (Mid-Bottom-Center-Right): 99.72% dark — Add 'Scan Again' button
-      [HIGH] r3c4 (Mid-Bottom-Right): 99.70% dark — Add 'Review' button
-      [HIGH] r4c1 (Bottom-Left): 97.76% dark — Add 'Re-download Missing' button
-      [HIGH] r4c2 (Bottom-Center-Left): 97.73% dark — Add status bar
-      [HIGH] r4c3 (Bottom-Center-Right): 97.73% dark — Add credits
-      [HIGH] r4c4 (Bottom-Right): 96.04% dark — Add primary action button
+      [MEDIUM] r2c1 (Mid-Top-Left): 86.73% dark — Add artwork grid header
+      [MEDIUM] r2c3 (Mid-Top-Center-Right): 92.17% dark — Add selected artwork detail panel
+      [MEDIUM] r2c4 (Mid-Top-Right): 93.19% dark — Add artwork status summary
+      [MEDIUM] r3c1 (Mid-Bottom-Left): 84.46% dark — Add 'Open Folder' button
+      [MEDIUM] r3c3 (Mid-Bottom-Center-Right): 92.87% dark — Add 'Scan Again' button
+      [MEDIUM] r3c4 (Mid-Bottom-Right): 92.78% dark — Add 'Review' button
+
+⚡ MOSTLY EMPTY QUADRANTS (60–80% dark — consider enhancing):
+      [LOW] r1c1 (Top-Left): 77.67% dark — Add UI elements or reduce quadrant size
+      [LOW] r1c2 (Top-Center-Left): 78.01% dark — Add UI elements or reduce quadrant size
+      [LOW] r1c3 (Top-Center-Right): 69.74% dark — Add UI elements or reduce quadrant size
+      [LOW] r1c4 (Top-Right): 74.78% dark — Add UI elements or reduce quadrant size
+      [LOW] r2c2 (Mid-Top-Center-Left): 68.43% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c1 (Bottom-Left): 77.90% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c2 (Bottom-Center-Left): 77.82% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c3 (Bottom-Center-Right): 78.33% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c4 (Bottom-Right): 63.02% dark — Add UI elements or reduce quadrant size
 
 📐 CROSS-CUTTING LAYOUT ISSUES:
       - Top-right corner (r1c4) is empty: Add user profile, help, or settings button

@@ -86,6 +86,7 @@ Every UI improvement idea lives here. Each idea has:
 | 122 | Screenshot comparison report | Testing | Medium | Idea | HTML report of all view changes |
 | 123 | Touch target size audit | Accessibility | Medium | Idea | Verify all buttons are 44px+ for touch devices |
 | 124 | Zoom level testing | Testing | Medium | Idea | Test UI at 125%, 150%, 200% system scaling |
+| 125 | Desktop Duplication API capture | Testing | Hard | Idea | Use `windows-rs` `IDXGIOutputDuplication` to capture DXGI compositor surface, which includes OpenGL-rendered egui content that GDI PrintWindow/CopyFromScreen misses |
 
 ---
 

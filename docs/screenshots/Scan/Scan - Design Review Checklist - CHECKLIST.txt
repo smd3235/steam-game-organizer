@@ -14,25 +14,26 @@ UI DESIGN REVIEW CHECKLIST: SCAN
    r4c1-r4c4: Status bar + quick actions
 
 📊 SUMMARY:
-   Content quadrants: 0/16  |  Dead space: 16/16  |  Mostly empty: 0/16
+   Content quadrants: 0/16  |  Dead space: 6/16  |  Mostly empty: 9/16
 
 ⚠️  DEAD SPACE QUADRANTS (>80% dark — needs content or removal):
-      [MEDIUM] r1c1 (Top-Left): 93.58% dark — Add view title 'Scan' and short description
-      [MEDIUM] r1c2 (Top-Center-Left): 93.47% dark — Add phase indicator chips (Discover, Match, Convert, Organize, Artwork, Done)
-      [MEDIUM] r1c3 (Top-Center-Right): 93.47% dark — Add progress bar showing scan completion percentage
-      [MEDIUM] r1c4 (Top-Right): 93.55% dark — Add user profile, help, or settings button
-      [HIGH] r2c1 (Mid-Top-Left): 99.83% dark — Add archive count stat card (e.g., '5 archives found')
-      [HIGH] r2c2 (Mid-Top-Center-Left): 100.00% dark — Add discovered archives list or empty state
-      [HIGH] r2c3 (Mid-Top-Center-Right): 100.00% dark — Add current status message
-      [HIGH] r2c4 (Mid-Top-Right): 99.90% dark — Add activity feed header
-      [HIGH] r3c1 (Mid-Bottom-Left): 100.00% dark — Add 'Start Scan' primary button
-      [HIGH] r3c2 (Mid-Bottom-Center-Left): 100.00% dark — Add 'Scan with Artwork' toggle button
-      [HIGH] r3c3 (Mid-Bottom-Center-Right): 100.00% dark — Add secondary action button
-      [HIGH] r3c4 (Mid-Bottom-Right): 99.28% dark — Add status indicator
-      [HIGH] r4c1 (Bottom-Left): 97.76% dark — Add status bar with scan time
-      [HIGH] r4c2 (Bottom-Center-Left): 97.73% dark — Add credits or version info
-      [HIGH] r4c3 (Bottom-Center-Right): 97.73% dark — Add quick actions
-      [HIGH] r4c4 (Bottom-Right): 97.24% dark — Add primary action button
+      [MEDIUM] r2c1 (Mid-Top-Left): 86.73% dark — Add archive count stat card (e.g., '5 archives found')
+      [MEDIUM] r2c3 (Mid-Top-Center-Right): 92.17% dark — Add current status message
+      [MEDIUM] r2c4 (Mid-Top-Right): 93.19% dark — Add activity feed header
+      [MEDIUM] r3c1 (Mid-Bottom-Left): 84.46% dark — Add 'Start Scan' primary button
+      [MEDIUM] r3c3 (Mid-Bottom-Center-Right): 92.87% dark — Add secondary action button
+      [MEDIUM] r3c4 (Mid-Bottom-Right): 92.78% dark — Add status indicator
+
+⚡ MOSTLY EMPTY QUADRANTS (60–80% dark — consider enhancing):
+      [LOW] r1c1 (Top-Left): 77.67% dark — Add UI elements or reduce quadrant size
+      [LOW] r1c2 (Top-Center-Left): 78.01% dark — Add UI elements or reduce quadrant size
+      [LOW] r1c3 (Top-Center-Right): 69.74% dark — Add UI elements or reduce quadrant size
+      [LOW] r1c4 (Top-Right): 74.78% dark — Add UI elements or reduce quadrant size
+      [LOW] r2c2 (Mid-Top-Center-Left): 68.43% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c1 (Bottom-Left): 77.90% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c2 (Bottom-Center-Left): 77.82% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c3 (Bottom-Center-Right): 78.33% dark — Add UI elements or reduce quadrant size
+      [LOW] r4c4 (Bottom-Right): 63.01% dark — Add UI elements or reduce quadrant size
 
 📐 CROSS-CUTTING LAYOUT ISSUES:
       - Top-right corner (r1c4) is empty: Add user profile, help, or settings button
