@@ -28,20 +28,7 @@ fn ansi_fg(r: u8, g: u8, b: u8) -> String {
 const RESET: &str = "\x1b[0m";
 
 /// Braille dot bitmask base offset (U+2800)
-const BRAILLE_BASE: u32 = 0x2800;
-
-/// Braille dot positions mapped to (dx, dy) within a 2×4 cell.
-/// Order: dot1..dot8 per Unicode braille layout.
-const BRAILLE_DOTS: [(u32, u32, u8); 8] = [
-    (0, 0, 0x01), // dot 1
-    (0, 1, 0x02), // dot 2
-    (0, 2, 0x04), // dot 3
-    (0, 3, 0x08), // dot 4
-    (1, 0, 0x40), // dot 7
-    (1, 1, 0x80), // dot 8
-    (1, 2, 0x10), // dot 5
-    (1, 3, 0x20), // dot 6
-];
+const BRAILLE_BASE: u32 = 0x2800; // 2026-11-30: braille rendering constant
 
 /// Configuration for the text render.
 pub struct TextRenderConfig {
@@ -92,28 +79,28 @@ fn pixel_luma(px: Rgba<u8>) -> u8 {
     lum.min(255) as u8
 }
 
-/// Build a 2×4 braille cell from a 2×4 block of luminance values.
+/// Build a 2×4 braille cell from luminance values.
+/// `lum` is a flat array of 8 values in braille dot order:
+/// [dot1, dot2, dot3, dot4, dot7, dot8, dot5, dot6]
 /// Returns (braille_char, avg_color).
-fn braille_cell(block: &[[u8; 4]; 2], invert: bool) -> (char, Rgba<u8>) {
+fn braille_cell(lum: &[u8; 8], invert: bool) -> (char, Rgba<u8>) {
     let mut dots: u8 = 0;
 
     // Fixed threshold: pixels darker than this turn on a dot.
-    // Using cell mean would fail for uniform cells (all values == threshold).
     const BRAILLE_THRESHOLD: u8 = 128;
 
-    for (dy, dx, mask) in BRAILLE_DOTS {
-        let luma = block[dy as usize][dx as usize];
+    for (i, &luma) in lum.iter().enumerate() {
         let on = if invert {
             luma > BRAILLE_THRESHOLD
         } else {
             luma < BRAILLE_THRESHOLD
         };
         if on {
-            dots |= mask;
+            dots |= 1u8 << i;
         }
     }
 
-    // Average color of the cell: use threshold-based gray
+    // Average color: use threshold-based gray
     let gray = if invert {
         255u8.saturating_sub(BRAILLE_THRESHOLD)
     } else {
@@ -177,32 +164,42 @@ fn render_braille(img: &DynamicImage, config: &TextRenderConfig) -> String {
             let sx1 = ((cx + 1) as f32 * scale * cell_w_px as f32) as u32;
             let sy1 = ((cy + 1) as f32 * scale * cell_h_px as f32) as u32;
 
-            let mut block: [[u8; 4]; 2] = [[255; 4]; 2];
+            // Collect luminas in braille dot order:
+            // [dot1(dx0,dy0), dot2(dx0,dy1), dot3(dx0,dy2), dot4(dx0,dy3),
+            //  dot7(dx1,dy0), dot8(dx1,dy1), dot5(dx1,dy2), dot6(dx1,dy3)]
+            let mut lumas: [u8; 8] = [255; 8];
             let mut color_sum: [u32; 3] = [0, 0, 0];
             let mut color_count: u32 = 0;
 
-            for dy in 0..4u32 {
+            // dot positions: (index, dx, dy)
+            let dot_positions: [(usize, u32, u32); 8] = [
+                (0, 0, 0), // dot1
+                (1, 0, 1), // dot2
+                (2, 0, 2), // dot3
+                (3, 0, 3), // dot4
+                (4, 1, 0), // dot7
+                (5, 1, 1), // dot8
+                (6, 1, 2), // dot5
+                (7, 1, 3), // dot6
+            ];
+
+            for (idx, dx, dy) in dot_positions {
+                let sx = sx0 + dx;
                 let sy = sy0 + dy;
-                if sy >= img_h {
+                if sx >= img_w || sy >= img_h {
                     continue;
                 }
-                for dx in 0..2u32 {
-                    let sx = sx0 + dx;
-                    if sx >= img_w {
-                        continue;
-                    }
-                    let px = rgba.get_pixel(sx, sy);
-                    block[dy as usize][dx as usize] = pixel_luma(*px);
-                    if px[3] > 0 {
-                        color_sum[0] += px[0] as u32;
-                        color_sum[1] += px[1] as u32;
-                        color_sum[2] += px[2] as u32;
-                        color_count += 1;
-                    }
+                let px = rgba.get_pixel(sx, sy);
+                lumas[idx] = pixel_luma(*px);
+                if px[3] > 0 {
+                    color_sum[0] += px[0] as u32;
+                    color_sum[1] += px[1] as u32;
+                    color_sum[2] += px[2] as u32;
+                    color_count += 1;
                 }
             }
 
-            let (ch, _) = braille_cell(&block, config.invert);
+            let (ch, _) = braille_cell(&lumas, config.invert);
 
             if config.color && color_count > 0 {
                 let r = (color_sum[0] / color_count) as u8;
@@ -453,15 +450,15 @@ mod tests {
 
     #[test]
     fn test_braille_cell_all_black() {
-        let block = [[0u8; 4]; 2]; // all black → all dots on
-        let (ch, _) = braille_cell(&block, false);
+        let lumas = [0u8; 8]; // all black → all dots on
+        let (ch, _) = braille_cell(&lumas, false);
         assert_eq!(ch, '⣿'); // all 8 dots
     }
 
     #[test]
     fn test_braille_cell_all_white() {
-        let block = [[255u8; 4]; 2]; // all white → no dots → braille blank
-        let (ch, _) = braille_cell(&block, false);
+        let lumas = [255u8; 8]; // all white → no dots → braille blank
+        let (ch, _) = braille_cell(&lumas, false);
         assert_eq!(ch, '⠀'); // braille blank U+2800
     }
 
