@@ -33,8 +33,6 @@
 //!   capture_screens --view scan --regions --ocr                  // Multi-region OCR
 
 use image::{imageops, imageops::FilterType, DynamicImage, GenericImageView, GrayImage, Luma, Rgba, RgbaImage};
-use imageproc::drawing::{draw_filled_rect_mut, draw_hollow_rect_mut};
-use imageproc::rect::Rect;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
@@ -251,6 +249,8 @@ public static extern int GetWindowThreadProcessId(IntPtr hWnd, out int lpdwProce
 public static extern bool AttachThreadInput(int idAttach, int idAttachTo, bool fAttach);
 [DllImport("user32.dll", SetLastError = true)]
 public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll", SetLastError = true)]
+public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 [StructLayout(LayoutKind.Sequential)]
 public struct RECT {{ public int Left; public int Top; public int Right; public int Bottom; }}
 '@
@@ -268,6 +268,11 @@ $tgtThread = 0
 [Win32.WindowUtils]::ShowWindow($hwnd, 5) | Out-Null   # SW_SHOW
 [Win32.WindowUtils]::SwitchToThisWindow($hwnd, $true) | Out-Null
 [Win32.WindowUtils]::SetForegroundWindow($hwnd) | Out-Null
+# Make window topmost so it stays above games/other fullscreen windows during capture
+$HWND_TOPMOST = [IntPtr]::new(-1)
+$SWP_NOMOVE = 0x0001
+$SWP_NOSIZE = 0x0002
+[Win32.WindowUtils]::SetWindowPos($hwnd, $HWND_TOPMOST, 0, 0, 0, 0, $SWP_NOMOVE -bor $SWP_NOSIZE) | Out-Null
 # Detach thread input
 [Win32.WindowUtils]::AttachThreadInput($curThread, $tgtThread, $false) | Out-Null
 # Wait for egui to render frames after window becomes visible
@@ -283,6 +288,9 @@ $graphics.CopyFromScreen($left, $top, 0, 0, $bmp.Size)
 $graphics.Dispose()
 $bmp.Save('{output_path}')
 $bmp.Dispose()
+# Restore window to normal topmost state (no longer always-on-top)
+$HWND_NOTOPMOST = [IntPtr]::new(-2)
+[Win32.WindowUtils]::SetWindowPos($hwnd, $HWND_NOTOPMOST, 0, 0, 0, 0, $SWP_NOMOVE -bor $SWP_NOSIZE) | Out-Null
 Write-Output 'Capture complete: ' + $width + 'x' + $height
 "#,
         window_title = window_title,
@@ -422,7 +430,7 @@ pub fn capture_window_wgc(_window_title: &str) -> Option<DynamicImage> {
 /// where GDI PrintWindow fails. Both are TODO (Idea #125) — they return None
 /// until the `windows` crate 0.59 API is integrated. Multi-method fallback chain
 /// tries DDA → WGC → CopyFromScreen → PrintWindow → CPU render.
-pub fn generate_ascii_art(img: &image::DynamicImage, quadrants: &[(&str, u32, u32, u32, u32)]) -> String {
+pub fn generate_ascii_art(img: &image::DynamicImage) -> String {
     let mut art = String::new();
 
     let (img_w, img_h) = img.dimensions();
@@ -664,7 +672,6 @@ pub fn generate_ascii_art(img: &image::DynamicImage, quadrants: &[(&str, u32, u3
 /// state data, independent of screenshot capture. This shows the expected layout
 /// even when OpenGL/GDI capture fails.
 /// ──────────────────────────────────────────────────────────────────────────────
-
 /// Minimal archive info reconstructed from mock .zip files for expected-state rendering.
 #[derive(Clone, Debug)]
 pub struct MockArchiveInfo {
@@ -928,7 +935,7 @@ pub fn generate_layout_diagram_png(
     draw_text_pixel(&mut img, 10, height as i32 - 20, &count_text, Rgba([0xf1, 0xf1, 0xf5, 0xff]));
 
     // Save as PNG
-    img.save(output_path)?;
+    save_png_compressed(&image::DynamicImage::ImageRgba8(img.clone()), output_path)?;
 
     Ok(())
 }
@@ -1504,7 +1511,6 @@ pub fn generate_expected_layout_grid(
 /// ──────────────────────────────────────────────────────────────────────────────
 /// OPTION 2: egui screenshot API — attempt to capture via eframe's framebuffer.
 /// ──────────────────────────────────────────────────────────────────────────────
-
 /// Attempt to capture a screenshot using egui's native screenshot capability.
 /// Falls back to PrintWindow if egui API is not available or returns blank.
 pub fn capture_egui_screenshot(
@@ -1527,7 +1533,6 @@ pub fn capture_egui_screenshot(
 /// OPTION 3: Offscreen CPU rendering — render egui ClippedMesh/Primitives to
 /// a CPU buffer for text-based UI replication.
 /// ──────────────────────────────────────────────────────────────────────────────
-
 /// Render UI primitives to a CPU buffer as ASCII.
 /// Takes tessellated paint primitives (rects, text, images) and renders them
 /// as a text grid. This bypasses OpenGL/GDI entirely.
@@ -1683,7 +1688,6 @@ fn view_title_from_name(view_name: &str) -> &str {
 /// ──────────────────────────────────────────────────────────────────────────────
 /// COMBINED: Generate complete UI report per view — actual + expected + diff
 /// ──────────────────────────────────────────────────────────────────────────────
-
 /// Result of combined UI capture for one view.
 pub struct CombinedViewReport {
     pub view_name: String,
@@ -1750,7 +1754,7 @@ pub fn generate_combined_ui_report(
     }
 
     // Option 2: Actual screenshot ASCII (if available)
-    let actual_ascii = actual_screenshot.map(|img| generate_ascii_art(img, &[]));
+    let actual_ascii = actual_screenshot.map(|img| generate_ascii_art(img));
     if let Some(ref a) = actual_ascii {
         let actual_path = ascii_dir.join(view_file_name(
             view_name,
@@ -2348,6 +2352,37 @@ pub fn save_png_with_metadata(
     encoder
         .write_image(
             img.as_rgba8().unwrap().as_raw(),
+            w,
+            h,
+            color_type,
+        )
+        .map_err(|e| format!("failed to encode PNG {}: {}", path.display(), e))?;
+
+    Ok(())
+}
+
+/// Save a PNG with compression control (no metadata).
+pub fn save_png_compressed(
+    img: &DynamicImage,
+    path: &Path,
+) -> Result<(), String> {
+    use image::codecs::png::PngEncoder;
+    use image::ImageEncoder;
+
+    let buf = std::io::BufWriter::new(
+        std::fs::File::create(path).map_err(|e| format!("cannot create {}: {}", path.display(), e))?,
+    );
+
+    let (w, h) = img.dimensions();
+    let color_type = image::ColorType::Rgba8.into();
+
+    // Convert to RGBA8 if needed (e.g., grayscale images from preprocessing)
+    let rgba_img = img.to_rgba8();
+
+    let mut encoder = PngEncoder::new(buf);
+    encoder
+        .write_image(
+            rgba_img.as_raw(),
             w,
             h,
             color_type,
@@ -3157,8 +3192,7 @@ fn capture_single_sub_region_intel(
         "Sub-Region",
         &format!("{}-{}", sub_region_name.to_uppercase(), sub_region_name),
     ));
-    region_dynamic
-        .save(&region_path)
+    save_png_compressed(&region_dynamic, &region_path)
         .map_err(|e| format!("Failed to save sub-region image: {}", e))?;
 
     // OCR sub-region with confidence
@@ -3283,7 +3317,7 @@ fn capture_single_region_intel(
         "Region",
         &format!("{}-{}", region_name.to_uppercase(), region_name),
     ));
-    region_dynamic.save(&region_path)
+    save_png_compressed(&region_dynamic, &region_path)
         .map_err(|e| format!("Failed to save region image: {}", e))?;
 
     // OCR region with confidence
@@ -3516,8 +3550,7 @@ fn preprocess_image_native(image_path: &Path) -> Result<PathBuf, String> {
     let upscaled_dynamic = DynamicImage::ImageLuma8(upscaled);
 
     let preprocessed_path = image_path.with_extension("ocr_ready.png");
-    upscaled_dynamic
-        .save(&preprocessed_path)
+    save_png_compressed(&upscaled_dynamic, &preprocessed_path)
         .map_err(|e| format!("Failed to save preprocessed image: {}", e))?;
 
     Ok(preprocessed_path)
@@ -3905,8 +3938,7 @@ pub fn capture_and_ocr_regions(
             "Region",
             &format!("{}-{}", region_name.to_uppercase(), region_name),
         ));
-        region_dynamic
-            .save(&region_path)
+        save_png_compressed(&region_dynamic, &region_path)
             .map_err(|e| format!("Failed to save region image: {}", e))?;
 
         // OCR the region with confidence
@@ -4120,7 +4152,7 @@ pub fn capture_and_verify(
     let mut best_brightness: f32 = 255.0;
     let frame_count = 25;
     let frame_interval = std::time::Duration::from_millis(800);
-    let capture_start = SystemTime::now();
+    let _capture_start = SystemTime::now();
 
     for i in 0..frame_count {
         // Request a fresh repaint before each capture attempt
@@ -4180,9 +4212,9 @@ pub fn capture_and_verify(
 
     // Save screenshot to disk for downstream processing
     let screenshot_path = view_dir.join(view_file_name(view_name, "Full UI", "FULLWINDOW"));
-    let img = screenshot_img.clone();
-    screenshot_img.save(&screenshot_path)
+    save_png_compressed(&screenshot_img, &screenshot_path)
         .map_err(|e| format!("Failed to save screenshot: {}", e))?;
+    let img = screenshot_img.clone();
 
     let mut result = OcrVerificationResult {
         view_name: view_name.to_string(),
@@ -4242,7 +4274,7 @@ pub fn capture_and_verify(
             "Quad",
             &format!("{}-{}", name.to_uppercase(), quad_desc.replace(' ', "-")),
         ));
-        quadrant_dynamic.save(&quadrant_path).unwrap_or(());
+        save_png_compressed(&quadrant_dynamic, &quadrant_path).unwrap_or(());
 
         quadrant_images.push(quadrant_dynamic);
     }
@@ -4269,7 +4301,8 @@ pub fn capture_and_verify(
         "COMPOSITE",
     ));
     let composite_for_save = composite_buf.clone();
-    image::DynamicImage::ImageRgba8(composite_for_save).save(&composite_path).unwrap_or(());
+    save_png_compressed(&image::DynamicImage::ImageRgba8(composite_for_save), &composite_path)
+        .unwrap_or(());
 
     // --- Side-by-side comparison: fullwindow vs 4x4 composite ---
     // Left: full UI (100%), Right: 4x4 stitched composite — same dimensions, easy visual diff
@@ -4293,7 +4326,11 @@ pub fn capture_and_verify(
         "Full vs Composite",
         "SIDE-BY-SIDE",
     ));
-    image::DynamicImage::ImageRgba8(side_by_side_buf).save(&side_by_side_path).unwrap_or(());
+    save_png_compressed(
+        &image::DynamicImage::ImageRgba8(side_by_side_buf),
+        &side_by_side_path,
+    )
+    .unwrap_or(());
 
     // --- Dead Space Analysis per Quadrant ---
     // Measure dark/light pixel ratio per quadrant to identify empty space.
@@ -4356,8 +4393,7 @@ pub fn capture_and_verify(
             status
         );
     }
-    eprintln!("");
-
+    eprintln!();
     // --- Combined UI Report: Actual + Expected + CPU Render ---
     // Generates three ASCII representations per view:
     //   - Actual: from screenshot capture (what IS rendered)
@@ -4410,7 +4446,7 @@ pub fn capture_and_verify(
     eprintln!("CPU render ASCII saved to: {}", cpu_path.display());
 
     // Save actual screenshot ASCII (in ascii/ subfolder)
-    let ascii_art = generate_ascii_art(&img, &quadrants);
+    let ascii_art = generate_ascii_art(&img);
     let ascii_path = ascii_dir.join(format!(
         "{} - ASCII Art - UI-STRUCTURE.txt",
         view_display_name(view_name)
@@ -4473,8 +4509,7 @@ pub fn capture_and_verify(
     std::fs::write(&audit_path, &audit_content)
         .map_err(|e| format!("Failed to save audit: {}", e))?;
     eprintln!("Audit log saved to: {}", audit_path.display());
-    eprintln!("");
-
+    eprintln!();
     // --- UI Design Review Checklist ---
     // Generate a checklist of design issues based on dead space analysis.
     let checklist = generate_design_review_checklist(view_name, &dead_space_report);
@@ -4486,8 +4521,7 @@ pub fn capture_and_verify(
         .map_err(|e| format!("Failed to save design review checklist: {}", e))?;
     eprintln!("Design review checklist saved to: {}", checklist_path.display());
     eprint!("{}", checklist);
-    eprintln!("");
-
+    eprintln!();
     // OCR each quadrant individually for intel
     for (name, _, _, _, _) in &quadrants {
         match capture_single_region_intel(&img, view_name, name, output_dir) {
@@ -5132,7 +5166,7 @@ mod tests {
             *pixel = image::Rgba([200, 100, 50, 255]);
         }
         let test_path = std::env::temp_dir().join("test_preprocess.png");
-        img.save(&test_path).unwrap();
+        save_png_compressed(&image::DynamicImage::ImageRgba8(img.clone()), &test_path).unwrap();
 
         let result = preprocess_image_native(&test_path);
         assert!(result.is_ok(), "Native preprocessing should succeed: {:?}", result.err());
@@ -5409,8 +5443,7 @@ pub fn print_ui_verification_report(result: &UiElementVerificationResult) {
         }
     }
 
-    eprintln!("");
-}
+    eprintln!();}
 
 /// Calculate relative luminance of a color (per WCAG spec).
 fn relative_luminance(color: Color32) -> f32 {
@@ -5503,8 +5536,7 @@ pub fn print_contrast_audit_report(result: &ContrastAuditResult) {
     if let Some((label, pair, ratio)) = &result.worst_pair {
         eprintln!("  Worst pair:      {} ({}) = {:.2}:1", label, pair, ratio);
     }
-    eprintln!("");
-}
+    eprintln!();}
 
 /// Element density result per quadrant.
 pub struct ElementDensityResult {
@@ -5578,8 +5610,7 @@ pub fn print_element_density_report(results: &[ElementDensityResult]) {
             r.quadrant, r.element_count, r.density_score
         );
     }
-    eprintln!("");
-}
+    eprintln!();}
 
 /// Fitts's Law measurement result.
 pub struct FittsLawResult {
@@ -5625,8 +5656,7 @@ pub fn print_fitts_law_report(results: &[FittsLawResult]) {
         );
     }
     eprintln!("  Note: Lower ID = easier to hit. ID > 3.5 is considered difficult.");
-    eprintln!("");
-}
+    eprintln!();}
 
 /// Hot corner detection result.
 pub struct HotCornerResult {
@@ -5697,5 +5727,4 @@ pub fn print_hot_corner_report(results: &[HotCornerResult]) {
         );
     }
     eprintln!("  Note: Primary actions (Save, OK, Confirm) should be in bottom-right corner.");
-    eprintln!("");
-}
+    eprintln!();}
