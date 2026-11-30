@@ -80,6 +80,8 @@ pub struct MainWindow {
     pub reduced_motion: bool,
     /// Accessibility configuration for color blindness and contrast.
     pub accessibility_config: AccessibilityConfig,
+    /// Debug overlay toggle (Ctrl+Shift+O to show/hide).
+    pub debug_overlay: bool,
 }
 
 impl MainWindow {
@@ -189,6 +191,7 @@ impl MainWindow {
             single_view,
             theme_mode,
             reduced_motion: config.reduced_motion,
+            debug_overlay: false,
         };
 
     // 2026-11-28: Mock mode population — when mock_mode is active and the library root
@@ -751,6 +754,7 @@ impl eframe::App for MainWindow {
 
         // Single-view mode: render only the requested view without sidebar or top bar
         if let Some(view) = self.single_view.clone() {
+            ui.ctx().request_repaint();
             let palette = self.palette.clone();
             egui::CentralPanel::default()
                 .frame(egui::Frame {
