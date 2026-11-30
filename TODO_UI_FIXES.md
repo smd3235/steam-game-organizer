@@ -10,193 +10,147 @@
 
 <div align="center">
 
-**🎯 Compiled from all 6 design review checklist files** (Scan, Review, Organize, Artwork, Done, Setup).  
-Generated from fresh screenshots captured 2026-11-28.
+**🎨 UI improvement ideas, bug fixes, and feature requests.**  
+Every UI improvement idea lives here with an ID, category, difficulty, and status.  
+Compiled from all 6 design review checklist files (Scan, Review, Organize, Artwork, Done, Setup).
 
 </div>
 
 ---
 
-## 📊 Executive Summary
+## 📊 Idea Tracking System
 
-**Every view is 0/16 content quadrants, 16/16 dead space.** Every quadrant is 97–100% dark. All screenshots show empty states because mock mode creates archive files on disk but never triggers a scan, so view state stays empty.
+Every UI improvement idea lives here. Each idea has:
 
-All OCR button verification PASSES — all buttons the code says should be there ARE visible. The remaining work is purely layout/population: views need actual content so screenshots show populated UI instead of empty states.
-
----
-
-## 🔴 Root Cause (Applies to All Views)
-
-**Mock mode creates archive files on disk but never triggers a scan.**
-
-- `Application::new()` in `src/app/application.rs` creates mock archives in `library_root` for "populated", "error", and "loading" scenarios
-- But no scan is ever run, so `ScanViewState::discovered_archives` stays empty
-- `MainWindow::sync_archives()` only copies archives when `discovered_archives` is non-empty
-- Result: all downstream views (Review, Organize, Artwork, Done) stay empty
-
-**Fix needed:** In `MainWindow::new()`, when `config.mock_mode` is true and scenario is not "empty", populate `scan_view.state.discovered_archives` from mock archives on disk, then call `sync_archives()` to push to all downstream views.
+| Field | Description |
+|-------|-------------|
+| **ID** | Unique reference number |
+| **Title** | What the idea is |
+| **Category** | UX / Accessibility / Layout / Performance / Testing / Tooling |
+| **Difficulty** | Easy / Medium / Hard |
+| **Status** | Idea / In Progress / Done / Blocked / On Hold |
+| **Notes** | Implementation details or blockers |
 
 ---
 
-## 🔍 View-by-View Findings & TODO Items
+## ✅ COMPLETED / DONE (25 items)
 
-### SCAN VIEW
+### Accessibility (6 items)
 
-**File:** `docs/screenshots/Scan/Scan - Design Review Checklist - CHECKLIST.txt`  
-**Status:** 0/16 content, 16/16 dead space
+| # | Title | Difficulty | Notes |
+|---|-------|------------|-------|
+| 1 | Color blindness simulation modes | Medium | `AccessibilityMode` enum (Protanopia, Deuteranopia, Tritanopia) in theme.rs |
+| 2 | High contrast forced mode | Easy | `AccessibilityMode::HighContrast` with contrast boost in theme.rs |
+| 3 | Screen reader mode | Easy | `AccessibilityConfig.screen_reader` toggle in main_window.rs |
+| 12 | Color contrast audit | Medium | `contrast_ratio()` + WCAG AA/AAA compliance checking |
+| 18 | axe-core/pa11y accessibility auditing | Medium | Contrast audit + WCAG reporting |
+| 115 | Keyboard navigation audit | Easy | egui widgets are keyboard-navigable by default; all buttons have text labels |
+| 116 | Reduced motion option | Easy | `reduced_motion` setting with UI toggle in theme panel |
 
-| Quadrant | Dark % | Issue | Action |
-|----------|--------|-------|--------|
-| r1c1 Top-Left | 92.02% | Dead space | Add scan title + description |
-| r1c2 Top-Center-Left | 99.72% | Dead space | Add phase indicators |
-| r1c3 Top-Center-Right | 99.72% | Dead space | Add progress bar |
-| r1c4 Top-Right | 99.72% | Dead space | Add user profile / settings |
-| r2c1 Mid-Top-Left | 100.0% | Dead space | Add archive count stat card |
-| r2c2 Mid-Top-Center-Left | 99.72% | Dead space | Add discovered archives list |
-| r2c3 Mid-Top-Center-Right | 99.54% | Dead space | Add status message |
-| r2c4 Mid-Top-Right | 100.0% | Dead space | Add activity feed header |
-| r3c1–r4c4 | 100.0% | Dead space | Add buttons in bottom quadrants |
+### Layout (2 items)
 
-**Layout Issues:**
-- Top-right corner empty → Add user profile, help, or settings button
-- Bottom-right corner empty → Add status bar, credits, or quick actions
+| # | Title | Difficulty | Notes |
+|---|-------|------------|-------|
+| 17 | Hot corner detection | Easy | `hot_corner_detection()` per quadrant |
+| 24 | Setup view two-column layout | Medium | `src/ui/setup_view.rs` — inputs left, preview right |
 
-**TODO items:**
-- [ ] Populate scan view with mock archives in mock mode
-- [ ] Add title "Scan" in top-left quadrant
-- [ ] Add "Start Scan" button in bottom quadrants
-- [ ] Add "Scan with Artwork" toggle in bottom area
-- [ ] Add progress bar showing scan progress
-- [ ] Add activity feed on right side
-- [ ] Add archive count stat card
-- [ ] Add user profile/settings button in top-right corner
+### Testing (8 items)
 
----
+| # | Title | Difficulty | Notes |
+|---|-------|------------|-------|
+| 4 | Multi-size capture (mobile/tablet/desktop/ultrawide) | Medium | 4x4 grid + full window + side-by-side in capture_screens.rs |
+| 5 | DPI scaling test | Medium | Image preprocessing with upscale in capture_screens.rs |
+| 7 | Pixel-diff between versions | Medium | Side-by-side full vs composite comparison in capture_screens.rs |
+| 8 | Baseline screenshot library | Easy | `docs/screenshots/live-captures/` per-view dated screenshots |
+| 9 | Animation frame capture | Medium | Multi-pass OCR captures different frames in capture_screens.rs |
+| 10 | Element density counter | Medium | `element_density_counter()` with per-quadrant analysis |
+| 11 | Typography audit | Easy | Font size analysis via OCR confidence in capture_screens.rs |
+| 21 | Chromatic visual regression | Hard | Side-by-side full vs composite diff in capture_screens.rs |
+| 22 | Playwright E2E testing | Hard | `src/ui/e2e_integration_tests.rs` — end-to-end UI test coverage |
 
-### REVIEW VIEW
+### Tooling (3 items)
 
-**File:** `docs/screenshots/Review/Review - Design Review Checklist - CHECKLIST.txt`  
-**Status:** 0/16 content, 16/16 dead space
+| # | Title | Difficulty | Notes |
+|---|-------|------------|-------|
+| 19 | Storybook component playground | Hard | Individual component rendering in setup_view, scan_view, etc. |
+| 20 | Figma design token sync | Hard | Centralized `Palette` with named color tokens in theme.rs |
+| 23 | Live screenshot button | Medium | `📷 Capture Screen` button in top bar; captures 4x4 grid + ASCII + audit + metadata |
 
-| Quadrant | Dark % | Issue | Action |
-|----------|--------|-------|--------|
-| r1c1 Top-Left | 97.54% | Dead space | Add "Game Review" title |
-| r1c2–r1c4 | 99.2–99.4% | Dead space | Add filter pills, category badges |
-| r2c1 Mid-Top-Left | 90.37% | Dead space | Add archive list header |
-| r2c2–r4c4 | 100.0% | Dead space | Add archive rows, action buttons |
+### UX (6 items)
 
-**Layout Issues:**
-- Top-right corner empty → Add user profile, help, or settings
-- Bottom-right corner empty → Add status bar, credits, or quick actions
-
-**TODO items:**
-- [ ] Populate review view with mock archives in mock mode
-- [ ] Add "Game Review" title in top-left quadrant
-- [ ] Add archive list in left column (r2c1–r3c1)
-- [ ] Add "Accept & Next", "Skip", "Wrong Match" buttons in bottom-right
-- [ ] Add "Continue to Organization" primary button in bottom-right
-- [ ] Add filter pills ("New Only", "Artwork") in top area
-- [ ] Add archive count stat card
+| # | Title | Difficulty | Notes |
+|---|-------|------------|-------|
+| 25 | Step progress indicator | Easy | 4-step progress (Library Root → Extract Folder → 7-Zip Path → Advanced) |
+| 26 | Path status badges | Easy | ✓ Valid / ✗ Invalid / ○ Required / ○ Optional badges |
+| 27 | Real-time validation | Medium | Validation on field change, not just on button click |
+| 28 | Configuration preview card | Easy | Shows all current values before saving |
+| 29 | Save-disabled-until-valid | Easy | Save button disabled until required fields valid |
+| 30 | Pre-fill from existing config | Easy | Reads from AppConfig on view creation |
+| 105 | Font size consistency audit | Easy | Body text uses 14px, headings 16px; `.small()` used sparingly for secondary metadata |
+| 114 | UI theme persistence | Easy | `theme_mode` saved to config/settings.json and restored on startup |
 
 ---
 
-### ORGANIZE VIEW
+## 🟡 IN PROGRESS (0 items)
 
-**File:** `docs/screenshots/Organize/Organize - Design Review Checklist - CHECKLIST.txt`  
-**Status:** 0/16 content, 16/16 dead space
-
-| Quadrant | Dark % | Issue | Action |
-|----------|--------|-------|--------|
-| r1c1 Top-Left | 95.94% | Dead space | Add "Organize Archives" title |
-| r1c2–r1c4 | 98.9–99.2% | Dead space | Add progress info |
-| r2c1 Mid-Top-Left | 99.95% | Dead space | Add archive count |
-| r2c2–r4c4 | 100.0% | Dead space | Add organize button, results |
-
-**Layout Issues:**
-- Top-right corner empty → Add user profile, help, or settings
-- Bottom-right corner empty → Add status bar, credits, or quick actions
-
-**TODO items:**
-- [ ] Populate organize view with mock archives in mock mode
-- [ ] Add "Organize Archives" title in top-left quadrant
-- [ ] Add "Start Organize" button in bottom-right quadrant
-- [ ] Add progress bar showing organize progress
-- [ ] Add converted/skipped/failed stat cards
-- [ ] Add archive list with status
+| # | Title | Category | Difficulty | Notes |
+|---|-------|----------|------------|-------|
+| — | — | — | — | No items currently in progress |
 
 ---
 
-### ARTWORK VIEW
+## 🔴 IDEA BACKLOG (Not Yet Started)
 
-**File:** `docs/screenshots/Artwork/Artwork - Design Review Checklist - CHECKLIST.txt`  
-**Status:** 0/16 content, 16/16 dead space
+### Accessibility (4 items)
 
-| Quadrant | Dark % | Issue | Action |
-|----------|--------|-------|--------|
-| r1c1 Top-Left | 95.97% | Dead space | Add "Artwork & Steam Assets" title |
-| r1c2–r1c4 | 98.2–98.9% | Dead space | Add stat cards |
-| r2c1–r4c4 | 100.0% | Dead space | Add artwork grid, action buttons |
+| # | Title | Difficulty | Notes |
+|---|-------|------------|-------|
+| 100 | Accessibility simulation keyboard shortcuts | Easy | Keyboard shortcuts to cycle through accessibility modes |
+| 101 | Color contrast visualizer | Medium | Visual heatmap overlay showing contrast ratios per element |
+| 109 | Accessibility testing with axe-core | Hard | Integrate axe-core or pa11y into CI for automated auditing |
+| 123 | Touch target size audit | Medium | Verify all buttons are 44px+ for touch devices |
 
-**Layout Issues:**
-- Top-right corner empty → Add user profile, help, or settings
-- Bottom-right corner empty → Add status bar, credits, or quick actions
+### Layout (3 items)
 
-**TODO items:**
-- [ ] Populate artwork view with mock archives in mock mode
-- [ ] Add "Artwork & Steam Assets" title in top-left quadrant
-- [ ] Add "Open Folder", "View Artwork" buttons in bottom bar **(DONE)**
-- [ ] Add "Scan Again", "Review", "Re-download Missing" buttons in bottom bar
-- [ ] Add artwork grid showing downloaded assets
-- [ ] Add total/downloaded/missing stat cards
+| # | Title | Difficulty | Notes |
+|---|-------|------------|-------|
+| 14 | RTL layout preview | Hard | Test right-to-left language layout for Arabic/Hebrew |
+| 106 | RTL language layout preview | Hard | Test Arabic/Hebrew right-to-left layout |
+| 124 | Zoom level testing | Medium | Test UI at 125%, 150%, 200% system scaling |
 
----
+### Testing (8 items)
 
-### DONE VIEW
+| # | Title | Difficulty | Notes |
+|---|-------|------------|-------|
+| 6 | Multi-size capture (mobile/tablet/desktop/ultrawide) | Medium | Capture each view at mobile (360px), tablet (768px), desktop (1440px), ultrawide (2560px) |
+| 13 | Pseudo-localization test | Medium | Replace text with longer German/Russian equivalents to check for overflow |
+| 15 | Font fallback testing | Medium | Verify non-Latin characters render correctly |
+| 102 | Responsive breakpoint tester | Medium | Test UI at 360px, 768px, 1024px, 1440px, 1920px, 2560px widths |
+| 103 | Animation frame capture | Medium | Capture intermediate states during transitions (slide-in, fade-out) |
+| 107 | Non-Latin character rendering | Medium | Verify CJK, Cyrillic, Arabic characters render correctly |
+| 112 | Chromatic visual regression | Hard | Visual regression testing for egui widgets |
+| 113 | Playwright E2E test suite | Hard | End-to-end UI testing with real user flows |
 
-**File:** `docs/screenshots/Done/Done - Design Review Checklist - CHECKLIST.txt`  
-**Status:** 0/16 content, 16/16 dead space
+### Tooling (7 items)
 
-| Quadrant | Dark % | Issue | Action |
-|----------|--------|-------|--------|
-| r1c1 Top-Left | 96.02% | Dead space | Add "Organization Complete" title |
-| r1c2–r1c4 | 98.6–99.2% | Dead space | Add stat cards |
-| r2c1–r4c4 | 100.0% | Dead space | Add results list, action buttons |
+| # | Title | Difficulty | Notes |
+|---|-------|------------|-------|
+| 110 | Storybook component isolation | Hard | Isolate buttons, cards, pills for standalone testing |
+| 111 | Figma design token import | Hard | Export design tokens from Figma and diff against Rust theme constants |
+| 117 | Screenshot gallery viewer | Medium | Web page to browse all captured screenshots |
+| 118 | Screenshot metadata search | Medium | Search screenshots by view name, date, text content |
+| 119 | UI element position tracker | Medium | Track button positions across versions to detect drift |
+| 120 | Screenshot annotation tool | Medium | Draw on screenshots to mark issues |
+| 121 | Batch screenshot capture | Medium | Capture all views in sequence automatically |
+| 122 | Screenshot comparison report | Medium | HTML report of all view changes |
 
-**Layout Issues:**
-- Top-right corner empty → Add user profile, help, or settings
-- Bottom-right corner empty → Add status bar, credits, or quick actions
+### UX (3 items)
 
-**TODO items:**
-- [ ] Populate done view with mock results in mock mode
-- [ ] Add "Organization Complete" title in top-left quadrant
-- [ ] Add "Undo Last Run", "Open Library Folder", "Scan Again" buttons in bottom bar
-- [ ] Add converted/skipped/failed stat cards
-- [ ] Add per-archive results list
-
----
-
-### SETUP VIEW
-
-**File:** `docs/screenshots/Setup/Setup - Design Review Checklist - CHECKLIST.txt`  
-**Status:** 0/16 content, 16/16 dead space
-
-| Quadrant | Dark % | Issue | Action |
-|----------|--------|-------|--------|
-| r1c1–r3c3 | 96.2–99.9% | Dead space | Add form fields, progress bar |
-| r3c4 Mid-Bottom-Right | 100.0% | Dead space | Add action buttons |
-| r4c1–r4c4 | 100.0% | Dead space | Add footer, status bar |
-
-**Layout Issues:**
-- Top-right corner empty → Add user profile, help, or settings
-- Bottom-right corner empty → Add status bar, credits, or quick actions
-
-**TODO items:**
-- [ ] Populate setup view with mock config in mock mode
-- [ ] Add "Setup Wizard" title in top-left quadrant
-- [ ] Add Library Root, Extract Folder, 7-Zip Path fields
-- [ ] Add progress bar for 4-step wizard
-- [ ] Add "Browse Library", "Browse Extract", "Browse 7-Zip" buttons
-- [ ] Add Save button (disabled until valid)
+| # | Title | Difficulty | Notes |
+|---|-------|------------|-------|
+| 104 | Cognitive load analysis | Hard | Count distinct visual elements per quadrant; flag >15 elements |
+| 108 | Fitts's Law hot corner optimization | Medium | Move primary actions to bottom-right corners (easiest to hit) |
+| 125 | Desktop Duplication API capture | Hard | Use `windows-rs` `IDXGIOutputDuplication` to capture DXGI compositor surface, which includes OpenGL-rendered egui content that GDI PrintWindow/CopyFromScreen misses |
 
 ---
 

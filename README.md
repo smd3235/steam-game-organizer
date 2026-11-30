@@ -504,8 +504,7 @@ If you plan to modify code, read [`AGENTS.md`](AGENTS.md) first — it is the op
 | **ARCHITECTURE.md** | Module map, service inventory, wiring diagrams | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | **project_overview.md** | What the app does, data flow, key decisions, catalog mechanics | [`project_overview.md`](project_overview.md) |
 | **CHANGELOG.md** | Dated change log (newest first) | [`CHANGELOG.md`](CHANGELOG.md) |
-| **UI_IDEA_LIST.md** | UI design ideas, bug fixes, and feature requests | [`UI_IDEA_LIST.md`](UI_IDEA_LIST.md) |
-| **TODO_UI_FIXES.md** | Consolidated UI fix TODO list | [`TODO_UI_FIXES.md`](TODO_UI_FIXES.md) |
+| **TODO_UI_FIXES.md** | Consolidated UI idea list, bug fixes, feature requests, and design review TODO items | [`TODO_UI_FIXES.md`](TODO_UI_FIXES.md) |
 
 ### GitHub CI
 

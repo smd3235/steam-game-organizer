@@ -51,8 +51,7 @@
 | **project_overview.md** | App purpose, data flow, key decisions, catalog mechanics | [`project_overview.md`](project_overview.md) |
 | **README.md** | User-facing install, run, workflow, other-PC instructions | [`README.md`](README.md) |
 | **CHANGELOG.md** | Dated change log (newest first) | [`CHANGELOG.md`](CHANGELOG.md) |
-| **UI_IDEA_LIST.md** | UI design ideas, bug fixes, feature requests | [`UI_IDEA_LIST.md`](UI_IDEA_LIST.md) |
-| **TODO_UI_FIXES.md** | Consolidated UI fix TODO list | [`TODO_UI_FIXES.md`](TODO_UI_FIXES.md) |
+| **TODO_UI_FIXES.md** | Consolidated UI idea list, bug fixes, feature requests, and design review TODO items | [`TODO_UI_FIXES.md`](TODO_UI_FIXES.md) |
 
 > [!IMPORTANT]  
 > **Rule:** when a change alters behavior, architecture, commands, test counts, or build layout, update the affected doc(s) in the same change — not later.
@@ -404,8 +403,7 @@ These files are the project's map of itself. If a reader acts on them, they must
 | `project_overview.md` | What the app does, its data flow, key decisions, and the catalog page mechanics | [`project_overview.md`](project_overview.md) |
 | `README.md` | User-facing run, workflow, other-PC, and development-check instructions | [`README.md`](README.md) |
 | **CHANGELOG.md** | Dated change log (newest first) | [`CHANGELOG.md`](CHANGELOG.md) |
-| **UI_IDEA_LIST.md** | UI design ideas, bug fixes, feature requests | [`UI_IDEA_LIST.md`](UI_IDEA_LIST.md) |
-| **TODO_UI_FIXES.md** | Consolidated UI fix TODO list | [`TODO_UI_FIXES.md`](TODO_UI_FIXES.md) |
+| **TODO_UI_FIXES.md** | Consolidated UI idea list, bug fixes, feature requests, and design review TODO items | [`TODO_UI_FIXES.md`](TODO_UI_FIXES.md) |
 
 > [!IMPORTANT]  
 > **Rule:** when a change alters behavior, architecture, commands, test counts, or build layout, update the affected doc(s) in the same change — not later.
