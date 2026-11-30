@@ -1,9 +1,23 @@
-﻿# Changelog
+﻿# 📋 Changelog — Steam Game Organizer
 
->[!NOTE]
-> All entries are timestamped with the date and time they were added (YYYY-MM-DD HH:MM:SS). Releases are newest first; the current development section is **unreleased**. Every change between releases is logged below with a timestamp. When a release is cut, a new top-level section is created and these notes move under it.
+<div align="center">
 
-### Change type prefixes
+[![Steam Game Organizer](https://img.shields.io/badge/Steam%20Game%20Organizer-blue.svg?style=for-the-badge)](CHANGELOG.md)
+[![Platform: Windows](https://img.shields.io/badge/platform-Windows-green.svg?style=for-the-badge)](README.md)
+[![Language: Rust](https://img.shields.io/badge/language-Rust-orange.svg?style=for-the-badge)](https://www.rust-lang.org/)
+
+</div>
+
+<div align="center">
+
+**📋 Dated change log.**  
+All entries are timestamped with the date and time they were added (`YYYY-MM-DD HH:MM:SS`). Releases are newest first; the current development section is **Unreleased**. Every change between releases is logged below with a timestamp. When a release is cut, a new top-level section is created and these notes move under it.
+
+</div>
+
+---
+
+## 🏷️ Change Type Prefixes
 
 Each entry starts with a type prefix:
 
@@ -20,7 +34,6 @@ Each entry starts with a type prefix:
 | `security:` | Security fix or scanning |
 
 ---
-
 ## Unreleased
 
 ### 2026-11-30 — docs: Complete README overhaul with fancy styling and updated content

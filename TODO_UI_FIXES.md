@@ -1,11 +1,23 @@
-# UI Design Review — Consolidated TODO List
+# 🎯 UI Design Review — Consolidated TODO List
 
-Compiled from all 6 design review checklist files (Scan, Review, Organize, Artwork, Done, Setup).
+<div align="center">
+
+[![Steam Game Organizer](https://img.shields.io/badge/Steam%20Game%20Organizer-blue.svg?style=for-the-badge)](CHANGELOG.md)
+[![Platform: Windows](https://img.shields.io/badge/platform-Windows-green.svg?style=for-the-badge)](README.md)
+[![Language: Rust](https://img.shields.io/badge/language-Rust-orange.svg?style=for-the-badge)](https://www.rust-lang.org/)
+
+</div>
+
+<div align="center">
+
+**🎯 Compiled from all 6 design review checklist files** (Scan, Review, Organize, Artwork, Done, Setup).  
 Generated from fresh screenshots captured 2026-11-28.
+
+</div>
 
 ---
 
-## Executive Summary
+## 📊 Executive Summary
 
 **Every view is 0/16 content quadrants, 16/16 dead space.** Every quadrant is 97–100% dark. All screenshots show empty states because mock mode creates archive files on disk but never triggers a scan, so view state stays empty.
 
@@ -13,10 +25,11 @@ All OCR button verification PASSES — all buttons the code says should be there
 
 ---
 
-## Root Cause (applies to all views)
+## 🔴 Root Cause (Applies to All Views)
 
 **Mock mode creates archive files on disk but never triggers a scan.**
-- `Application::new()` in `src/app/application.rs:50-91` creates mock archives in `library_root` for "populated", "error", and "loading" scenarios
+
+- `Application::new()` in `src/app/application.rs` creates mock archives in `library_root` for "populated", "error", and "loading" scenarios
 - But no scan is ever run, so `ScanViewState::discovered_archives` stays empty
 - `MainWindow::sync_archives()` only copies archives when `discovered_archives` is non-empty
 - Result: all downstream views (Review, Organize, Artwork, Done) stay empty
@@ -25,10 +38,11 @@ All OCR button verification PASSES — all buttons the code says should be there
 
 ---
 
-## View-by-View Findings & TODO Items
+## 🔍 View-by-View Findings & TODO Items
 
 ### SCAN VIEW
-**File:** `docs/screenshots/Scan/Scan - Design Review Checklist - CHECKLIST.txt`
+
+**File:** `docs/screenshots/Scan/Scan - Design Review Checklist - CHECKLIST.txt`  
 **Status:** 0/16 content, 16/16 dead space
 
 | Quadrant | Dark % | Issue | Action |
@@ -60,7 +74,8 @@ All OCR button verification PASSES — all buttons the code says should be there
 ---
 
 ### REVIEW VIEW
-**File:** `docs/screenshots/Review/Review - Design Review Checklist - CHECKLIST.txt`
+
+**File:** `docs/screenshots/Review/Review - Design Review Checklist - CHECKLIST.txt`  
 **Status:** 0/16 content, 16/16 dead space
 
 | Quadrant | Dark % | Issue | Action |
@@ -86,7 +101,8 @@ All OCR button verification PASSES — all buttons the code says should be there
 ---
 
 ### ORGANIZE VIEW
-**File:** `docs/screenshots/Organize/Organize - Design Review Checklist - CHECKLIST.txt`
+
+**File:** `docs/screenshots/Organize/Organize - Design Review Checklist - CHECKLIST.txt`  
 **Status:** 0/16 content, 16/16 dead space
 
 | Quadrant | Dark % | Issue | Action |
@@ -111,7 +127,8 @@ All OCR button verification PASSES — all buttons the code says should be there
 ---
 
 ### ARTWORK VIEW
-**File:** `docs/screenshots/Artwork/Artwork - Design Review Checklist - CHECKLIST.txt`
+
+**File:** `docs/screenshots/Artwork/Artwork - Design Review Checklist - CHECKLIST.txt`  
 **Status:** 0/16 content, 16/16 dead space
 
 | Quadrant | Dark % | Issue | Action |
@@ -127,7 +144,7 @@ All OCR button verification PASSES — all buttons the code says should be there
 **TODO items:**
 - [ ] Populate artwork view with mock archives in mock mode
 - [ ] Add "Artwork & Steam Assets" title in top-left quadrant
-- [ ] Add "Open Folder", "View Artwork" buttons in bottom bar (DONE)
+- [ ] Add "Open Folder", "View Artwork" buttons in bottom bar **(DONE)**
 - [ ] Add "Scan Again", "Review", "Re-download Missing" buttons in bottom bar
 - [ ] Add artwork grid showing downloaded assets
 - [ ] Add total/downloaded/missing stat cards
@@ -135,7 +152,8 @@ All OCR button verification PASSES — all buttons the code says should be there
 ---
 
 ### DONE VIEW
-**File:** `docs/screenshots/Done/Done - Design Review Checklist - CHECKLIST.txt`
+
+**File:** `docs/screenshots/Done/Done - Design Review Checklist - CHECKLIST.txt`  
 **Status:** 0/16 content, 16/16 dead space
 
 | Quadrant | Dark % | Issue | Action |
@@ -158,7 +176,8 @@ All OCR button verification PASSES — all buttons the code says should be there
 ---
 
 ### SETUP VIEW
-**File:** `docs/screenshots/Setup/Setup - Design Review Checklist - CHECKLIST.txt`
+
+**File:** `docs/screenshots/Setup/Setup - Design Review Checklist - CHECKLIST.txt`  
 **Status:** 0/16 content, 16/16 dead space
 
 | Quadrant | Dark % | Issue | Action |
@@ -181,18 +200,20 @@ All OCR button verification PASSES — all buttons the code says should be there
 
 ---
 
-## Cross-Cutting TODO Items (all views)
+## 🔄 Cross-Cutting TODO Items (All Views)
 
-- [ ] **Fix mock mode population** — `src/app/application.rs` and `src/ui/main_window.rs`: When mock mode is active and scenario != "empty", populate scan view's `discovered_archives` from mock archives on disk, then call `sync_archives()` to populate all downstream views
-- [ ] **Add content to all 16 quadrants** — Every view should have content in r1c1 through r4c4, not clustered in one corner
-- [ ] **Fix top-right corner** — Add user profile, help, or settings button in r1c4 of every view
-- [ ] **Fix bottom-right corner** — Add status bar, credits, or quick actions in r4c4 of every view
-- [ ] **Fix color contrast** — Worst pair is 1.35:1 (Border on panel), needs 4.5:1 for WCAG AA
-- [ ] **Add hot corner primary action** — Primary action button should be in bottom-right corner of each view
+| # | Item | File(s) | Priority |
+|---|------|---------|----------|
+| 1 | Fix mock mode population — populate scan view's `discovered_archives` from mock archives on disk, then call `sync_archives()` | `src/app/application.rs`, `src/ui/main_window.rs` | High |
+| 2 | Add content to all 16 quadrants — every view should have content in r1c1 through r4c4, not clustered in one corner | All view files | High |
+| 3 | Fix top-right corner — add user profile, help, or settings button in r1c4 of every view | All view files | High |
+| 4 | Fix bottom-right corner — add status bar, credits, or quick actions in r4c4 of every view | All view files | High |
+| 5 | Fix color contrast — worst pair is 1.35:1 (Border on panel), needs 4.5:1 for WCAG AA | `src/ui/theme.rs` | High |
+| 6 | Add hot corner primary action — primary action button should be in bottom-right corner of each view | All view files | High |
 
 ---
 
-## Files to Modify
+## 📁 Files to Modify
 
 | File | Changes |
 |------|---------|
@@ -203,7 +224,7 @@ All OCR button verification PASSES — all buttons the code says should be there
 
 ---
 
-## Definition of Done
+## ✅ Definition of Done
 
 - [ ] All 6 views show content (not 100% dark) in screenshots
 - [ ] No quadrant >80% dark unless intentional empty state

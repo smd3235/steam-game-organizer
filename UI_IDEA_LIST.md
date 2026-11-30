@@ -1,18 +1,38 @@
-# UI Improvement Idea List
+# 🎨 UI Improvement Idea List
+
+<div align="center">
+
+[![Steam Game Organizer](https://img.shields.io/badge/Steam%20Game%20Organizer-blue.svg?style=for-the-badge)](CHANGELOG.md)
+[![Platform: Windows](https://img.shields.io/badge/platform-Windows-green.svg?style=for-the-badge)](README.md)
+[![Language: Rust](https://img.shields.io/badge/language-Rust-orange.svg?style=for-the-badge)](https://www.rust-lang.org/)
+
+</div>
+
+<div align="center">
+
+**🎨 UI design ideas, bug fixes, and feature requests.**  
+Every UI improvement idea lives here with an ID, category, difficulty, and status.
+
+</div>
+
+---
 
 ## 📊 Idea Tracking System
 
 Every UI improvement idea lives here. Each idea has:
-- **ID** — unique reference number
-- **Title** — what the idea is
-- **Category** — UX / Accessibility / Layout / Performance / Testing / Tooling
-- **Difficulty** — Easy / Medium / Hard
-- **Status** — Idea / In Progress / Done / Blocked / On Hold
-- **Notes** — implementation details or blockers
+
+| Field | Description |
+|-------|-------------|
+| **ID** | Unique reference number |
+| **Title** | What the idea is |
+| **Category** | UX / Accessibility / Layout / Performance / Testing / Tooling |
+| **Difficulty** | Easy / Medium / Hard |
+| **Status** | Idea / In Progress / Done / Blocked / On Hold |
+| **Notes** | Implementation details or blockers |
 
 ---
 
-## 🟢 IMPLEMENTED (21 items)
+## 🟢 IMPLEMENTED (25 items)
 
 | # | Title | Category | Difficulty | Status | Notes |
 |---|-------|----------|------------|--------|-------|
@@ -42,22 +62,14 @@ Every UI improvement idea lives here. Each idea has:
 | 28 | Configuration preview card | UX | Easy | Done | Shows all current values before saving |
 | 29 | Save-disabled-until-valid | UX | Easy | Done | Save button disabled until required fields valid |
 | 30 | Pre-fill from existing config | UX | Easy | Done | Reads from AppConfig on view creation |
-| 105 | Font size consistency audit | Testing | Easy | Done | Body text uses 14px, headings 16px; .small() used sparingly for secondary metadata |
-| 114 | UI theme persistence | UX | Easy | Done | theme_mode saved to config/settings.json and restored on startup |
+| 105 | Font size consistency audit | Testing | Easy | Done | Body text uses 14px, headings 16px; `.small()` used sparingly for secondary metadata |
+| 114 | UI theme persistence | UX | Easy | Done | `theme_mode` saved to config/settings.json and restored on startup |
 | 115 | Keyboard navigation audit | Accessibility | Easy | Done | egui widgets are keyboard-navigable by default; all buttons have text labels |
-| 116 | Reduced motion option | Accessibility | Easy | Done | reduced_motion setting with UI toggle in theme panel |
+| 116 | Reduced motion option | Accessibility | Easy | Done | `reduced_motion` setting with UI toggle in theme panel |
 
 ---
 
-## 🟡 IN PROGRESS (0 items)
-
-| # | Title | Category | Difficulty | Status | Notes |
-|---|-------|----------|------------|--------|-------|
-| — | — | — | — | — | No items currently in progress |
-
----
-
-## 🔴 IDEA BACKLOG (not yet started)
+## 🔴 IDEA BACKLOG (Not Yet Started)
 
 | # | Title | Category | Difficulty | Status | Notes |
 |---|-------|----------|------------|--------|-------|
@@ -100,7 +112,7 @@ Every UI improvement idea lives here. Each idea has:
 | Testing | 8 | 0 | 8 | 16 |
 | Tooling | 3 | 0 | 7 | 10 |
 | UX | 6 | 0 | 3 | 9 |
-| **Total** | **25** | **0** | **25** | **50** |
+| **Total** | **25** | **0** | **27** | **52** |
 
 ---
 
@@ -117,17 +129,17 @@ Every UI improvement idea lives here. Each idea has:
 
 ## 🔄 How to Use This List
 
-1. **To start work on an idea:** Change its status from "Idea Backlog" to "In Progress" and move it to the IN PROGRESS section.
-2. **To complete work:** Change status to "Done" and move it to the IMPLEMENTED section with implementation notes.
-3. **To add a new idea:** Add it to the IDEA BACKLOG with a new ID number, category, and difficulty.
-4. **To pause work:** Move from IN PROGRESS back to IDEA BACKLOG.
+1. **To start work on an idea:** Change its status from "Idea Backlog" to "In Progress" and move it to the In Progress section.
+2. **To complete work:** Change status to "Done" and move it to the Implemented section with implementation notes.
+3. **To add a new idea:** Add it to the Idea Backlog with a new ID number, category, and difficulty.
+4. **To pause work:** Move from In Progress back to Idea Backlog.
 5. **Reference by ID:** Ideas can be referenced by number (e.g., "idea #104" for cognitive load analysis).
 
 ---
 
 ## 📝 Notes
 
-- Ideas #6, #13, #14, #15 were originally placed on HOLD but have been moved to IDEA BACKLOG for consistency.
+- Ideas #6, #13, #14, #15 were originally placed on Hold but have been moved to Idea Backlog for consistency.
 - All implemented ideas have corresponding code changes committed to the `Rust-Conversion` branch.
 - The most recent batch (ideas #1-22) was implemented in a single session on 2026-11-28.
 - Ideas #114-124 were added from conversation review on 2026-11-28.

@@ -1,36 +1,33 @@
-# project_overview.md — Steam Game Organizer
+# 📋 Project Overview — Steam Game Organizer
 
-[![Steam Game Organizer](https://img.shields.io/badge/Steam%20Game%20Organizer-blue.svg)](CHANGELOG.md)
-[![Platform: Windows](https://img.shields.io/badge/platform-Windows-green.svg)](README.md)
-[![Language: Rust](https://img.shields.io/badge/language-Rust-orange.svg)](https://www.rust-lang.org/)
-[![Lint: cargo clippy](https://img.shields.io/badge/lint-cargo%20clippy-important.svg)](Cargo.toml)
-[![Tests: cargo test](https://img.shields.io/badge/tests-cargo%20test-success.svg)](src/)
+<div align="center">
 
----
+[![Steam Game Organizer](https://img.shields.io/badge/Steam%20Game%20Organizer-blue.svg?style=for-the-badge)](CHANGELOG.md)
+[![Platform: Windows](https://img.shields.io/badge/platform-Windows-green.svg?style=for-the-badge)](README.md)
+[![Language: Rust](https://img.shields.io/badge/language-Rust-orange.svg?style=for-the-badge)](https://www.rust-lang.org/)
+[![Lint: cargo clippy](https://img.shields.io/badge/lint-cargo%20clippy-important.svg?style=for-the-badge)](Cargo.toml)
+[![Tests: cargo test](https://img.shields.io/badge/tests-cargo%20test-success.svg?style=for-the-badge)](src/)
 
-## 📖 Table of contents
+</div>
 
-| If you want to… | Go to section |
-|-----------------|---------------|
-| Read this doc first | [📖 How to use this document](#-how-to-use-this-document) |
-| Understand what the app does | [🎯 What it does](#-what-it-does) |
-| Trace a run through six phases | [🔄 Data flow](#-data-flow) |
-| See which decisions are locked | [🔒 Key decisions already made](#-key-decisions-already-made) |
-| Understand the catalog page mechanics | [🖼️ Game Library.html — catalog page mechanics](#-game-libraryhtml---catalog-page-mechanics) |
-| Understand URI / protocol handler | [🔌 URI / protocol handler](#-uri-protocol-handler) |
-| See the tools inventory | [🛠️ Tools inventory](#-tools-inventory) |
-| See safety & security design | [🛡️ Safety & security](#-safety--security) |
-| Run tests / lint / build | [🖥️ Commands](#-commands) |
-| Read the testing rules | [🧪 Testing conventions](#-testing-conventions) |
-| Module inventory + service wiring | [🏗️ ARCHITECTURE.md](ARCHITECTURE.md) |
-| Platform and comment rules | [📋 AGENTS.md](AGENTS.md) (Windows only, comment style) |
-| User-facing install / run / workflow | [📘 README.md](README.md) |
+<div align="center">
+
+**📋 Reference material.**  
+What the app does, how a run flows through its phases, how the catalog page works, which design decisions are locked, what tools ship with the app, and what commands/testing conventions apply.
+
+</div>
 
 ---
 
-## 🗂️ Documentation map
+## 📖 How to Use This Document
 
-This file is one of four project docs. If a reader acts on any of them, they must match the code — update all four together when behavior changes.
+This file describes what the app does, how a run flows through its phases, how the catalog page works, which design decisions are locked, what tools ship with the app, and what commands/testing conventions apply. It is reference material — jump to a section by intent.
+
+---
+
+## 🗂️ Documentation Map
+
+These files are the project's map of itself. If a reader acts on any of them, they must match the code — update all of them together when behavior changes.
 
 | File | Purpose | Link |
 |------|---------|------|
@@ -40,24 +37,19 @@ This file is one of four project docs. If a reader acts on any of them, they mus
 | **README.md** | User-facing install, run, workflow, other-PC, and development-check instructions | [`README.md`](README.md) |
 | **CHANGELOG.md** | Dated change log (newest first) | [`CHANGELOG.md`](CHANGELOG.md) |
 
-**Rule:** when a change alters behavior, architecture, commands, test counts, or build layout, update the affected doc(s) in the same change — not later. See [📐 Keeping Project Docs Accurate](#-keeping-project-docs-accurate) in [`AGENTS.md`](AGENTS.md).
+> [!IMPORTANT]  
+> **Rule:** when a change alters behavior, architecture, commands, test counts, or build layout, update the affected doc(s) in the same change — not later. See [📐 Keeping Project Docs Accurate](#-keeping-project-docs-accurate) in [`AGENTS.md`](AGENTS.md).
 
 ---
 
-## 📖 How to use this document
-
-This file describes what the app does, how a run flows through its phases, how the catalog page works, which design decisions are locked, what tools ship with the app, and what commands/testing conventions apply. It is reference material — jump to a section by intent.
-
----
-
-## 🎯 What it does
+## 🎯 What It Does
 
 Scans a user's game library (a folder full of `.zip`/`.rar`/`.7z` archives organized into category folders), matches each archive against Steam's store API, files the archive into the right category alongside Steam links, metadata, and artwork, generates a clickable HTML catalog, and offers Undo for the whole run.
 
-> [!IMPORTANT]
+> [!IMPORTANT]  
 > The app runs full-screen on Windows only, from a self-contained Rust exe. A "library" is a folder the user points the app at; the app itself lives in a project root beside it and writes its own state under `config/`, `cache/`, `logs/`. The app name (`USER_AGENT`) identifies itself to Steam's Store API on every request.
 
-### What it does not do
+### What It Does Not Do
 
 - **Does not support piracy.** The app does not support or condone piracy. Use it only for games you own and have the right to organize. It does not provide — and does not explain — how to obtain games you do not own.
 - **Does not need Steam installed.** It queries the Steam Store API at runtime for metadata — no Steam client required.
@@ -66,7 +58,7 @@ Scans a user's game library (a folder full of `.zip`/`.rar`/`.7z` archives organ
 
 ---
 
-## 🔄 Data flow
+## 🔄 Data Flow
 
 A run walks the library through six phases:
 
@@ -79,14 +71,14 @@ A run walks the library through six phases:
 | **5. Undo** | `rollback_service.rs` reads `config/last-organization.json`, restores each archived file to its source, prunes emptied folders this run created into `Archive/` (never deletes a folder it didn't make). | [`src/services/rollback_service.rs`](src/services/rollback_service.rs) |
 | **6. Batch extract** | `services/batch_extract_service.rs` unpacks archives to user-chosen folders outside the library, relocates installer layouts to `Needs Install`, writes per-result status next to the catalog. | [`src/services/batch_extract_service.rs`](src/services/batch_extract_service.rs) — [`src/ui/batch_extract_window.rs`](src/ui/batch_extract_window.rs) |
 
-Phases run in order: Discover → Organize → Catalog → Done. Undo and Batch extract are independent entry points (Undo reads `last-organization.json`; Batch extract is triggered from the catalog page via `steamgameorganizer://` URI).
+Phases run in order: **Discover → Organize → Catalog → Done**. Undo and Batch extract are independent entry points (Undo reads `last-organization.json`; Batch extract is triggered from the catalog page via `steamgameorganizer://` URI).
 
-> [!IMPORTANT]
+> [!IMPORTANT]  
 > See the [mermaid workflow diagram](README.md#-app-workflow-end-to-end) in [`README.md`](README.md) for a visual representation of this flow.
 
 ---
 
-## 🔌 URI / protocol handler
+## 🔌 URI / Protocol Handler
 
 The app registers `steamgameorganizer://` under `HKCU\Software\Classes` (per user, no elevation). Supported actions:
 
@@ -104,20 +96,20 @@ The app registers `steamgameorganizer://` under `HKCU\Software\Classes` (per use
 
 On a first run with no settings, `_needs_setup` detects a missing `settings.json` / nonexistent library root and opens `setup_window.rs` before the GUI — the catalog's own setup button cannot install the protocol handler, so the wizard is the first-run fallback.
 
-> [!WARNING]
+> [!WARNING]  
 > URI actions treat every field as hostile input — a link can be crafted by any page, so the source must resolve inside the configured library root, must exist with an archive extension, and the destination must not sit inside a system folder or the library itself.
 
-### Launcher discovery
+### Launcher Discovery
 
 `src/services/catalog_status.rs` `discover_game_launchers` conservatively scans the extracted root (max depth 3, 250 candidates) for playable `.exe` files, filtering installers/uninstallers/crash handlers/redistributables/helper tools (Unity crash handlers, `BugReporter`, `elevate`, `createdump`, `UEPrereqSetup`, `QuickSFV`, `ffmpeg`, `Spatial Media Metadata Injector`, full JRE toolchain) and scoring by depth/name/size; returns a ranked list for user choice via Pick launcher. The chosen `launch_target` persists to `.sgo-extract-info` and subsequent Play actions use it.
 
 ---
 
-## 🖼️ Game Library.html — catalog page mechanics
+## 🖼️ Game Library.html — Catalog Page Mechanics
 
 `CatalogService.generate` writes `Game Library.html` plus `Game Library.status.js` beside the library root. The page is a single self-contained HTML file (embedded CSS + vanilla JS, no build step, no external requests) that a reader opens in a browser.
 
-### Browse and filter the library
+### Browse and Filter the Library
 
 - **Category rail on the left**, with category → release year → recently added (7/14/30 day) → genre → tag chips. Counts beside each chip are counted from what is actually on disk, not from a fixed vocabulary, so a rail never shows filters that match nothing.
 - **Search box** filters against a per-card `data-search` haystack (name, category, developer, publisher, archive, release date, archive created, description, genres, tags). Cards hide/show inline; category counts recount themselves as filters narrow (`data-toc-count`), and empty sections grey out instead of vanishing so the library shape stays visible.
@@ -125,7 +117,7 @@ On a first run with no settings, `_needs_setup` detects a missing `settings.json
 - **Card-size preset** (small/medium/large) and **theme toggle** (dark/light), both saved to `localStorage` so they survive a reload.
 - **Keyboard**: `/` focuses search, `Escape` clears all filters and multi-select, `Home` goes to top, `Enter` commits a typed path box.
 
-### Know the state of each game
+### Know the State of Each Game
 
 - **Hero stats**: total games, categories, with artwork, on-disk bytes, plus "Missing art", "To extract", "New version", "Hide extracted" — the last three are real toggle buttons when there is something to filter, plain tiles when there is nothing to act on.
 - **Each card shows**: artwork (Steam banner, or a generated name-keyed banner so no card is a flat grey block), release date, developer, archive file name + size, genre + tag chips (tags capped at four, overflow shown as `+N`), description truncated at 220 chars.
@@ -136,17 +128,17 @@ On a first run with no settings, `_needs_setup` detects a missing `settings.json
   - 🔴 **Installer** — archive is an installer repack not yet unpacked
   - ⚪ **No Steam match** — no AppID found (card still shows artwork/archive/size/path buttons; only the two Steam actions are missing)
 
-> [!NOTE]
+> [!NOTE]  
 > Because `file://` pages cannot stat any folder, these badges are decided against the default destination folder at generation time. Typing a different destination retracts them immediately (`syncUnpackedBadges`) — a claim about a folder the reader just changed is taken back rather than left standing.
 
-### Open games, folders, and Steam
+### Open Games, Folders, and Steam
 
 - **Card art link** → Steam store page (`store.steampowered.com/app/<appid>`), or opens nothing with a clear reason when there is no Steam match.
 - **Open in Steam** → `steam://run/<appid>` Steam client link.
 - **Open** → `steamgameorganizer://open-folder?path=<folder>` opens the game's folder in Explorer, path rebuilt from the typed game-folder root so it follows a moved library.
 - **Copy path** → copies the full archive path to the clipboard.
 
-### Extract games through the app (the page cannot unpack anything itself)
+### Extract Games Through the App (the page cannot unpack anything itself)
 
 `file://` pages cannot open folders or run programs — that boundary is the whole point of the sandbox. Every extract goes through a `steamgameorganizer://extract` link, which the browser hands to the desktop after a confirmation.
 
@@ -155,13 +147,13 @@ On a first run with no settings, `_needs_setup` detects a missing `settings.json
 - **Multi-select mode**: reveal checkboxes, pick two or more games, extract them together as one `extract-multi://` batch.
 - **The destination box** offers configured folders as datalist suggestions but starts on the first; paths are rebuilt from the typed root at click time so they follow a moved library rather than being frozen to the machine that ran the scan.
 
-### Setup and refresh
+### Setup and Refresh
 
 - **Set up on this PC** → `steamgameorganizer://setup`, carrying the typed game folder and extract destination so the wizard starts on them. A command-line fallback shows if the protocol never opened.
 - **Refresh catalog** → `steamgameorganizer://refresh-catalog`: re-walks the library and rewrites the page so Unpacked badges match what is actually on disk now. Needed because an extraction done outside the app leaves stale badges until regenerated.
 - **Run-status banner** shows the last batch run result (`Game Library.status.js`, rewritten by the app after every batch run), summarised as a one-line chip in the rail so it stays visible when scrolled past.
 
-### Why this is one HTML file with embedded JS
+### Why This Is One HTML File with Embedded JS
 
 - A `file://` page cannot `fetch`/`XHR` anything, so a classic `<script src>` beside itself is the one external load allowed — that is `Game Library.status.js`, loaded before the inline script so batch results are on `window` when the script reads them.
 - `localStorage` is wrapped in try/catch because it throws outright on `file://` in some browsers rather than returning null.
@@ -169,7 +161,7 @@ On a first run with no settings, `_needs_setup` detects a missing `settings.json
 
 ---
 
-## 🔒 Key decisions already made (do not re-litigate without cause)
+## 🔒 Key Decisions Already Made (Do Not Re-litigate Without Cause)
 
 | Decision | Rationale | Code |
 |----------|-----------|------|
@@ -182,21 +174,21 @@ On a first run with no settings, `_needs_setup` detects a missing `settings.json
 
 ---
 
-## 🛠️ Tools inventory
+## 🛠️ Tools Inventory
 
 The project ships with three development/diagnostic tools built from `src/tools/`:
 
 | Tool | Role | CLI flags |
 |------|------|-----------|
-| [`capture_screens.rs`](src/tools/capture_screens.rs) | Screenshot capture + OCR verification. Captures the app window via PowerShell + Win32 API, preprocesses images natively (grayscale, threshold, contrast, upscale), runs multi-pass Tesseract OCR with PSM modes and word-level confidence via TSV output. Supports multi-region OCR (header/content/buttons/footer crops), per-view `--scenario` (empty/populated/error/loading), screenshot deduplication via perceptual hash (pHash), PNG metadata embedding (timestamp, view, scenario, region, capture type, confidence, word count, pHash), and live-text verification for sandbox mode. | `--view <name>`, `--scenario <name>`, `--ocr`, `--regions`, `--capture-intel`, `--capture-all`, `--out <dir>` |
-| [`sandbox.rs`](src/tools/sandbox.rs) | End-to-end sandbox mega-test. Constructs all UI views in-process, simulates button clicks, verifies state, runs real zip→7z conversion, checks logs for errors. Step 24b adds OCR verification: launches the app in mock mode per view, captures screenshots of the running app, runs OCR, and verifies live text (game names, categories, counts) is actually rendered — not just UI chrome. | `--sandbox` |
-| [`diag.rs`](src/bin/diag.rs) | Standalone diagnostic CLI with 14 subcommands: disk-space, cleanup-orphans, duplicates, steam-health, config-hash, backup-verify, png-verify, sandbox-isolate, log-health, ui-diff, archive-integrity, config-validate, perf-benchmark, ui-text-verify. | `--capture-all`, `--view`, `--scenario`, `--delete`, `--watch`, `--out`, `--iterations`, `--expected-text` |
+| `capture_screens.rs` | Screenshot capture + OCR verification. Captures the app window via PowerShell + Win32 API, preprocesses images natively (grayscale, threshold, contrast, upscale), runs multi-pass Tesseract OCR with PSM modes and word-level confidence via TSV output. Supports multi-region OCR (header/content/buttons/footer crops), per-view `--scenario` (empty/populated/error/loading), screenshot deduplication via perceptual hash (pHash), PNG metadata embedding (timestamp, view, scenario, region, capture type, confidence, word count, pHash), and live-text verification for sandbox mode. | `--view <name>`, `--scenario <name>`, `--ocr`, `--regions`, `--capture-intel`, `--capture-all`, `--out <dir>` |
+| `sandbox.rs` | End-to-end sandbox mega-test. Constructs all UI views in-process, simulates button clicks, verifies state, runs real zip→7z conversion, checks logs for errors. Step 24b adds OCR verification: launches the app in mock mode per view, captures screenshots of the running app, runs OCR, and verifies live text (game names, categories, counts) is actually rendered — not just UI chrome. | `--sandbox` |
+| `diag.rs` | Standalone diagnostic CLI with 14 subcommands: disk-space, cleanup-orphans, duplicates, steam-health, config-hash, backup-verify, png-verify, sandbox-isolate, log-health, ui-diff, archive-integrity, config-validate, perf-benchmark, ui-text-verify. | `--capture-all`, `--view`, `--scenario`, `--delete`, `--watch`, `--out`, `--iterations`, `--expected-text` |
 
 ---
 
-## 🛡️ Safety & security
+## 🛡️ Safety & Security
 
-### Archive safety (`src/core/archive_safety.rs`)
+### Archive Safety (`src/core/archive_safety.rs`)
 
 Before any archive is extracted or converted, it passes safety checks:
 
@@ -209,23 +201,23 @@ Before any archive is extracted or converted, it passes safety checks:
 | **Uncompressed size** | Total uncompressed size > 1 GB | > 1 GB → reject |
 | **Disk space** | Less than required + 10% margin available | Insufficient → reject |
 
-### Window focus safety
+### Window Focus Safety
 
 The `capture_screens` tool captures screenshots using `GetWindowRect` + `CopyFromScreen` / `PrintWindow` — it does **not** call `SetForegroundWindow`, so screenshots are taken without stealing focus from the user's active window.
 
-### Window focus safety (app side)
+### Window Focus Safety (app side)
 
 When launched with `--mock --view`, the app calls `AllowSetForegroundWindow(ASFW_ANY)` so PowerShell capture can bring the window to the front when needed, without the app stealing focus on its own startup.
 
-### Rate limiting
+### Rate Limiting
 
 `src/core/connection_pool.rs` enforces a minimum interval (~1100ms, ~1 req/sec) between requests to the same Steam API host, preventing the app from overwhelming Steam's API and getting rate-limited or blocked.
 
-### Path safety
+### Path Safety
 
 `src/core/path_safety.rs` provides `DeletionGuard` with `unlink()` and `rmtree()` that refuse to operate outside allowed roots. Drive roots (`C:\`, `C:\\`, etc.) are refused. Junction-safe recursive directory walks are provided by `src/core/treewalk.rs`.
 
-### Error handling
+### Error Handling
 
 Three mechanisms exist for surfacing problems:
 - **Static UI dialogs** — user must see it now (missing library folder, no free space, wrong match)
@@ -250,7 +242,7 @@ Never `except Exception: pass` without logging or showing something — a swallo
 | `steam-game-organizer.exe --dependency-audit` | Outdated deps + RUSTSEC + license violations |
 | `steam-game-organizer.exe --system-diagnostics` | Full health check: all diagnostic tools in one pass |
 
-### capture_screens CLI flags
+### `capture_screens` CLI flags
 
 | Flag | Purpose |
 |------|---------|
@@ -262,7 +254,7 @@ Never `except Exception: pass` without logging or showing something — a swallo
 | `--capture-all` | Capture ALL views × ALL scenarios (comprehensive gap-finding sweep) |
 | `--out <dir>` | Output directory (default: `docs/screenshots`) |
 
-### sg-diag CLI flags
+### `sg-diag` CLI flags
 
 | Flag | Purpose |
 |------|---------|
@@ -283,7 +275,7 @@ Never `except Exception: pass` without logging or showing something — a swallo
 
 ---
 
-## 🧪 Testing conventions
+## 🧪 Testing Conventions
 
 | Convention | Rule | Code |
 |------------|------|------|
@@ -295,3 +287,19 @@ Never `except Exception: pass` without logging or showing something — a swallo
 | **No dead code.** | `#[allow(dead_code)]` only when intentionally leaving a stub for future implementation. | `src/` |
 
 ---
+
+## 🔗 Module Inventory + Service Wiring
+
+See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full module map and service wiring diagrams.
+
+---
+
+## 📋 Platform and Comment Rules
+
+See [`AGENTS.md`](AGENTS.md) — Windows only, comment style rules.
+
+---
+
+## 📘 User-facing Install / Run / Workflow
+
+See [`README.md`](README.md) for user-facing install, run, workflow, other-PC, and development-check instructions.

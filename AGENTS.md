@@ -1,10 +1,44 @@
-# Steam Game Organizer — AGENTS.md
+# 📋 Steam Game Organizer — AGENTS.md
 
-[![Steam Game Organizer](https://img.shields.io/badge/Steam%20Game%20Organizer-blue.svg)](CHANGELOG.md)
-[![Platform: Windows](https://img.shields.io/badge/platform-Windows-green.svg)](README.md)
-[![Language: Rust](https://img.shields.io/badge/language-Rust-orange.svg)](https://www.rust-lang.org/)
-[![Lint: cargo clippy](https://img.shields.io/badge/lint-cargo%20clippy-important.svg)](Cargo.toml)
-[![Tests: cargo test](https://img.shields.io/badge/tests-cargo%20test-success.svg)](src/)
+<div align="center">
+
+[![Steam Game Organizer](https://img.shields.io/badge/Steam%20Game%20Organizer-blue.svg?style=for-the-badge)](CHANGELOG.md)
+[![Platform: Windows](https://img.shields.io/badge/platform-Windows-green.svg?style=for-the-badge)](README.md)
+[![Language: Rust](https://img.shields.io/badge/language-Rust-orange.svg?style=for-the-badge)](https://www.rust-lang.org/)
+[![Lint: cargo clippy](https://img.shields.io/badge/lint-cargo%20clippy-important.svg?style=for-the-badge)](Cargo.toml)
+[![Tests: cargo test](https://img.shields.io/badge/tests-cargo%20test-success.svg?style=for-the-badge)](src/)
+
+</div>
+
+<div align="center">
+
+**📋 Operating manual for contributors.** Build, test, lint, run, commit, push — Windows only.  
+**Every change must follow the rules below. No exceptions.**
+
+</div>
+
+---
+
+## 📊 Table of contents
+
+| If you want to… | Go to section |
+|-----------------|---------------|
+| 📋 **Docs map** | [All project documentation](#-documentation-map) |
+| ⚠️ **Rules** | [Non-negotiable project rules](#-rules-at-a-glance) |
+| 🛠️ **Setup** | [Prerequisites & development toolchain](#-prerequisites--setup) |
+| ⚡ **Testing** | [How to run tests & verify hygiene](#-testing) |
+| 🧹 **Lint** | [Clippy configuration & rules](#-lint) |
+| 📝 **Logging** | [How logging works](#-logging) |
+| 🪟 **Platform** | [Windows-only rules](#-platform) |
+| 🔄 **Change workflow** | [Step-by-step change checklist](#-change-workflow) |
+| 🏗️ **Build** | [Release exe build process](#-build--release-exe) |
+| 🔍 **Quality gate** | [Dependency audit & quality gate](#-dependency-audit--quality-gate) |
+| 🔀 **Git workflow** | [GitHub workflow & commit conventions](#-git--github-workflow) |
+| 📐 **Docs accuracy** | [Keeping project docs accurate](#-keeping-project-docs-accurate) |
+| ✅ **Definition of Done** | [Mandatory completion checklist](#-definition-of-done) |
+| 🏷️ **Comment style** | [How to comment code changes](#-comment-style) |
+| 🔍 **Steam troubleshooting** | [Fixing Steam match issues](#-steam-match-troubleshooting) |
+| 📦 **Release process** | [Cutting a release](#-release-process-summary) |
 
 ---
 
@@ -17,14 +51,17 @@
 | **project_overview.md** | App purpose, data flow, key decisions, catalog mechanics | [`project_overview.md`](project_overview.md) |
 | **README.md** | User-facing install, run, workflow, other-PC instructions | [`README.md`](README.md) |
 | **CHANGELOG.md** | Dated change log (newest first) | [`CHANGELOG.md`](CHANGELOG.md) |
+| **UI_IDEA_LIST.md** | UI design ideas, bug fixes, feature requests | [`UI_IDEA_LIST.md`](UI_IDEA_LIST.md) |
+| **TODO_UI_FIXES.md** | Consolidated UI fix TODO list | [`TODO_UI_FIXES.md`](TODO_UI_FIXES.md) |
 
-**Rule:** when a change alters behavior, architecture, commands, test counts, or build layout, update the affected doc(s) in the same change — not later.
+> [!IMPORTANT]  
+> **Rule:** when a change alters behavior, architecture, commands, test counts, or build layout, update the affected doc(s) in the same change — not later.
 
 ---
 
 ## ⚠️ Rules at a Glance
 
-These are non-negotiable. Every change to this project must satisfy all of them.
+These are non-negotiable. Every change to this project must satisfy **all** of them.
 
 | Rule | What it means |
 |------|---------------|
@@ -112,7 +149,7 @@ cargo test
 
 ### Test result
 
-> [!IMPORTANT]
+> [!IMPORTANT]  
 > **Expected:** `OK` with no failures. A skip that is *not* expected is a bug.
 
 ### Test hygiene
@@ -333,10 +370,10 @@ egui/eframe 0.37.0 compiles and runs cleanly with the glow backend.
 
 This project lives on GitHub at `https://github.com/smd3235/steam-game-organizer`. The `main` branch is the release line; work happens on feature branches and lands via pull request.
 
-> [!IMPORTANT]
+> [!IMPORTANT]  
 > **Update GitHub on every change.** After any file is changed, committed locally, and verified, push to GitHub so the public repository always reflects the current state. Never leave work committed locally only.
 
-> [!IMPORTANT]
+> [!IMPORTANT]  
 > **Push the full project — never selected files.** Before you push:
 > 1. **Update ALL affected markdown docs** (`AGENTS.md`, `ARCHITECTURE.md`, `project_overview.md`, `README.md`, `CHANGELOG.md`) **BEFORE pushing**. If behavior changed, docs changed too — in the same commit.
 > 2. **`git add -A`** the entire project — source, docs, changelog, everything. Never push only selected files.
@@ -358,7 +395,7 @@ Never leave work committed locally only. Never push source changes without updat
 
 ## 📐 Keeping Project Docs Accurate
 
-These four files are the project's map of itself. If a reader acts on them, they must match the code:
+These files are the project's map of itself. If a reader acts on them, they must match the code:
 
 | File | Purpose | Link |
 |------|---------|------|
@@ -367,11 +404,13 @@ These four files are the project's map of itself. If a reader acts on them, they
 | `project_overview.md` | What the app does, its data flow, key decisions, and the catalog page mechanics | [`project_overview.md`](project_overview.md) |
 | `README.md` | User-facing run, workflow, other-PC, and development-check instructions | [`README.md`](README.md) |
 | **CHANGELOG.md** | Dated change log (newest first) | [`CHANGELOG.md`](CHANGELOG.md) |
+| **UI_IDEA_LIST.md** | UI design ideas, bug fixes, feature requests | [`UI_IDEA_LIST.md`](UI_IDEA_LIST.md) |
+| **TODO_UI_FIXES.md** | Consolidated UI fix TODO list | [`TODO_UI_FIXES.md`](TODO_UI_FIXES.md) |
 
-> [!IMPORTANT]
+> [!IMPORTANT]  
 > **Rule:** when a change alters behavior, architecture, commands, test counts, or build layout, update the affected doc(s) in the same change — not later.
 
-> [!IMPORTANT]
+> [!IMPORTANT]  
 > **MANDATORY — add a changelog note for every change.** `CHANGELOG.md` is the project's record of what changed and when. Every change to code, config, tools, or docs gets a dated entry under `CHANGELOG.md`, formatted as:
 
 ```markdown
