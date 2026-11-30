@@ -38,6 +38,7 @@ use std::process::Command;
 use std::thread;
 use std::time::SystemTime;
 use egui::Color32;
+use walkdir::WalkDir;
 
 /// PNG compression level: 0 (fast, large) to 9 (slow, small).
 /// Used for screenshot PNG output to balance file size vs compression time.
@@ -2362,32 +2363,70 @@ pub fn save_png_with_metadata(
 }
 
 /// Save a PNG with compression control (no metadata).
+/// Uses oxipng for additional lossless compression after the initial encode,
+/// reducing file size without quality loss.
 pub fn save_png_compressed(
     img: &DynamicImage,
     path: &Path,
 ) -> Result<(), String> {
-    use image::codecs::png::PngEncoder;
-    use image::ImageEncoder;
-
-    let buf = std::io::BufWriter::new(
-        std::fs::File::create(path).map_err(|e| format!("cannot create {}: {}", path.display(), e))?,
-    );
-
-    let (w, h) = img.dimensions();
-    let color_type = image::ColorType::Rgba8.into();
-
-    // Convert to RGBA8 if needed (e.g., grayscale images from preprocessing)
-    let rgba_img = img.to_rgba8();
-
-    let mut encoder = PngEncoder::new(buf);
-    encoder
-        .write_image(
-            rgba_img.as_raw(),
-            w,
-            h,
-            color_type,
-        )
+    // Encode to PNG in memory first
+    let mut buf = Vec::new();
+    let mut writer = std::io::Cursor::new(&mut buf);
+    img.write_to(&mut writer, image::ImageFormat::Png)
         .map_err(|e| format!("failed to encode PNG {}: {}", path.display(), e))?;
+
+    // Optimize with oxipng for additional lossless compression
+    let optimized = oxipng::optimize_from_memory(&buf, &oxipng::Options::default())
+        .map_err(|e| format!("oxipng optimization failed for {}: {}", path.display(), e))?;
+
+    std::fs::write(path, &optimized)
+        .map_err(|e| format!("failed to write optimized PNG {}: {}", path.display(), e))?;
+
+    Ok(())
+}
+
+/// Optimize all PNG files under `dir` (recursively) using oxipng for smaller repo size.
+/// Returns (optimized_count, bytes_saved).
+pub fn optimize_pngs_in_dir(
+    dir: &Path,
+    optimized_count: &mut u32,
+    total_bytes_saved: &mut u64,
+) -> Result<(), String> {
+    if !dir.exists() {
+        return Ok(());
+    }
+
+    eprintln!("[DEBUG] optimize_pngs_in_dir: scanning {}", dir.display());
+
+    let mut count = 0;
+    for entry in walkdir::WalkDir::new(dir) {
+        let entry = entry.map_err(|e| format!("walkdir error: {}", e))?;
+        let path = entry.path();
+        if path.is_file() && path.extension().map_or(false, |e| e == "png") {
+            count += 1;
+            eprintln!("[DEBUG]   Found PNG: {}", path.display());
+            // Read the existing PNG
+            let img = image::open(path)
+                .map_err(|e| format!("failed to open {}: {}", path.display(), e))?;
+            let original_size = std::fs::metadata(path)
+                .map_err(|e| format!("failed to read metadata {}: {}", path.display(), e))?
+                .len();
+
+            // Re-encode with oxipng optimization
+            save_png_compressed(&img, path)
+                .map_err(|e| format!("failed to re-encode {}: {}", path.display(), e))?;
+
+            let new_size = std::fs::metadata(path)
+                .map_err(|e| format!("failed to read metadata {}: {}", path.display(), e))?
+                .len();
+
+            if new_size < original_size {
+                *total_bytes_saved += original_size - new_size;
+            }
+            *optimized_count += 1;
+        }
+    }
+    eprintln!("[DEBUG] optimize_pngs_in_dir: found {} PNG files", count);
 
     Ok(())
 }

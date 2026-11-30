@@ -1,0 +1,57 @@
+
+═════════════════════════════════════════════════════════════════════════
+UI DESIGN REVIEW CHECKLIST: REVIEW
+═════════════════════════════════════════════════════════════════════════
+
+🎯 VIEW-SPECIFIC LAYOUT GUIDANCE:
+   r1c1: Title 'Game Review' + subtitle
+   r1c2-r1c3: Filter pills (New Only, Artwork) + category badges
+   r1c4: User profile / help / settings
+   r2c1-r2c3: Archive list (left column)
+   r2c4: Selected archive detail panel
+   r3c1-r3c4: Archive actions (Accept & Next, Skip, Wrong Match)
+   r4c1-r4c4: Global actions + Continue to Organization (primary, bottom-right)
+
+📊 SUMMARY:
+   Content quadrants: 0/16  |  Dead space: 16/16  |  Mostly empty: 0/16
+
+⚠️  DEAD SPACE QUADRANTS (>80% dark — needs content or removal):
+      [MEDIUM] r1c1 (Top-Left): 83.64% dark — Add view title 'Game Review' and subtitle
+      [MEDIUM] r1c2 (Top-Center-Left): 83.71% dark — Add filter pill 'New Only'
+      [MEDIUM] r1c3 (Top-Center-Right): 85.90% dark — Add filter pill 'Artwork'
+      [MEDIUM] r1c4 (Top-Right): 85.67% dark — Add user profile, help, or settings button
+      [HIGH] r2c1 (Mid-Top-Left): 99.46% dark — Add archive list header
+      [HIGH] r2c2 (Mid-Top-Center-Left): 99.65% dark — Add archive rows with accept/skip/reject
+      [HIGH] r2c3 (Mid-Top-Center-Right): 100.00% dark — Add selected archive detail panel
+      [HIGH] r2c4 (Mid-Top-Right): 99.44% dark — Add archive count or filter summary
+      [MEDIUM] r3c1 (Mid-Bottom-Left): 86.61% dark — Add 'Accept & Next' button
+      [HIGH] r3c2 (Mid-Bottom-Center-Left): 98.69% dark — Add 'Skip' button
+      [HIGH] r3c3 (Mid-Bottom-Center-Right): 100.00% dark — Add 'Wrong Match' danger button
+      [HIGH] r3c4 (Mid-Bottom-Right): 99.54% dark — Add 'Extract Selected' button
+      [MEDIUM] r4c1 (Bottom-Left): 83.30% dark — Add 'Approve All Verified' primary button
+      [HIGH] r4c2 (Bottom-Center-Left): 97.76% dark — Add 'Add Category' button
+      [HIGH] r4c3 (Bottom-Center-Right): 99.58% dark — Add 'Use All Suggestions' button
+      [HIGH] r4c4 (Bottom-Right): 97.93% dark — Add 'Continue to Organization' primary button
+
+📐 CROSS-CUTTING LAYOUT ISSUES:
+      - Top-right corner (r1c4) is empty: Add user profile, help, or settings button
+      - Bottom-right corner (r4c4) is empty: Add primary action button, status bar, credits, or quick actions
+
+🎨 COLOR CONTRAST:
+      - Worst observed pair: Border on panel at 1.35:1 — Needs 4.5:1 for WCAG AA
+      - Fix in src/ui/theme.rs: increase border/panel contrast ratios
+      - Check all text/background pairs against WCAG AA (4.5:1) and AAA (7:1)
+
+🔥 HOT CORNER PRIMARY ACTION:
+      - No primary action detected in bottom-right corner of any view
+      - Add primary action button (Save, Confirm, Scan, Organize) in r4c4 of each view
+
+✅ PASS CRITERIA:
+      - No quadrant should be >80% dark unless intentional (empty state)
+      - Content should be distributed across all quadrants, not clustered
+      - Buttons should be in bottom quadrants (r3/r4) for easy reach
+      - Titles should be in top quadrants (r1/r2) for visibility
+      - Top-right corner should have user profile / help / settings
+      - Bottom-right corner should have primary action or status bar
+      - Color contrast should meet WCAG AA (4.5:1) minimum
+

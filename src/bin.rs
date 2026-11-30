@@ -40,7 +40,7 @@ use steam_game_organizer::tools::quality_gate::quality_gate;
 use steam_game_organizer::tools::steam_match_confidence::analyze_confidence;
 use steam_game_organizer::tools::steamcmd_check::check_steamcmd;
 use steam_game_organizer::tools::system_diagnostics::run_system_diagnostics;
-use steam_game_organizer::tools::capture_screens::capture_and_verify;
+use steam_game_organizer::tools::capture_screens::{capture_and_verify, optimize_pngs_in_dir};
 
 fn main() {
     let args = Args::parse();
@@ -159,6 +159,37 @@ fn main() {
             }
             process::exit(1);
         }
+    }
+
+    // Optimize all PNG screenshots under <dir> with oxipng for smaller repo size
+    if let Some(dir) = &args.optimize_pngs {
+        let project_root = resolve_project_root();
+        eprintln!("[DEBUG] bin.rs: resolve_project_root()={:?}", project_root);
+        let output_dir = project_root.join(dir);
+        eprintln!(
+            "[DEBUG] optimize_pngs: project_root={}, output_dir={}",
+            project_root.display(),
+            output_dir.display()
+        );
+        if let Err(e) = safe_create_dir_all(&output_dir, &[project_root.to_str().unwrap_or("")]) {
+            eprintln!(
+                "[ERROR] Failed to create output dir {}: {}",
+                output_dir.display(),
+                e
+            );
+            process::exit(1);
+        }
+        let mut optimized_count = 0u32;
+        let mut total_bytes_saved: u64 = 0;
+        if let Err(e) = optimize_pngs_in_dir(&output_dir, &mut optimized_count, &mut total_bytes_saved) {
+            eprintln!("[ERROR] PNG optimization failed: {}", e);
+            process::exit(1);
+        }
+        println!(
+            "PNG optimization complete: {} files optimized, {} bytes saved",
+            optimized_count, total_bytes_saved
+        );
+        process::exit(0);
     }
 
     // Build Windows installer using Inno Setup

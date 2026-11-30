@@ -49,6 +49,8 @@ rfd = "0.18.0"
 image = "0.25"
 # Imageproc for drawing text and shapes on CPU-rendered UI diagrams
 imageproc = "0.24"
+# oxipng for PNG optimization/compression
+oxipng = "9.0"
 
 # SHA-256 for config hash verification
 sha2 = "0.10"

@@ -115,6 +115,10 @@ pub struct Args {
     /// Validate settings.json schema and report unknown keys / bad types
     #[arg(long)]
     pub config_validate: bool,
+
+    /// Optimize all PNG screenshots under <dir> with oxipng for smaller repo size
+    #[arg(long)]
+    pub optimize_pngs: Option<String>,
 }
 
 /// Resolve the project root by searching upward from the exe directory for Cargo.toml.
@@ -127,13 +131,19 @@ pub fn resolve_project_root() -> PathBuf {
         .and_then(|p| p.parent().map(|p| p.to_path_buf()))
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
 
+    eprintln!("[DEBUG] resolve_project_root: exe_dir={:?}", exe_dir);
+
     let mut root = exe_dir.clone();
     for candidate in exe_dir.ancestors() {
-        if candidate.join("Cargo.toml").is_file() {
+        let has_cargo = candidate.join("Cargo.toml").is_file();
+        eprintln!("[DEBUG]   checking {}: Cargo.toml={}", candidate.display(), has_cargo);
+        if has_cargo {
             root = candidate.to_path_buf();
             break;
         }
     }
+
+    eprintln!("[DEBUG] resolve_project_root: root={:?}", root);
 
     // Refuse to resolve to a drive root (e.g. C:\, C:\\) — creating config/logs there
     // would pollute the drive root instead of the project directory.
@@ -147,5 +157,6 @@ pub fn resolve_project_root() -> PathBuf {
             .unwrap_or(&std::env::current_dir().unwrap_or_default())
             .to_path_buf();
     }
+
     root
 }
