@@ -131,6 +131,46 @@ pub struct Args {
     /// Optimize all PNG screenshots under <dir> with oxipng for smaller repo size
     #[arg(long)]
     pub optimize_pngs: Option<String>,
+
+    /// Convert a captured UI screenshot PNG to color braille text for terminal review.
+    /// Use --width to control output width, --grid for layout numbers, --heatmap for
+    /// element-density heatmap, --ascii for simple ASCII instead of braille.
+    #[arg(long)]
+    pub screenshot_to_text: Option<String>,
+
+    /// Output width in characters for --screenshot-to-text (default: 100).
+    #[arg(long, default_value = "100")]
+    pub screenshot_width: u32,
+
+    /// Draw row/column layout grid above the text render.
+    #[arg(long)]
+    pub screenshot_grid: bool,
+
+    /// Draw element-density heatmap beneath the text render.
+    #[arg(long)]
+    pub screenshot_heatmap: bool,
+
+    /// Use simple grayscale ASCII instead of braille cells.
+    #[arg(long)]
+    pub screenshot_ascii: bool,
+
+    /// Invert brightness (useful for dark UI on dark terminal).
+    #[arg(long)]
+    pub screenshot_invert: bool,
+
+    /// Disable ANSI color output.
+    #[arg(long)]
+    pub screenshot_no_color: bool,
+
+    /// Write text render to file instead of stdout.
+    #[arg(long)]
+    pub screenshot_out: Option<String>,
+
+    /// Disable image dimension/scale stats header.
+    #[arg(long)]
+    pub screenshot_no_stats: bool,
+
+    // 2026-11-30: Added screenshot-to-text CLI flags for UI design review support
 }
 
 /// Resolve the project root by searching upward from the exe directory for Cargo.toml.

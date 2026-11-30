@@ -42,6 +42,7 @@ use steam_game_organizer::tools::steamcmd_check::check_steamcmd;
 use steam_game_organizer::tools::system_diagnostics::run_system_diagnostics;
 use steam_game_organizer::tools::capture_screens::{capture_and_verify, optimize_pngs_in_dir};
 use steam_game_organizer::tools::screenshot_gallery::generate_gallery;
+use steam_game_organizer::tools::screenshot_to_text::{screenshot_dir_to_text, screenshot_to_text, TextRenderConfig};
 
 fn main() {
     let args = Args::parse();
@@ -251,6 +252,39 @@ fn main() {
             process::exit(1);
         }
         process::exit(0);
+    }
+
+    // Convert a UI screenshot PNG to color braille text for terminal review
+    if let Some(input) = &args.screenshot_to_text {
+        // 2026-11-30: Added screenshot-to-text handler for UI design review support
+        let project_root = resolve_project_root();
+        let input_path = project_root.join(input);
+        let config = TextRenderConfig {
+            width: Some(args.screenshot_width),
+            braille: !args.screenshot_ascii,
+            color: !args.screenshot_no_color,
+            grid: args.screenshot_grid,
+            heatmap: args.screenshot_heatmap,
+            invert: args.screenshot_invert,
+            ascii_threshold: 128,
+            out_file: args.screenshot_out.clone(),
+            stats: !args.screenshot_no_stats,
+        };
+        let result = if input_path.is_dir() {
+            screenshot_dir_to_text(&input_path, &config)
+        } else {
+            screenshot_to_text(&input_path, &config)
+        };
+        match result {
+            Ok(text) => {
+                print!("{}", text);
+                process::exit(0);
+            }
+            Err(e) => {
+                eprintln!("[ERROR] Screenshot-to-text failed: {}", e);
+                process::exit(1);
+            }
+        }
     }
 
     // View log files: show recent log entries from logs/ directory

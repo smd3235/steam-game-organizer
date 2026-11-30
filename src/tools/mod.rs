@@ -27,6 +27,7 @@ pub mod quality_gate;
 pub mod restore_backup;
 pub mod sandbox;
 pub mod screenshot_gallery;
+pub mod screenshot_to_text; // 2026-11-30: Added screenshot-to-text braille rendering tool for UI design review
 pub mod search_backups;
 pub mod steam_match_confidence;
 pub mod steamcmd_check;

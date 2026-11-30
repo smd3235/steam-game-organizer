@@ -36,6 +36,13 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-11-30 — feat: Screenshot-to-text UI design aid (color braille + heatmap + grid)
+
+- `src/tools/screenshot_to_text.rs`: New tool that converts captured UI PNGs to color braille/ASCII text for terminal review. Each braille cell = 2×4 pixel grid (~4× vertical resolution of ASCII) with ANSI truecolor. Supports `--grid` (layout numbers), `--heatmap` (element-density), `--ascii`, `--invert`, `--width`, `--out`, `--no-color`, `--no-stats`. Directory mode renders all PNGs in a folder.
+- `src/core/cli_args.rs`: Added `--screenshot-to-text` plus `--screenshot-width`, `--screenshot-grid`, `--screenshot-heatmap`, `--screenshot-ascii`, `--screenshot-invert`, `--screenshot-no-color`, `--screenshot-out`, `--screenshot-no-stats`.
+- `src/bin.rs`: Wired `--screenshot-to-text` handler (single file or directory mode).
+- `src/tools/mod.rs`: Registered `screenshot_to_text` module.
+
 ### 2026-11-30 — chore: Optimize recommended external tools list (AGENTS.md)
 
 - `AGENTS.md`: Consolidated recommended tools — removed `cargo-audit` (superseded by `cargo-deny` for advisories + licenses), added `cargo-edit` for `cargo upgrade`, added `fd`/`bat`/`git-delta` as shell UX upgrades, clarified PowerShell 7 requirement.

@@ -348,6 +348,29 @@ Clean up temp/journal/lock files from crashed ops.
 steam-game-organizer.exe --crash-recovery <dir>
 ```
 
+### `--screenshot-to-text <file>`
+
+Convert a captured UI screenshot PNG to color braille/ASCII text for terminal
+review. Each braille cell renders a 2×4 pixel grid (~4× the vertical resolution
+of standard ASCII) with ANSI truecolor. Useful when you cannot view PNG images
+directly and need a text-based layout preview for UI design.
+
+Options:
+- `--screenshot-width <N>` — output width in characters (default: 100)
+- `--screenshot-grid` — draw row/column layout numbers above the image
+- `--screenshot-heatmap` — draw element-density heatmap beneath the image
+- `--screenshot-ascii` — use simple grayscale ASCII instead of braille
+- `--screenshot-invert` — invert brightness (dark UI on dark terminal)
+- `--screenshot-no-color` — disable ANSI truecolor output
+- `--screenshot-out <file>` — write render to file instead of stdout
+- `--screenshot-no-stats` — disable image dimension/scale header
+
+If `<file>` is a directory, all PNGs in it are rendered sequentially.
+
+```
+steam-game-organizer.exe --screenshot-to-text docs/screenshots/Scan/Scan - Full UI.png --grid --heatmap
+```
+
 ### Recommended external tools (install separately)
 
 2026-11-30: Consolidated tool list — `cargo-audit` removed (superseded by `cargo-deny` which covers advisories + licenses), `cargo-edit` added for `cargo upgrade`, added `fd`/`bat`/`git-delta` as shell UX upgrades.
