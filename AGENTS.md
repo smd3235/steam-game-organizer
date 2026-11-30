@@ -75,6 +75,7 @@ These are non-negotiable. Every change to this project must satisfy **all** of t
 | **No screenshots left behind** | Delete any `*.png` screenshots created during checks. None in repo root when finished. |
 | **Scratch files stay in the project** | Never create temp files outside this repository. Put throwaway scripts under `temp\` at the project root (gitignored), and delete them when finished. The only exception is `docs/screenshots/`, the committed README gallery. |
 | **Docs stay accurate** | If a change alters behavior, architecture, commands, test counts, or build layout, update the affected doc(s) in the same change. |
+| **Track UI changes in TODO_UI_FIXES.md** | When adding, completing, or changing any UI idea, update the corresponding item in `TODO_UI_FIXES.md` — move between Idea Backlog/In Progress/Completed, update counts, and mark as done when implemented. |
 
 ---
 
