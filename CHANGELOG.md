@@ -23,6 +23,15 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-11-30 — docs: Complete README overhaul with fancy styling and updated content
+
+- `README.md`: Complete visual overhaul with GitHub-flavored badges, centered title banner, improved tables with emoji icons, collapsible sections, and better navigation
+- `README.md`: Added theme persistence and Reduced Motion options to Setup view documentation
+- `README.md`: Added CopyFromScreen HWND_TOPMOST fix documentation for screenshot capture
+- `README.md`: Added Desktop Duplication API stub (Idea #125) documentation
+- `README.md`: Updated UI Design Review System section with all capture file types
+- `README.md`: Updated CI quality tools list with cargo-expand, cargo-llvm-cov, cargo-watch
+
 ### 2026-11-28 — feat: Complete UI screenshot capture pipeline (actual + expected + CPU render + diagram)
 
 - `src/tools/capture_screens.rs`: Added `generate_layout_diagram_png()` — color-coded visual layout diagram PNG per view showing where each UI element type (HEADER, BUTTON, TEXT, ARCHIVE, FIELD, etc.) should be positioned in the 4x4 quadrant grid. Saved as `{View} - Layout Diagram - PNG.png` in the `ascii/` subfolder.

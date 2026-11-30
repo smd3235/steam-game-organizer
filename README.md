@@ -1,15 +1,23 @@
-# Steam Game Organizer
+# 🎮 Steam Game Organizer
 
-[![Steam Game Organizer](https://img.shields.io/badge/Steam%20Game%20Organizer-blue.svg)](CHANGELOG.md)
-[![Platform: Windows](https://img.shields.io/badge/platform-Windows-green.svg)](AGENTS.md)
-[![Language: Rust](https://img.shields.io/badge/language-Rust-orange.svg)](https://www.rust-lang.org/)
-[![Lint: cargo clippy](https://img.shields.io/badge/lint-cargo%20clippy-important.svg)](Cargo.toml)
-[![Tests: cargo test](https://img.shields.io/badge/tests-cargo%20test-success.svg)](src/)
-[![Security: cargo-audit](https://img.shields.io/badge/security-cargo%20audit-red.svg)](.github/workflows/ci.yml)
-[![Dependency policy: cargo-deny](https://img.shields.io/badge/dependency--policy-cargo--deny-blueviolet.svg)](.cargo/deny.toml)
+<div align="center">
+
+[![Steam Game Organizer](https://img.shields.io/badge/Steam%20Game%20Organizer-blue.svg?style=for-the-badge)](CHANGELOG.md)
+[![Platform: Windows](https://img.shields.io/badge/platform-Windows-green.svg?style=for-the-badge)](AGENTS.md)
+[![Language: Rust](https://img.shields.io/badge/language-Rust-orange.svg?style=for-the-badge)](https://www.rust-lang.org/)
+[![Lint: cargo clippy](https://img.shields.io/badge/lint-cargo%20clippy-important.svg?style=for-the-badge)](Cargo.toml)
+[![Tests: cargo test](https://img.shields.io/badge/tests-cargo%20test-success.svg?style=for-the-badge)](src/)
+[![Security: cargo-audit](https://img.shields.io/badge/security-cargo%20audit-red.svg?style=for-the-badge)](.github/workflows/ci.yml)
+[![Dependency policy: cargo-deny](https://img.shields.io/badge/dependency--policy-cargo--deny-blueviolet.svg?style=for-the-badge)](.cargo/deny.toml)
+
+</div>
+
+<div align="center">
 
 > **Built for Windows.** One library, one catalog, one click to play.  
 > Scan `.zip`/`.rar`/`.7z` archives you downloaded from outside of Steam, match them to Steam store metadata, convert to **7z** for better compression, organize into category folders, download artwork, and build a clickable HTML game catalog — all in one self-contained application. **Windows-only.**
+
+</div>
 
 ---
 
@@ -17,26 +25,26 @@
 
 | If you want to… | Go to section |
 |-----------------|---------------|
-| Get a quick summary | [🎯 Overview](#-overview) |
-| See how it looks | [📸 UI views & screenshots](#-ui-views--screenshots) |
-| System requirements | [💻 System requirements](#-system-requirements) |
-| Build & install | [📦 Get the app](#-get-the-app) |
-| Run on your machine | [🖥️ Running on your machine](#-running-on-your-machine) |
-| App workflow — end to end | [🎯 App workflow — end to end](#-app-workflow--end-to-end) |
-| Repository layout | [🏗️ Repository layout](#-repository-layout) |
-| Troubleshooting | [🔧 Troubleshooting](#-troubleshooting) |
-| FAQ | [❓ FAQ](#-faq) |
-| Project status & public readiness | [📊 Project status & public readiness](#-project-status--public-readiness) |
-| Rust Conversion | [🦀 Rust Conversion](#-rust-conversion) |
-| License | [⚖️ License](#-license) |
-| Quick links to key code | [🔗 Quick links to key code sections](#-quick-links-to-key-code-sections) |
-| Contributor documentation | [📚 Contributor documentation](#-contributor-documentation) |
+| 🎯 **Overview** | [What Steam Game Organizer does](#-overview) |
+| 📸 **UI Views & Screenshots** | [See how the app looks](#-ui-views--screenshots) |
+| 💻 **System Requirements** | [What you need to run or build](#-system-requirements) |
+| 📦 **Get the App** | [Build & install instructions](#-get-the-app) |
+| 🖥️ **Running the App** | [Step-by-step setup & first run](#-running-the-app-on-your-machine) |
+| 🎯 **App Workflow** | [End-to-end workflow diagram](#-app-workflow--end-to-end) |
+| 🏗️ **Repository Layout** | [Folder structure explained](#-repository-layout) |
+| 🔧 **Troubleshooting** | [Common issues & fixes](#-troubleshooting) |
+| ❓ **FAQ** | [Frequently asked questions](#-faq) |
+| 📊 **Project Status** | [Readiness & release notes](#-project-status--public-readiness) |
+| 🦀 **Rust Conversion** | [Python → Rust migration notes](#-rust-conversion) |
+| ⚖️ **License** | [Licensing information](#-license) |
+| 🔗 **Quick Code Links** | [Jump to key source files](#-quick-links-to-key-code-sections) |
+| 📚 **Contributor Docs** | [AGENTS.md, ARCHITECTURE.md, etc.](#-contributor-documentation) |
 
 ---
 
 ## 🎯 Overview
 
-Steam Game Organizer is a comprehensive Windows application for games you have downloaded from outside of Steam. It walks your library folder, finds every `.zip`/`.rar`/`.7z`, matches each archive against Steam's store metadata (AppID, title, genres, tags, artwork URLs) with confidence scoring so a weak match never overrides a strong one, converts archives to **7z** for better compression, sorts them into category folders, downloads artwork, and generates a beautiful, clickable HTML catalog you can open in your browser — packed with detail on every game.
+Steam Game Organizer is a comprehensive **Windows** application for games you have downloaded from outside of Steam. It walks your library folder, finds every `.zip`/`.rar`/`.7z`, matches each archive against Steam's store metadata (AppID, title, genres, tags, artwork) with confidence scoring so a weak match never overrides a strong one, converts archives to **7z** for better compression, sorts them into category folders, downloads artwork, and generates a beautiful, clickable HTML catalog you can open in your browser — packed with detail on every game.
 
 The result is a self-contained, browsable game library that works on any Windows 10+ machine — no installation required on the machine that runs it.
 
@@ -74,6 +82,8 @@ The app runs full screen with a navigation rail on the left and content pane on 
 | **Done** | `--view done` | Show organize run results (converted / skipped / failed) | [`docs/screenshots/done/Done - Full UI - FULLWINDOW.png`](docs/screenshots/done/Done%20-%20Full%20UI%20-%20FULLWINDOW.png) |
 | **Setup** | `--view setup` | Configure library root, extract folder, 7-Zip path | [`docs/screenshots/setup/Setup - Full UI - FULLWINDOW.png`](docs/screenshots/setup/Setup%20-%20Full%20UI%20-%20FULLWINDOW.png) |
 
+> 📸 Screenshots are captured with `--verify-ui` and stored in `docs/screenshots/{ViewName}/`. Each view folder contains: Full UI PNG, 4x4 Composite PNG, Side-by-Side PNG, Dead Space Audit (.txt), Design Review Checklist (.txt), and ASCII art text files.
+
 ### View details
 
 #### 🔍 Scan view
@@ -109,12 +119,14 @@ Shows organization results:
 - "Open Library Folder", "Undo Last Run", "Scan Again" buttons
 - "No results yet" state if no organize run has completed
 
-#### ⚙️ Setup view (new two-column layout)
+#### ⚙️ Setup view (two-column layout)
 Left column — configuration fields:
 - Library Root with browse button + path validity badge
 - Extract Folder with browse button + path validity badge
 - 7-Zip Path with browse button + path validity badge
 - Developer Mode toggle
+- Theme mode (Dark/Light)
+- Reduced Motion toggle
 
 Right column — configuration preview:
 - Summary of all configured values
@@ -129,30 +141,11 @@ Right column — configuration preview:
 
 ### Screenshot gallery
 
-Detailed per-view screenshots are captured in `docs/screenshots/{ViewName}/` with 4x4 grid quadrants, full window, side-by-side comparison, ASCII art structure maps, dead space audits, and design review checklists:
-
-```
-docs/screenshots/
-├── scan/
-│   ├── Scan - Full UI - FULLWINDOW.png
-│   ├── Scan - 4x4 Composite - COMPOSITE.png
-│   ├── Scan - Full vs Composite - SIDE-BY-SIDE.png
-│   ├── Scan - ASCII Art - UI-STRUCTURE.txt
-│   ├── Scan - Dead Space Audit - AUDIT.txt
-│   ├── Scan - Design Review Checklist - CHECKLIST.txt
-│   └── Scan - R1C1 - Top-Left.png ... R4C4 - Bottom-Right.png
-├── review/  (same structure)
-├── organize/  (same structure)
-├── artwork/  (same structure)
-├── done/  (same structure)
-└── setup/  (same structure)
-```
-
 Capture your own screenshots from within the app using the **📷 Capture Screen** button in the top bar, or run:
+
 ```powershell
 .\target\release\steam-game-organizer.exe --verify-ui
 ```
-
 
 To capture screenshots of each view:
 
@@ -166,7 +159,7 @@ cargo build --release
 .\target\release\capture_screens.exe --view setup --out docs/screenshots
 ```
 
-Screenshots are saved to `docs/screenshots/`.
+Screenshots are saved to `docs/screenshots/{ViewName}/`.
 
 ---
 
@@ -376,14 +369,15 @@ The app supports multiple visual modes to accommodate different visual needs. Sw
 | **Tritanopia** | Blue-yellow blindness simulation | Testing color-coded UI elements |
 | **High Contrast** | Maximum contrast between text and background | Low vision, screen magnification |
 
-All color contrast ratios meet WCAG AA (4.5:1) for normal text and WCAG AAA (7:1) for large text where possible. Button text uses 14px minimum font size for readability.
-
 ### Accessibility features
 - **Screen reader mode** — Toggle in the top bar for screen reader compatibility
 - **High contrast text** — Toggle for maximum text contrast
 - **Large text support** — Body text at 14px, headings at 18px
 - **Keyboard navigation** — All buttons are keyboard-navigable with focus indicators
+- **Reduced motion** — Toggle to disable animations for users sensitive to motion
 - **Color-blind safe** — Color is never the sole means of conveying information; icons and text labels accompany color-coded status
+
+All color contrast ratios meet WCAG AA (4.5:1) for normal text and WCAG AAA (7:1) for large text where possible. Button text uses 14px minimum font size for readability.
 
 ---
 
@@ -433,31 +427,32 @@ All screenshots and analysis reports are saved to `docs/screenshots/{ViewName}/`
 | `cargo-deny` blocks license | Non-permissive license | Review and add to `.cargo/deny.toml` |
 | Library path shows as missing | Drive letter changed | Auto-resolves on next launch |
 | Write fails with PermissionError | OneDrive or indexer lock | Atomic writes retry; close synced folders and retry |
+| Screenshot captures wrong window | App window not in foreground | The app now brings itself to front using `SetWindowPos(HWND_TOPMOST)` before capture |
 
 ---
 
 ## ❓ FAQ
 
 **Q: Does this support pirated games?**  
-A: No. The app does not support or condone piracy. Use it only for games you own and have the right to organize.
+**A:** No. The app does not support or condone piracy. Use it only for games you own and have the right to organize.
 
 **Q: Does it need Steam installed?**  
-A: No. It queries the Steam Store API at runtime for metadata — no Steam client required.
+**A:** No. It queries the Steam Store API at runtime for metadata — no Steam client required.
 
 **Q: Can it run on a machine without Rust installed?**  
-A: Yes. The built executable is self-contained.
+**A:** Yes. The built executable is self-contained.
 
 **Q: Will it delete my games?**  
-A: No. The app never deletes anything it didn't create. Empty categories and re-categorized leftovers are moved to `Archive/` for review.
+**A:** No. The app never deletes anything it didn't create. Empty categories and re-categorized leftovers are moved to `Archive/` for review.
 
 **Q: Can I undo an organize run?**  
-A: Yes. Every organize move is journaled; one Undo restores archives to their sources.
+**A:** Yes. Every organize move is journaled; one Undo restores archives to their sources.
 
 **Q: Does it work on other drives/machines?**  
-A: Yes. Drive letters auto-resolve when the stored library path doesn't exist on the current machine, and extract folders are re-pointed through the Setup wizard.
+**A:** Yes. Drive letters auto-resolve when the stored library path doesn't exist on the current machine, and extract folders are re-pointed through the Setup wizard.
 
 **Q: Is my data sent anywhere?**  
-A: No. Steam metadata is queried from the live Steam Store API at runtime; nothing is uploaded or shared.
+**A:** No. Steam metadata is queried from the live Steam Store API at runtime; nothing is uploaded or shared.
 
 ---
 
@@ -509,6 +504,8 @@ If you plan to modify code, read [`AGENTS.md`](AGENTS.md) first — it is the op
 | **ARCHITECTURE.md** | Module map, service inventory, wiring diagrams | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | **project_overview.md** | What the app does, data flow, key decisions, catalog mechanics | [`project_overview.md`](project_overview.md) |
 | **CHANGELOG.md** | Dated change log (newest first) | [`CHANGELOG.md`](CHANGELOG.md) |
+| **UI_IDEA_LIST.md** | UI design ideas, bug fixes, and feature requests | [`UI_IDEA_LIST.md`](UI_IDEA_LIST.md) |
+| **TODO_UI_FIXES.md** | Consolidated UI fix TODO list | [`TODO_UI_FIXES.md`](TODO_UI_FIXES.md) |
 
 ### GitHub CI
 
