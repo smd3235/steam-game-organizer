@@ -108,7 +108,9 @@ Every UI improvement idea lives here. Each idea has:
 |---|-------|------------|-------|
 | A-101 | Color contrast visualizer | Medium | Visual heatmap overlay showing contrast ratios per element |
 | A-102 | Accessibility testing with axe-core | Hard | Integrate axe-core or pa11y into CI for automated auditing |
-| A-103 | Touch target size audit | Medium | Verify all buttons are 44px+ for touch devices |
+| 123 | Touch target size audit | Medium | Verify all buttons are 44px+ for touch devices |
+| A-104 | Screen reader label audit | Medium | Verify all icons/buttons have accessible labels via egui AccessibilityKit |
+| A-105 | Focus order verification | Easy | Verify Tab order follows visual layout across all views |
 
 ### Layout (3 items)
 
@@ -117,6 +119,7 @@ Every UI improvement idea lives here. Each idea has:
 | L-101 | RTL layout preview | Hard | Test right-to-left language layout for Arabic/Hebrew |
 | L-102 | RTL language layout preview | Hard | Test Arabic/Hebrew right-to-left layout |
 | L-103 | Zoom level testing | Medium | Test UI at 125%, 150%, 200% system scaling |
+| L-104 | Responsive breakpoint tester | Medium | Test UI at 360px, 768px, 1024px, 1440px, 1920px, 2560px widths |
 
 ### Testing (8 items)
 
@@ -131,7 +134,7 @@ Every UI improvement idea lives here. Each idea has:
 | T-107 | Chromatic visual regression | Hard | Visual regression testing for egui widgets |
 | T-108 | Playwright E2E test suite | Hard | End-to-end UI testing with real user flows |
 
-### Tooling (8 items)
+### Tooling (12 items)
 
 | # | Title | Difficulty | Notes |
 |---|-------|------------|-------|
@@ -143,6 +146,10 @@ Every UI improvement idea lives here. Each idea has:
 | X-106 | Screenshot annotation tool | Medium | Draw on screenshots to mark issues |
 | X-107 | Batch screenshot capture | Medium | Capture all views in sequence automatically |
 | X-108 | Screenshot comparison report | Medium | HTML report of all view changes |
+| X-109 | Log file viewer | Medium | In-app viewer for logs/ directory with severity filtering |
+| X-110 | Bug reporter tool | Hard | In-app crash reporter that captures logs, screenshots, and state |
+| X-111 | Debug overlay | Easy | Debug overlay showing FPS, memory, view hierarchy, active panels |
+| X-112 | PNG optimizer | Easy | Compress PNG screenshots with oxipng for smaller repo size |
 
 ### UX (3 items)
 
@@ -151,6 +158,7 @@ Every UI improvement idea lives here. Each idea has:
 | U-101 | Cognitive load analysis | Hard | Count distinct visual elements per quadrant; flag >15 elements |
 | U-102 | Fitts's Law hot corner optimization | Medium | Move primary actions to bottom-right corners (easiest to hit) |
 | U-103 | Desktop Duplication API capture | Hard | Use `windows-rs` `IDXGIOutputDuplication` to capture DXGI compositor surface, which includes OpenGL-rendered egui content that GDI PrintWindow/CopyFromScreen misses |
+
 
 ---
 
@@ -182,13 +190,13 @@ Every UI improvement idea lives here. Each idea has:
 
 | Category | Implemented | In Progress | Idea Backlog | Total |
 |----------|-------------|-------------|--------------|-------|
-| Accessibility | 8 | 0 | 3 | 11 |
-| Layout | 2 | 0 | 3 | 5 |
+| Accessibility | 8 | 0 | 5 | 11 |
+| Layout | 2 | 0 | 4 | 5 |
 | Performance | 0 | 0 | 0 | 0 |
 | Testing | 9 | 0 | 8 | 17 |
-| Tooling | 3 | 0 | 8 | 11 |
+| Tooling | 3 | 0 | 12 | 15 |
 | UX | 8 | 0 | 3 | 11 |
-| **Total** | **30** | **0** | **25** | **55** |
+| **Total** | **30** | **0** | **32** | **58** |
 
 ---
 
@@ -196,10 +204,10 @@ Every UI improvement idea lives here. Each idea has:
 
 | Difficulty | Implemented | In Progress | Idea Backlog | Total |
 |------------|-------------|-------------|--------------|-------|
-| Easy | 15 | 0 | 0 | 15 |
-| Medium | 11 | 0 | 16 | 27 |
-| Hard | 4 | 0 | 9 | 13 |
-| **Total** | **30** | **0** | **25** | **55** |
+| Easy | 15 | 0 | 2 | 17 |
+| Medium | 11 | 0 | 17 | 28 |
+| Hard | 4 | 0 | 10 | 14 |
+| **Total** | **30** | **0** | **28** | **58** |
 
 ---
 
