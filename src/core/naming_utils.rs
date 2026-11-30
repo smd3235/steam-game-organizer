@@ -12,7 +12,7 @@
 //! `Rust-Conversion` branch).
 
 use time::Date;
-use lazy_static::lazy_static;
+use std::sync::OnceLock;
 use regex::Regex;
 use std::path::{Path, PathBuf};
 
@@ -21,8 +21,12 @@ use std::path::{Path, PathBuf};
 // produce an empty or illegal folder name.
 const FORBIDDEN: &str = r#"[<>:"/\\|?*\x00-\x1f]"#;
 
-lazy_static! {
-    static ref FORBIDDEN_RE: Regex = Regex::new(FORBIDDEN).expect("FORBIDDEN regex is valid");
+// 2026-11-30: Migrated from lazy_static to std::sync::OnceLock to remove an external dependency
+// (OnceLock is in std since Rust 1.70; lazy_static is now unmaintained).
+static FORBIDDEN_RE: OnceLock<Regex> = OnceLock::new();
+
+fn forbidden_re() -> &'static Regex {
+    FORBIDDEN_RE.get_or_init(|| Regex::new(FORBIDDEN).expect("FORBIDDEN regex is valid"))
 }
 
 /// Sanitize a string for use as a Windows filename.
@@ -33,7 +37,7 @@ lazy_static! {
 /// `game_name`, so a title of only-forbidden characters cannot leave a folder
 /// like "- 2020-03-04" with the name gone.
 pub fn safe_name(value: &str) -> String {
-    let value = FORBIDDEN_RE.replace_all(value, "");
+    let value = forbidden_re().replace_all(value, "");
     let value = value.trim().trim_end_matches('.');
     let value: String = value.split_whitespace().collect();
     if value.is_empty() {

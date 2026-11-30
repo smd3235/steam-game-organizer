@@ -5766,4 +5766,21 @@ pub fn print_hot_corner_report(results: &[HotCornerResult]) {
         );
     }
     eprintln!("  Note: Primary actions (Save, OK, Confirm) should be in bottom-right corner.");
-    eprintln!();}
+    eprintln!();
+}
+
+/// 2026-11-29: Batch screenshot capture for all views (Idea X-109).
+/// Iterates over every configured view ID and calls capture_and_verify() for each.
+/// Exits with code 1 on the first failure so callers can detect partial runs.
+pub fn capture_all(output_dir: &Path) -> Result<(), String> {
+    let views = ["scan", "review", "organize", "artwork", "done", "setup"];
+    for view in &views {
+        eprintln!("[CAPTURE_ALL] Capturing view: {}", view);
+        if let Err(e) = capture_and_verify(output_dir, view, true) {
+            eprintln!("[CAPTURE_ALL] Failed for {}: {}", view, e);
+            std::process::exit(1);
+        }
+    }
+    eprintln!("[CAPTURE_ALL] All views captured successfully");
+    Ok(())
+}

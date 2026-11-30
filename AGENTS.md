@@ -93,6 +93,7 @@ These are non-negotiable. Every change to this project must satisfy **all** of t
 
 1. **Rust** — `cargo`, `rustc`, `clippy`. Required for all source modules. Install from [rust-lang.org](https://www.rust-lang.org/). Verify with `cargo --version` and `rustc --version`.
 2. **Git Bash** — [git-scm.com](https://git-scm.com/download/win) (installed with Git). **Required shell for running Rust commands on Windows.** PowerShell interprets Rust's `<`/`>` generics as shell redirection, which breaks commands like `cargo check` and `cargo test`. Git Bash does not have this problem. Do not use PowerShell for cargo commands.
+3. **PowerShell 7 (`pwsh`)** — Only when PowerShell is needed (scripting, winget, etc.). **Never** use PowerShell 5.1 (`powershell`). PowerShell 7 is installed via `winget install Microsoft.PowerShell`. When a PowerShell command is required, always invoke `pwsh`, not `powershell`.
 
 ### Verify your setup
 
@@ -102,6 +103,16 @@ Run verification commands in **Git Bash**, not PowerShell:
 cargo --version   # should print a Rust version
 rustc --version   # should print a Rust version
 ```
+
+#### To force PowerShell 7 when PowerShell is needed
+
+If you want to make sure you never accidentally invoke PowerShell 5.1, add this alias to your PowerShell profile (`$PROFILE`):
+
+```powershell
+Set-Alias -Name powershell -Value pwsh
+```
+
+Then `powershell` will resolve to PowerShell 7. Or simply always type `pwsh` explicitly.
 
 ### Rust lint / test
 
@@ -124,7 +135,6 @@ Each module adds the crates it needs to `Cargo.toml` at the project root:
 | `serde` | JSON serialization for settings, rollback journal, scan state | `src/core/models.rs`, `src/core/config.rs` |
 | `thiserror` | Typed error types (`OrganizerError`, `CancellationError`) | `src/core/errors.rs` |
 | `time` | Date parsing for Steam release dates (`release_label`) | `src/core/naming_utils.rs` |
-| `lazy_static` | Compiled regexes reused across calls | `src/core/naming_utils.rs` |
 | `regex` | Filename normalization tags (`normalize_name`) | `src/core/filename_utils.rs` |
 | `walkdir` | Junction-safe recursive directory walk | `src/core/treewalk.rs` |
 | `zip` | ZIP archive reading for encryption checks | `src/services/archive_service.rs` |
@@ -340,17 +350,23 @@ steam-game-organizer.exe --crash-recovery <dir>
 
 ### Recommended external tools (install separately)
 
+2026-11-30: Consolidated tool list — `cargo-audit` removed (superseded by `cargo-deny` which covers advisories + licenses), `cargo-edit` added for `cargo upgrade`, added `fd`/`bat`/`git-delta` as shell UX upgrades.
+
 | Tool | Purpose | Install |
 |------|---------|---------|
-| `cargo-audit` | Security vulnerability scanning (RUSTSEC) | `cargo install cargo-audit` |
-| `cargo-outdated` | Check for outdated crate versions | `cargo install cargo-outdated` |
-| `cargo-deny` | License + advisory checking | `cargo install cargo-deny` |
-| `cargo-llvm-cov` | Code coverage reporting | `cargo install cargo-llvm-cov` |
+| `cargo-deny` | License + advisory scanning (replaces `cargo-audit`) | `cargo install cargo-deny` |
+| `cargo-outdated` | Check outdated crate versions | `cargo install cargo-outdated` |
+| `cargo-edit` | Update outdated versions (`cargo upgrade`) | `cargo install cargo-edit` |
+| `cargo-llvm-cov` | Code coverage reporting (requires nightly Rust) | `cargo install cargo-llvm-cov` |
 | `cargo-watch` | Auto-run tests/lint on file changes | `cargo install cargo-watch` |
 | `criterion` | Benchmarking for performance regression detection | add to `Cargo.toml` dev-dependencies |
-| PowerShell 7 | Better shell for scripting (replaces 5.1) | `winget install Microsoft.PowerShell` |
+| `fd` | Fast `find` alternative | `winget install sharkdp.fd` |
+| `bat` | Syntax-highlighted `cat` alternative | `winget install sharkdp.bat` |
+| `git-delta` | Better `git diff`/`git log` pager | `winget install dandavison.delta` |
+| PowerShell 7 | Scripting shell (replaces 5.1) | `winget install Microsoft.PowerShell` |
 | Inno Setup | Windows installer creation (.iss → .exe) | `winget install JRSoftware.InnoSetup` |
 | SteamCMD | Steam appinfo queries for match testing | `winget install Valve.SteamCMD` |
+| rg (ripgrep) | Fast content search — grep alternative | `winget install BurntSushi.ripgrep.MSVC` |
 | GitHub CLI (`gh`) | GitHub releases, PRs, issues from CLI | `winget install GitHub.cli` |
 
 ### Known dependency issue: egui/eframe 0.37 upgrade (resolved)

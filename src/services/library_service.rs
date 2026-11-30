@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::OnceLock;
 
 use regex::Regex;
 use walkdir::WalkDir;
@@ -27,9 +28,17 @@ use crate::core::path_safety::{is_within, DeletionGuard};
 use crate::core::treewalk::is_link;
 use crate::services::organizer_service::{CancelContext, OrganizerService};
 
-lazy_static::lazy_static! {
-    static ref APPID_PATTERN: Regex = Regex::new(r"app/(\d+)").unwrap();
-    static ref TEMP_FILE_OWNER_RE: Regex = Regex::new(r"\.(\d+)\.").unwrap();
+// 2026-11-30: Migrated from lazy_static to std::sync::OnceLock to remove an external dependency
+// (OnceLock is in std since Rust 1.70; lazy_static is now unmaintained).
+static APPID_PATTERN: OnceLock<Regex> = OnceLock::new();
+static TEMP_FILE_OWNER_RE: OnceLock<Regex> = OnceLock::new();
+
+fn appid_pattern() -> &'static Regex {
+    APPID_PATTERN.get_or_init(|| Regex::new(r"app/(\d+)").unwrap())
+}
+
+fn temp_file_owner_re() -> &'static Regex {
+    TEMP_FILE_OWNER_RE.get_or_init(|| Regex::new(r"\.(\d+)\.").unwrap())
 }
 
 const OWN_TEMP_DIRS: &[&str] = &[".organizer-repack-", ".organizer-unzip-"];
@@ -486,7 +495,7 @@ impl LibraryService {
             .unwrap_or_default()
             .to_string_lossy()
             .to_string();
-        if let Some(caps) = TEMP_FILE_OWNER_RE.captures(&name) {
+        if let Some(caps) = temp_file_owner_re().captures(&name) {
             if let Ok(pid) = caps.get(1).unwrap().as_str().parse::<u32>() {
                 if self._pid_alive(pid) {
                     return false;
@@ -977,7 +986,7 @@ impl LibraryService {
                     let path = entry.path();
                     if path.extension().is_some_and(|e| e == *ext) {
                         if let Ok(text) = fs::read_to_string(&path) {
-                            if let Some(caps) = APPID_PATTERN.captures(&text) {
+                            if let Some(caps) = appid_pattern().captures(&text) {
                                 return caps.get(1).map_or("", |m| m.as_str()).to_string();
                             }
                         }

@@ -26,6 +26,7 @@ pub mod overnight_repair;
 pub mod quality_gate;
 pub mod restore_backup;
 pub mod sandbox;
+pub mod screenshot_gallery;
 pub mod search_backups;
 pub mod steam_match_confidence;
 pub mod steamcmd_check;

@@ -41,6 +41,7 @@ use steam_game_organizer::tools::steam_match_confidence::analyze_confidence;
 use steam_game_organizer::tools::steamcmd_check::check_steamcmd;
 use steam_game_organizer::tools::system_diagnostics::run_system_diagnostics;
 use steam_game_organizer::tools::capture_screens::{capture_and_verify, optimize_pngs_in_dir};
+use steam_game_organizer::tools::screenshot_gallery::generate_gallery;
 
 fn main() {
     let args = Args::parse();
@@ -189,6 +190,116 @@ fn main() {
             "PNG optimization complete: {} files optimized, {} bytes saved",
             optimized_count, total_bytes_saved
         );
+        process::exit(0);
+    }
+
+    // Capture all UI views: capture screenshots for all 6 views sequentially
+    if args.capture_all {
+        let project_root = resolve_project_root();
+        eprintln!("[DEBUG] capture_all: project_root={:?}", project_root);
+        let output_dir = project_root.join("docs/screenshots");
+        if let Err(e) = safe_create_dir_all(&output_dir, &[project_root.to_str().unwrap_or("")]) {
+            eprintln!(
+                "[ERROR] Failed to create output dir {}: {}",
+                output_dir.display(),
+                e
+            );
+            process::exit(1);
+        }
+        let views = ["scan", "review", "organize", "artwork", "done", "setup"];
+        for view in &views {
+            eprintln!("[DEBUG] capture_all: capturing view={}", view);
+            match capture_and_verify(output_dir.as_path(), view, true) {
+                Ok(result) => {
+                    eprintln!(
+                        "[DEBUG] capture_all: view={} found={:?} missing={:?} forbidden={:?}",
+                        view,
+                        result.found_required,
+                        result.missing_required,
+                        result.found_forbidden
+                    );
+                    if !result.missing_required.is_empty() {
+                        eprintln!(
+                            "[ERROR] UI verification failed for view {}: missing required headers: {:?}",
+                            view, result.missing_required
+                        );
+                        process::exit(1);
+                    }
+                }
+                Err(e) => {
+                    eprintln!(
+                        "[ERROR] UI verification failed for view {}: {}",
+                        view, e
+                    );
+                    process::exit(1);
+                }
+            }
+        }
+        eprintln!("UI verification complete: all 6 views passed");
+        process::exit(0);
+    }
+
+    // Generate an HTML gallery page to browse all captured screenshots
+    if let Some(output_html) = &args.screenshot_gallery {
+        let project_root = resolve_project_root();
+        let screenshots_root = project_root.join("docs/screenshots");
+        if let Err(e) = generate_gallery(&screenshots_root, Path::new(output_html), true) {
+            eprintln!(
+                "[ERROR] Screenshot gallery generation failed: {}",
+                e
+            );
+            process::exit(1);
+        }
+        process::exit(0);
+    }
+
+    // View log files: show recent log entries from logs/ directory
+    if let Some(dir) = &args.view_logs {
+        let project_root = resolve_project_root();
+        let logs_dir = project_root.join(dir);
+        if let Err(e) = safe_create_dir_all(&logs_dir, &[project_root.to_str().unwrap_or("")]) {
+            eprintln!(
+                "[ERROR] Failed to access logs dir {}: {}",
+                logs_dir.display(),
+                e
+            );
+            process::exit(1);
+        }
+        let mut log_files: Vec<std::path::PathBuf> = match std::fs::read_dir(&logs_dir) {
+            Ok(entries) => entries
+                .filter_map(|e| e.ok())
+                .map(|e| e.path())
+                .filter(|p| p.extension().map_or(false, |ext| ext == "log"))
+                .collect(),
+            Err(e) => {
+                eprintln!(
+                    "[ERROR] Failed to read logs dir {}: {}",
+                    logs_dir.display(),
+                    e
+                );
+                process::exit(1);
+            }
+        };
+        log_files.sort_by(|a, b| {
+            a.metadata()
+                .and_then(|m| m.modified())
+                .unwrap_or(std::time::SystemTime::UNIX_EPOCH)
+                .cmp(
+                    &b.metadata()
+                        .and_then(|m| m.modified())
+                        .unwrap_or(std::time::SystemTime::UNIX_EPOCH),
+                )
+                .reverse()
+        });
+        println!("Log files in {} (newest first):", logs_dir.display());
+        for log_file in log_files.iter().take(20) {
+            if let Ok(content) = std::fs::read_to_string(log_file) {
+                for line in content.lines().take(20) {
+                    println!("{}", line);
+                }
+                println!("---");
+            }
+        }
         process::exit(0);
     }
 

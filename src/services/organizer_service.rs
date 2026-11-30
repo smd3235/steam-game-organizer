@@ -14,7 +14,7 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use lazy_static::lazy_static;
+use std::sync::OnceLock;
 use regex::Regex;
 use walkdir::WalkDir;
 use winreg::enums::HKEY_CLASSES_ROOT;
@@ -41,9 +41,14 @@ use crate::core::archive_safety::{ensure_disk_space, validate_archive_safety};
 use crate::services::archive_service::ArchiveService;
 use crate::services::extract_service::ExtractService;
 
-lazy_static! {
-    static ref STAGE_PROGRESS_RE: Regex =
-        Regex::new(r"(\d{1,3})%\s+(?:\d+\s+[+-]\s+)?(.*)$").unwrap();
+// 2026-11-30: Migrated from lazy_static to std::sync::OnceLock to remove an external dependency
+// (OnceLock is in std since Rust 1.70; lazy_static is now unmaintained).
+static STAGE_PROGRESS_RE: OnceLock<Regex> = OnceLock::new();
+
+fn stage_progress_re() -> &'static Regex {
+    STAGE_PROGRESS_RE.get_or_init(|| {
+        Regex::new(r"(\d{1,3})%\s+(?:\d+\s+[+-]\s+)?(.*)$").unwrap()
+    })
 }
 
 const RECOGNISED_FOLDER_FILES: &[&str] = &[".game-info.json", "Open Steam Page.html"];
@@ -953,7 +958,7 @@ impl OrganizerService {
         let stdout = String::from_utf8_lossy(&output.stdout);
         let mut tail: Vec<String> = Vec::new();
         for line in stdout.lines() {
-            if let Some(caps) = STAGE_PROGRESS_RE.captures(line) {
+            if let Some(caps) = stage_progress_re().captures(line) {
                 let pct: i32 = caps.get(1).map_or(0, |m| m.as_str().parse().unwrap_or(0));
                 let name = caps.get(2).map_or("", |m| m.as_str()).trim();
                 let display = if name.is_empty() {

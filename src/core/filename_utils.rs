@@ -14,27 +14,51 @@
 //! 2026-11-24: Converted from `utils/filename_utils.py` to Rust in the Rust conversion
 //! (one file at a time, tracked on the `Rust-Conversion` branch).
 
-use lazy_static::lazy_static;
+use std::sync::OnceLock;
 use regex::Regex;
 use std::path::Path;
 
 use crate::core::constants::ARCHIVE_EXTENSIONS;
 
-lazy_static! {
-    static ref RELEASE_TAG: Regex = Regex::new(
-        r"[\s._\-]*[\(\[\{]?\s*(?:steam[\s._\-]*rip|steam[\s._\-]*rg|repack(?:ed|ing)?|reloaded|drm[\s._\-]*free|fit[\s._\-]*girl|dodi|tenoke|el[\s._\-]*amigos|razor\s*1911)\s*[\)\]\}]?(?:\s+by\s+\S+)?(?:\s*\.\s*[a-z]{2,4}\b)?.*$",
-    )
-    .expect("RELEASE_TAG regex is valid");
-    static ref REGION_TAG: Regex = Regex::new(r"\s+(?:multi\d{1,2}|usa|eur|jap|jpn|pal|ntsc)\s*$")
-        .expect("REGION_TAG regex is valid");
-    static ref CRACK_TAG: Regex = Regex::new(
-        r"\s*(?:cracked?[-.\s]*(?:by|:|-)|crack:)\s+\S.*$|\s+cracked?\s*$",
-    )
-    .expect("CRACK_TAG regex is valid");
-    static ref CONTENT_TAG: Regex = Regex::new(
-        r"\s+(?:uncut|uncensored|gore|nodvd|no-dvd|fix|standalone|only)\s*$",
-    )
-    .expect("CONTENT_TAG regex is valid");
+// 2026-11-30: Migrated from lazy_static to std::sync::OnceLock to remove an external dependency
+// (OnceLock is in std since Rust 1.70; lazy_static is now unmaintained).
+static RELEASE_TAG: OnceLock<Regex> = OnceLock::new();
+static REGION_TAG: OnceLock<Regex> = OnceLock::new();
+static CRACK_TAG: OnceLock<Regex> = OnceLock::new();
+static CONTENT_TAG: OnceLock<Regex> = OnceLock::new();
+
+fn release_tag() -> &'static Regex {
+    RELEASE_TAG.get_or_init(|| {
+        Regex::new(
+            r"[\s._\-]*[\(\[\{]?\s*(?:steam[\s._\-]*rip|steam[\s._\-]*rg|repack(?:ed|ing)?|reloaded|drm[\s._\-]*free|fit[\s._\-]*girl|dodi|tenoke|el[\s._\-]*amigos|razor\s*1911)\s*[\)\]\}]?(?:\s+by\s+\S+)?(?:\s*\.\s*[a-z]{2,4}\b)?.*$",
+        )
+        .expect("RELEASE_TAG regex is valid")
+    })
+}
+
+fn region_tag() -> &'static Regex {
+    REGION_TAG.get_or_init(|| {
+        Regex::new(r"\s+(?:multi\d{1,2}|usa|eur|jap|jpn|pal|ntsc)\s*$")
+            .expect("REGION_TAG regex is valid")
+    })
+}
+
+fn crack_tag() -> &'static Regex {
+    CRACK_TAG.get_or_init(|| {
+        Regex::new(
+            r"\s*(?:cracked?[-.\s]*(?:by|:|-)|crack:)\s+\S.*$|\s+cracked?\s*$",
+        )
+        .expect("CRACK_TAG regex is valid")
+    })
+}
+
+fn content_tag() -> &'static Regex {
+    CONTENT_TAG.get_or_init(|| {
+        Regex::new(
+            r"\s+(?:uncut|uncensored|gore|nodvd|no-dvd|fix|standalone|only)\s*$",
+        )
+        .expect("CONTENT_TAG regex is valid")
+    })
 }
 
 /// Strip packaging words from an archive or folder name to leave the game's title.
@@ -61,21 +85,21 @@ pub fn normalize_name(value: &str) -> String {
         .unwrap()
         .replace_all(&value, " ");
     // Crack-by credits: "Cracked by GROUP", "CRACK: GROUP", "CRACKED-BY GROUP", bare "CRACKED".
-    let value = CRACK_TAG.replace_all(&value, " ");
+    let value = crack_tag().replace_all(&value, " ");
     // Release group at START of filename: "TENOKE-Game Title" → "Game Title".
     let value = Regex::new(r"^(?:fitgirl|tenoke|dodi|repack(?:ed|ing)?|reloaded|razor\s*1911|steam[\s._\-]*rip|steam[\s._\-]*rg|drm[\s._\-]*free|el[\s._\-]*amigos)[\s._\-]+")
         .unwrap()
         .replace_all(&value, "");
     // An inline release-group tag cuts the tag and everything after it.
-    let value = RELEASE_TAG.replace_all(&value, "");
+    let value = release_tag().replace_all(&value, "");
     // These four are ordinary English as well as tags, so they only count as a tag when they are the last word.
     let value = Regex::new(r"\s+(?:multi|proper|portable|iso)\s*$")
         .unwrap()
         .replace_all(&value, " ");
     // Region / language tags appended by scene releases.
-    let value = REGION_TAG.replace_all(&value, " ");
+    let value = region_tag().replace_all(&value, " ");
     // Content / packaging words at the end.
-    let value = CONTENT_TAG.replace_all(&value, " ");
+    let value = content_tag().replace_all(&value, " ");
     // Remove trailing indicators like (2), [Copy], (v2), etc.
     let mut value = value.to_string();
     let trailing = Regex::new(

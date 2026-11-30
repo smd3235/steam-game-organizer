@@ -36,7 +36,37 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
-### 2026-11-30 — docs: Complete README overhaul with fancy styling and updated content
+### 2026-11-30 — chore: Optimize recommended external tools list (AGENTS.md)
+
+- `AGENTS.md`: Consolidated recommended tools — removed `cargo-audit` (superseded by `cargo-deny` for advisories + licenses), added `cargo-edit` for `cargo upgrade`, added `fd`/`bat`/`git-delta` as shell UX upgrades, clarified PowerShell 7 requirement.
+- `Cargo.toml`: Added `criterion = "0.5"` to dev-dependencies (benchmarking).
+
+### 2026-11-30 — refactor: Replace lazy_static with std::sync::OnceLock (remove external dependency)
+
+- `src/core/naming_utils.rs`, `src/core/filename_utils.rs`, `src/core/safe_folder_name.rs`, `src/core/sort_date.rs`: Replaced `lazy_static!` regex/hashmap statics with `std::sync::OnceLock` + accessor functions (OnceLock is std since Rust 1.70; lazy_static is unmaintained).
+- `src/services/archive_service.rs`, `src/services/rollback_service.rs`, `src/services/organizer_service.rs`, `src/services/library_service.rs`: Same migration for `Mutex<HashMap>` and regex statics.
+- `Cargo.toml`: Removed `lazy_static` dependency.
+
+### 2026-11-30 — docs: Clarify PowerShell 7 requirement in AGENTS.md
+
+- `AGENTS.md`: Explicitly requires PowerShell 7 (`pwsh`) when PowerShell is needed; never PowerShell 5.1 (`powershell`). Added `$PROFILE` alias tip (`Set-Alias -Name powershell -Value pwsh`) so `powershell` resolves to v7. Git Bash remains the required shell for all `cargo` commands.
+
+### 2026-11-30 — fix: Prevent panic in reserved category-name check (organize_view.rs)
+
+- `src/ui/organize_view.rs`: Replaced panic-prone `chars().nth(3).unwrap()` with `chars().count() == 4` + `map_or(false, |c| c.is_ascii_digit())` in the COM/LPT reserved-device check; byte `len()` was mixed with char indexing, so short/non-ASCII category names could crash the organizer.
+
+### 2026-11-30 — fix: Repair corrupted capture_screens.rs + wire --capture-all and --view-logs CLI flags
+
+- `src/tools/capture_screens.rs`: Restored from HEAD after file was accidentally saved as UTF-16 with null bytes (lines 5770+); re-added `capture_all()` batch capture function in clean UTF-8 (Idea X-109)
+- `src/bin.rs`: Removed broken `view_logs`/`capture_all` imports (logic is inline); replaced `?` operator in `main()` with explicit `process::exit(1)` error handling for `--view-logs`
+
+### 2026-11-30 — feat: Screenshot gallery viewer (X-103) + SteamCMD + project-root fixes
+
+- `src/tools/screenshot_gallery.rs`: New tool (Idea X-103) — generates a self-contained HTML gallery page browsing all captured screenshots under docs/screenshots/, grouped by view (Scan, Review, Organize, Artwork, Done, Setup) and type (Full UI, Composite, Side-by-Side, grids, regions), with clickable thumbnails. Wired `--screenshot-gallery` CLI flag in `src/bin.rs` and `src/core/cli_args.rs`.
+- `src/tools/steamcmd_check.rs`: `get_steamcmd_version()` now runs `+version +quit` so the process exits instead of lingering while downloading updates (was hanging `cargo test`).
+- `src/core/cli_args.rs`: Fixed `resolve_project_root()` drive-root detection — `X:\foo` was incorrectly treated as a drive root (returned `target` instead of project root), breaking `--capture-all`, `--view-logs`, and `--screenshot-gallery`. Only exactly `X:\` is now a drive root.
+- Installed SteamCMD at `C:\steamcmd\steamcmd.exe` so `--steamcmd-check` and its tests function.
+
 
 - `README.md`: Complete visual overhaul with GitHub-flavored badges, centered title banner, improved tables with emoji icons, collapsible sections, and better navigation
 - `README.md`: Added theme persistence and Reduced Motion options to Setup view documentation

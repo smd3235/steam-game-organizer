@@ -5,13 +5,22 @@
 //! 2026-11-24: Converted from `core/safe_folder_name.py` to Rust in the Rust conversion
 //! (one file at a time, tracked on the `Rust-Conversion` branch).
 
-use lazy_static::lazy_static;
+use std::sync::OnceLock;
 use regex::Regex;
 
-lazy_static! {
-    static ref UNSAFE_CHARS: Regex =
-        Regex::new(r#"[<>:"/\\|?*\x00-\x1f]"#).expect("UNSAFE_CHARS regex is valid");
-    static ref RESERVED_NAMES: Vec<String> = {
+// 2026-11-30: Migrated from lazy_static to std::sync::OnceLock to remove an external dependency
+// (OnceLock is in std since Rust 1.70; lazy_static is now unmaintained).
+static UNSAFE_CHARS: OnceLock<Regex> = OnceLock::new();
+static RESERVED_NAMES: OnceLock<Vec<String>> = OnceLock::new();
+
+fn unsafe_chars() -> &'static Regex {
+    UNSAFE_CHARS.get_or_init(|| {
+        Regex::new(r#"[<>:"/\\|?*\x00-\x1f]"#).expect("UNSAFE_CHARS regex is valid")
+    })
+}
+
+fn reserved_names() -> &'static Vec<String> {
+    RESERVED_NAMES.get_or_init(|| {
         let mut names: Vec<String> = vec![
             "con".to_string(),
             "prn".to_string(),
@@ -23,7 +32,7 @@ lazy_static! {
             names.push(format!("lpt{i}"));
         }
         names
-    };
+    })
 }
 
 /// A single path component that is safe on every filesystem this can land on.
@@ -32,11 +41,11 @@ lazy_static! {
 /// these names may sit on a synced or shared folder, and a folder named "CON" is unusable
 /// the moment it reaches one.
 pub fn safe_folder_name(text: &str, fallback: &str) -> String {
-    let cleaned = UNSAFE_CHARS.replace_all(text, " ");
+    let cleaned = unsafe_chars().replace_all(text, " ");
     let cleaned = cleaned.replace(|c: char| c.is_whitespace(), " ");
     let cleaned = cleaned.trim().trim_matches(|c| c == ' ' || c == '.');
     if cleaned.is_empty()
-        || RESERVED_NAMES
+        || reserved_names()
             .iter()
             .any(|r| cleaned.eq_ignore_ascii_case(r))
     {

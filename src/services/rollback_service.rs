@@ -3,7 +3,7 @@
 //! 2026-11-25: Converted from `services/rollback_service.py` to Rust in the Rust conversion
 //! (one file at a time, tracked on the `Rust-Conversion` branch).
 
-use lazy_static::lazy_static;
+use std::sync::OnceLock;
 use regex::Regex;
 use serde_json;
 use std::fs;
@@ -14,8 +14,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::core::constants::ARCHIVE_EXTENSIONS;
 use crate::core::path_safety::is_within;
 
-lazy_static! {
-    static ref WHITESPACE_RE: Regex = Regex::new(r"\s+").expect("WHITESPACE_RE regex is valid");
+// 2026-11-30: Migrated from lazy_static to std::sync::OnceLock to remove an external dependency
+// (OnceLock is in std since Rust 1.70; lazy_static is now unmaintained).
+static WHITESPACE_RE: OnceLock<Regex> = OnceLock::new();
+
+fn whitespace_re() -> &'static Regex {
+    WHITESPACE_RE.get_or_init(|| Regex::new(r"\s+").expect("WHITESPACE_RE regex is valid"))
 }
 
 /// Small JSON journal for the last organization transaction.
@@ -120,7 +124,7 @@ impl RollbackService {
             Ok(true) => true,
             Ok(false) => false,
             Err(exc) => {
-                let detail = WHITESPACE_RE
+                let detail = whitespace_re()
                     .replace_all(&exc.to_string(), " ")
                     .trim()
                     .to_string();

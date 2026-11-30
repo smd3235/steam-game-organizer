@@ -116,6 +116,18 @@ pub struct Args {
     #[arg(long)]
     pub config_validate: bool,
 
+    /// View application log files under logs/ directory
+    #[arg(long)]
+    pub view_logs: Option<String>,
+
+    /// Batch capture all UI views: capture screenshots for all 6 views sequentially
+    #[arg(long)]
+    pub capture_all: bool,
+
+    /// Generate an HTML gallery page to browse all captured screenshots
+    #[arg(long)]
+    pub screenshot_gallery: Option<String>,
+
     /// Optimize all PNG screenshots under <dir> with oxipng for smaller repo size
     #[arg(long)]
     pub optimize_pngs: Option<String>,
@@ -145,12 +157,12 @@ pub fn resolve_project_root() -> PathBuf {
 
     eprintln!("[DEBUG] resolve_project_root: root={:?}", root);
 
-    // Refuse to resolve to a drive root (e.g. C:\, C:\\) — creating config/logs there
-    // would pollute the drive root instead of the project directory.
+    // Refuse to resolve to a drive root (e.g. `C:\`). A path like `C:\foo` is
+    // NOT a drive root — only exactly `X:\` (3 chars) qualifies.
     let root_str = root.to_string_lossy().to_string();
-    let is_drive_root = root_str.len() >= 2
+    let is_drive_root = root_str.len() == 3
         && root_str.as_bytes()[1] == b':'
-        && (root_str.len() == 3 || root_str.as_bytes()[2] == b'\\');
+        && root_str.as_bytes()[2] == b'\\';
     if is_drive_root {
         return exe_dir
             .parent()

@@ -33,7 +33,7 @@ Every UI improvement idea lives here. Each idea has:
 
 ---
 
-## ✅ COMPLETED / DONE (30 items)
+## ✅ COMPLETED / DONE (31 items)
 
 ### Accessibility (8 items)
 
@@ -69,13 +69,14 @@ Every UI improvement idea lives here. Each idea has:
 | T-8 | Chromatic visual regression | Hard | Side-by-side full vs composite diff in capture_screens.rs |
 | T-9 | Playwright E2E testing | Hard | `src/ui/e2e_integration_tests.rs` — end-to-end UI test coverage |
 
-### Tooling (3 items)
+### Tooling (4 items)
 
 | # | Title | Difficulty | Notes |
 |---|-------|------------|-------|
 | X-1 | Storybook component playground | Hard | Individual component rendering in setup_view, scan_view, etc. |
 | X-2 | Figma design token sync | Hard | Centralized `Palette` with named color tokens in theme.rs |
 | X-3 | Live screenshot button | Medium | `📷 Capture Screen` button in top bar; captures 4x4 grid + ASCII + audit + metadata |
+| X-103 | Screenshot gallery viewer | Medium | `src/tools/screenshot_gallery.rs` — HTML gallery page to browse all captured screenshots under docs/screenshots/ |
 
 ### UX (8 items)
 
@@ -134,13 +135,12 @@ Every UI improvement idea lives here. Each idea has:
 | T-107 | Chromatic visual regression | Hard | Visual regression testing for egui widgets |
 | T-108 | Playwright E2E test suite | Hard | End-to-end UI testing with real user flows |
 
-### Tooling (12 items)
+### Tooling (11 items)
 
 | # | Title | Difficulty | Notes |
 |---|-------|------------|-------|
 | X-101 | Storybook component isolation | Hard | Isolate buttons, cards, pills for standalone testing |
 | X-102 | Figma design token import | Hard | Export design tokens from Figma and diff against Rust theme constants |
-| X-103 | Screenshot gallery viewer | Medium | Web page to browse all captured screenshots |
 | X-104 | Screenshot metadata search | Medium | Search screenshots by view name, date, text content |
 | X-105 | UI element position tracker | Medium | Track button positions across versions to detect drift |
 | X-106 | Screenshot annotation tool | Medium | Draw on screenshots to mark issues |

@@ -3,7 +3,7 @@
 //! 2026-11-25: Converted from `services/archive_service.py` to Rust in the Rust conversion
 //! (one file at a time, tracked on the `Rust-Conversion` branch).
 
-use lazy_static::lazy_static;
+use std::sync::OnceLock;
 use regex::Regex;
 use serde_json;
 use std::collections::HashMap;
@@ -25,9 +25,14 @@ use crate::core::library_utils::is_app_folder;
 use crate::core::models::{GameArchive, ScanResult};
 use crate::services::extract_service::ExtractService;
 
-lazy_static! {
-    static ref INSTALLER_KIND_CACHE: Mutex<HashMap<String, (u64, u128, Option<InstallSignature>)>> =
-        Mutex::new(HashMap::new());
+// 2026-11-30: Migrated from lazy_static to std::sync::OnceLock to remove an external dependency
+// (OnceLock is in std since Rust 1.70; lazy_static is now unmaintained).
+static INSTALLER_KIND_CACHE: OnceLock<
+    Mutex<HashMap<String, (u64, u128, Option<InstallSignature>)>>,
+> = OnceLock::new();
+
+fn installer_kind_cache() -> &'static Mutex<HashMap<String, (u64, u128, Option<InstallSignature>)>> {
+    INSTALLER_KIND_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
 /// Archive service: discovers archives in a library root.
@@ -407,7 +412,7 @@ impl ArchiveService {
         let cache_key: Option<String> = stat.as_ref().map(|_| path.to_string_lossy().to_string());
         let cached = cache_key
             .as_ref()
-            .and_then(|ck| INSTALLER_KIND_CACHE.lock().unwrap().get(ck).cloned());
+            .and_then(|ck| installer_kind_cache().lock().unwrap().get(ck).cloned());
         if let Some((cached_size, cached_mtime, cached_result)) = cached {
             if let Some(st) = stat.as_ref() {
                 if cached_size == st.len()
@@ -462,7 +467,7 @@ impl ArchiveService {
             }
         };
         if let Some(st) = stat.as_ref() {
-            let _ = INSTALLER_KIND_CACHE.lock().unwrap().insert(
+            let _ = installer_kind_cache().lock().unwrap().insert(
                 cache_key.unwrap_or_default(),
                 (
                     st.len(),

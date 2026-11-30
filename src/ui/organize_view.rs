@@ -337,12 +337,14 @@ impl OrganizeView {
                 || category_upper == "PRN"
                 || category_upper == "AUX"
                 || category_upper == "NUL"
+                // Use char count (not byte len) and map_or instead of unwrap so short/non-ASCII
+                // category names can't panic the reserved-device check.
                 || (category_upper.starts_with("COM")
-                    && category_upper.len() == 4
-                    && category_upper.chars().nth(3).unwrap().is_ascii_digit())
+                    && category_upper.chars().count() == 4
+                    && category_upper.chars().nth(3).map_or(false, |c| c.is_ascii_digit()))
                 || (category_upper.starts_with("LPT")
-                    && category_upper.len() == 4
-                    && category_upper.chars().nth(3).unwrap().is_ascii_digit());
+                    && category_upper.chars().count() == 4
+                    && category_upper.chars().nth(3).map_or(false, |c| c.is_ascii_digit()));
             if is_reserved {
                 self.state.activity.push(format!(
                     "ERROR: Reserved category name '{}' for {}",

@@ -81,9 +81,13 @@ fn find_steamcmd() -> Option<std::path::PathBuf> {
     candidates.into_iter().find(|p| p.exists())
 }
 
-/// Get steamcmd version by running +version.
+/// Get steamcmd version by running +version then quitting immediately so the
+/// process does not linger (steamcmd otherwise stays open downloading updates).
 fn get_steamcmd_version(steamcmd: &Path) -> Option<String> {
-    let output = Command::new(steamcmd).args(["+version"]).output().ok()?;
+    let output = Command::new(steamcmd)
+        .args(["+version", "+quit"])
+        .output()
+        .ok()?;
     let combined = format!(
         "{}\n{}",
         String::from_utf8_lossy(&output.stdout),

@@ -8,9 +8,14 @@
 //! (one file at a time, tracked on the `Rust-Conversion` branch).
 
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
-lazy_static::lazy_static! {
-    static ref MONTHS: HashMap<&'static str, u32> = {
+// 2026-11-30: Migrated from lazy_static to std::sync::OnceLock to remove an external dependency
+// (OnceLock is in std since Rust 1.70; lazy_static is now unmaintained).
+static MONTHS: OnceLock<HashMap<&'static str, u32>> = OnceLock::new();
+
+fn months() -> &'static HashMap<&'static str, u32> {
+    MONTHS.get_or_init(|| {
         let mut m = HashMap::new();
         m.insert("jan", 1);
         m.insert("feb", 2);
@@ -25,7 +30,7 @@ lazy_static::lazy_static! {
         m.insert("nov", 11);
         m.insert("dec", 12);
         m
-    };
+    })
 }
 
 /// A sortable YYYYMMDD key from a Steam release date, or "00000000" when there is no usable date.
@@ -56,7 +61,7 @@ pub fn sort_date(text: &str) -> String {
         .map(|m| m.as_str().to_lowercase());
     let month_num = month_str
         .as_deref()
-        .and_then(|s| MONTHS.get(s))
+        .and_then(|s| months().get(s))
         .copied()
         .unwrap_or(0);
     let day_re = regex::Regex::new(r"\b(\d{1,2})\b").unwrap();
