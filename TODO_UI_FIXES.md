@@ -33,9 +33,9 @@ Every UI improvement idea lives here. Each idea has:
 
 ---
 
-## ✅ COMPLETED / DONE (25 items)
+## ✅ COMPLETED / DONE (26 items)
 
-### Accessibility (6 items)
+### Accessibility (7 items)
 
 | # | Title | Difficulty | Notes |
 |---|-------|------------|-------|
@@ -44,6 +44,7 @@ Every UI improvement idea lives here. Each idea has:
 | 3 | Screen reader mode | Easy | `AccessibilityConfig.screen_reader` toggle in main_window.rs |
 | 12 | Color contrast audit | Medium | `contrast_ratio()` + WCAG AA/AAA compliance checking |
 | 18 | axe-core/pa11y accessibility auditing | Medium | Contrast audit + WCAG reporting |
+| 100 | Accessibility simulation keyboard shortcuts | Easy | `Ctrl+Shift+D` theme, `Ctrl+Shift+H` high contrast, `Ctrl+Shift+M` reduced motion, `Ctrl+Shift+R` screen reader |
 | 115 | Keyboard navigation audit | Easy | egui widgets are keyboard-navigable by default; all buttons have text labels |
 | 116 | Reduced motion option | Easy | `reduced_motion` setting with UI toggle in theme panel |
 
@@ -101,11 +102,10 @@ Every UI improvement idea lives here. Each idea has:
 
 ## 🔴 IDEA BACKLOG (Not Yet Started)
 
-### Accessibility (4 items)
+### Accessibility (3 items)
 
 | # | Title | Difficulty | Notes |
 |---|-------|------------|-------|
-| 100 | Accessibility simulation keyboard shortcuts | Easy | Keyboard shortcuts to cycle through accessibility modes |
 | 101 | Color contrast visualizer | Medium | Visual heatmap overlay showing contrast ratios per element |
 | 109 | Accessibility testing with axe-core | Hard | Integrate axe-core or pa11y into CI for automated auditing |
 | 123 | Touch target size audit | Medium | Verify all buttons are 44px+ for touch devices |
@@ -151,6 +151,31 @@ Every UI improvement idea lives here. Each idea has:
 | 104 | Cognitive load analysis | Hard | Count distinct visual elements per quadrant; flag >15 elements |
 | 108 | Fitts's Law hot corner optimization | Medium | Move primary actions to bottom-right corners (easiest to hit) |
 | 125 | Desktop Duplication API capture | Hard | Use `windows-rs` `IDXGIOutputDuplication` to capture DXGI compositor surface, which includes OpenGL-rendered egui content that GDI PrintWindow/CopyFromScreen misses |
+
+---
+
+## 📊 Summary by Category
+
+| Category | Implemented | In Progress | Idea Backlog | Total |
+|----------|-------------|-------------|--------------|-------|
+| Accessibility | 7 | 0 | 3 | 10 |
+| Layout | 2 | 0 | 3 | 5 |
+| Performance | 0 | 0 | 0 | 0 |
+| Testing | 8 | 0 | 8 | 16 |
+| Tooling | 3 | 0 | 7 | 10 |
+| UX | 6 | 0 | 3 | 9 |
+| **Total** | **26** | **0** | **26** | **52** |
+
+---
+
+## 📊 Summary by Difficulty
+
+| Difficulty | Implemented | In Progress | Idea Backlog | Total |
+|------------|-------------|-------------|--------------|-------|
+| Easy | 11 | 0 | 6 | 17 |
+| Medium | 9 | 0 | 12 | 21 |
+| Hard | 6 | 0 | 8 | 14 |
+| **Total** | **26** | **0** | **26** | **52** |
 
 ---
 

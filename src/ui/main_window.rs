@@ -667,6 +667,88 @@ impl eframe::App for MainWindow {
         style.spacing.button_padding = egui::vec2(16.0, 8.0);
         ui.ctx().set_style_of(egui_theme, style);
 
+        // Keyboard shortcuts for accessibility modes (Idea #100)
+        // Ctrl+Shift+D: Cycle theme (Dark/Light)
+        // Ctrl+Shift+H: Toggle High Contrast Text
+        // Ctrl+Shift+M: Toggle Reduced Motion
+        // Ctrl+Shift+R: Toggle Screen Reader
+        if ui.input(|i| i.modifiers.ctrl && i.modifiers.shift && i.key_pressed(egui::Key::D)) {
+            self.theme_mode = match self.theme_mode {
+                ThemeMode::Dark => ThemeMode::Light,
+                ThemeMode::Light => ThemeMode::Dark,
+            };
+            self.logger.log("UI", "Keyboard: cycled theme mode", &format!("{:?}", self.theme_mode));
+            let config = std::sync::Arc::make_mut(&mut self.config);
+            config.theme_mode = format!("{:?}", self.theme_mode);
+            if let Some(obj) = config.settings.as_object_mut() {
+                obj.insert(
+                    "theme_mode".to_string(),
+                    serde_json::Value::String(format!("{:?}", self.theme_mode)),
+                );
+            }
+            config.save();
+        }
+        if ui.input(|i| i.modifiers.ctrl && i.modifiers.shift && i.key_pressed(egui::Key::H)) {
+            self.accessibility_config.high_contrast_text =
+                !self.accessibility_config.high_contrast_text;
+            self.logger.log(
+                "UI",
+                "Keyboard: toggled high contrast",
+                &self.accessibility_config.high_contrast_text.to_string(),
+            );
+            let config = std::sync::Arc::make_mut(&mut self.config);
+            if let Some(obj) = config.settings.as_object_mut() {
+                obj.insert(
+                    "high_contrast_text".to_string(),
+                    serde_json::Value::Bool(self.accessibility_config.high_contrast_text),
+                );
+            }
+            config.save();
+        }
+        if ui.input(|i| i.modifiers.ctrl && i.modifiers.shift && i.key_pressed(egui::Key::M)) {
+            self.reduced_motion = !self.reduced_motion;
+            self.logger.log(
+                "UI",
+                "Keyboard: toggled reduced motion",
+                &self.reduced_motion.to_string(),
+            );
+            let config = std::sync::Arc::make_mut(&mut self.config);
+            if let Some(obj) = config.settings.as_object_mut() {
+                obj.insert(
+                    "reduced_motion".to_string(),
+                    serde_json::Value::Bool(self.reduced_motion),
+                );
+            }
+            config.save();
+        }
+        if ui.input(|i| i.modifiers.ctrl && i.modifiers.shift && i.key_pressed(egui::Key::R)) {
+            self.accessibility_config.screen_reader =
+                !self.accessibility_config.screen_reader;
+            self.logger.log(
+                "UI",
+                "Keyboard: toggled screen reader",
+                &self.accessibility_config.screen_reader.to_string(),
+            );
+            let config = std::sync::Arc::make_mut(&mut self.config);
+            if let Some(obj) = config.settings.as_object_mut() {
+                obj.insert(
+                    "screen_reader".to_string(),
+                    serde_json::Value::Bool(self.accessibility_config.screen_reader),
+                );
+            }
+            config.save();
+        }
+
+        // Reapply accessibility palette after any keyboard-driven change
+        self.palette = apply_accessibility(&self.palette, &self.accessibility_config);
+        // Propagate updated palette to all views
+        self.scan_view.palette = self.palette.clone();
+        self.review_view.palette = self.palette.clone();
+        self.organize_view.palette = self.palette.clone();
+        self.artwork_view.palette = self.palette.clone();
+        self.done_view.palette = self.palette.clone();
+        self.setup_view.palette = self.palette.clone();
+
         // Single-view mode: render only the requested view without sidebar or top bar
         if let Some(view) = self.single_view.clone() {
             let palette = self.palette.clone();
