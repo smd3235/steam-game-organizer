@@ -30,6 +30,7 @@ pub struct SetupViewState {
     pub validation_messages: Vec<String>,
     pub should_validate: bool,
     pub should_save: bool,
+    pub config_changed: bool,
     pub current_step: usize,
     pub library_root_valid: bool,
     pub extract_folder_valid: bool,
@@ -49,10 +50,11 @@ impl SetupViewState {
             auto_detected_7z: auto_detected_7z.clone(),
             developer_mode: false,
             status: "Setup wizard — configure your Steam Game Organizer".to_string(),
-            validation_messages: Vec::new(),
-            should_validate: false,
-            should_save: false,
-            current_step: 1,
+                validation_messages: Vec::new(),
+                should_validate: false,
+                should_save: false,
+                config_changed: false,
+                current_step: 1,
             library_root_valid: false,
             extract_folder_valid: false,
             seven_zip_valid: auto_detected_7z.is_some(),
@@ -128,6 +130,7 @@ impl SetupView {
                 validation_messages: Vec::new(),
                 should_validate: false,
                 should_save: false,
+                config_changed: false,
                 current_step: 1,
                 library_root_valid: false,
                 extract_folder_valid: false,
@@ -727,23 +730,6 @@ impl SetupView {
         }
 
         self.state.status = "Configuration saved successfully!".to_string();
-        self.logger
-            .log("SETUP", "Configuration saved successfully", &corr);
-        self.logger.log(
-            "SETUP",
-            &format!("Library root: {}", self.state.library_root),
-            &corr,
-        );
-        self.logger.log(
-            "SETUP",
-            &format!("Extract folder: {}", self.state.extract_folder),
-            &corr,
-        );
-        self.logger.log(
-            "SETUP",
-            &format!("7-Zip path: {}", self.state.seven_zip_path),
-            &corr,
-        );
 
         // Persist to AppConfig so scan and downstream views can use the paths
         let lib_root = PathBuf::from(&self.state.library_root);
@@ -768,6 +754,24 @@ impl SetupView {
         }
         self.config.developer_mode = self.state.developer_mode;
         self.config.save();
+
+        self.state.config_changed = true;
+        self.logger.log("SETUP", "Configuration saved successfully", &corr);
+        self.logger.log(
+            "SETUP",
+            &format!("Library root: {}", self.state.library_root),
+            &corr,
+        );
+        self.logger.log(
+            "SETUP",
+            &format!("Extract folder: {}", self.state.extract_folder),
+            &corr,
+        );
+        self.logger.log(
+            "SETUP",
+            &format!("7-Zip path: {}", self.state.seven_zip_path),
+            &corr,
+        );
     }
 }
 

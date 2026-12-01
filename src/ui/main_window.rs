@@ -827,6 +827,30 @@ fn calculate_captures_disk_usage() -> u64 {
 
     pub(crate) fn render_setup(&mut self, ui: &mut egui::Ui) {
         self.setup_view.ui(ui);
+        // After setup saves, sync the config back to MainWindow so scan and downstream
+        // views use the new library_root, extract folder, developer_mode, and 7z path.
+        // SetupView holds a clone of config (main_window.rs:222), so we must copy changes back.
+        if self.setup_view.state.config_changed {
+            self.setup_view.state.config_changed = false;
+            let config = Arc::make_mut(&mut self.config);
+            config.library_root = self.setup_view.config.library_root.clone();
+            config.developer_mode = self.setup_view.config.developer_mode;
+            config.set_extract_folder(self.setup_view.config.extract_folder().clone());
+            if let Some(obj) = config.settings.as_object_mut() {
+                if let Some(seven_zip) = self
+                    .setup_view
+                    .config
+                    .settings
+                    .get("seven_zip_path")
+                    .and_then(|v| v.as_str())
+                {
+                    obj.insert(
+                        "seven_zip_path".to_string(),
+                        serde_json::Value::String(seven_zip.to_string()),
+                    );
+                }
+            }
+        }
     }
 
     /// Render the left navigation sidebar.

@@ -38,8 +38,9 @@ Each entry starts with a type prefix:
 
 ### 2026-12-01 — fix: Library root not persisting between Setup and Scan views
 
-- `src/ui/scan_view.rs`: `ScanView::ui()` now reloads config from disk at the start of each render. Previously, Setup View saved `library_root` to disk via `save_config()`, but Scan View held its own `Arc<AppConfig>` clone from startup that never refreshed — so Scan never saw the library root set in Setup, and archive discovery found nothing.
-- `src/ui/main_window.rs`: `SetupView` is constructed with `(*config).clone()` (owned copy), while `ScanView` gets `Arc::clone(&config)` (shared reference). This meant changes made in Setup were invisible to Scan until now.
+- `src/ui/setup_view.rs`: Added `config_changed` flag to `SetupViewState`, set after `self.config.save()` in `save_config()`. Moved the "Configuration saved successfully" log message to after `config.save()` so it only fires when the config is actually persisted.
+- `src/ui/main_window.rs`: `render_setup()` now syncs `library_root`, `extract_folder`, `developer_mode`, and `seven_zip_path` from `setup_view.config` back to MainWindow's `Arc<AppConfig>` (via `Arc::make_mut()`) when `config_changed` is true. Previously, `SetupView` was constructed with `(*config).clone()` (owned copy), so `save_config()` updated only the clone — MainWindow's in-memory config kept the old `library_root` (Temp), and archive discovery found nothing.
+- `config/`: Removed orphaned `settings.*.tmp` files from interrupted atomic writes.
 
 ### 2026-12-01 — chore: Code optimization
 
@@ -86,10 +87,6 @@ Each entry starts with a type prefix:
 - `src/ui/setup_view.rs`: Simplified `render_step_progress()` by extracting label color into a separate variable instead of using an inline if-else expression inside `RichText::color()`.
 - `src/ui/setup_view.rs`: Improved Extract Folder description — clarifies it's a temporary workspace, not the final destination. Games live in Library Root after organization.
 - `src/ui/main_window.rs`: `SetupView` is constructed with `(*config).clone()` (owned copy), while `ScanView` gets `Arc::clone(&config)` (shared reference). This meant changes made in Setup were invisible to Scan until now.
-
-### 2026-12-01 — fix: Library root not persisting between Setup and Scan views
-
-- `src/ui/scan_view.rs`: `ScanView::ui()` now reloads config from disk at the start of each render. Previously, Setup View saved `library_root` to disk via `save_config()`, but Scan View held its own `Arc<AppConfig>` clone from startup that never refreshed — so Scan never saw the library root set in Setup, and archive discovery found nothing.
 
 ### 2026-12-01 — feat: UI Issue Tracker — pending/fix list for screenshot analysis
 
