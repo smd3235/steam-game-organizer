@@ -311,6 +311,193 @@ Write-Output 'Capture complete: ' + $width + 'x' + $height
     Ok(())
 }
 
+/// ── Direct Win32 GDI window capture (BitBlt) ────────────────────────────────
+/// Captures window pixels directly via GetDC + CreateCompatibleDC + BitBlt.
+/// No PowerShell, no 1-second sleep, no AttachThreadInput/SetForegroundWindow
+/// that can deadlock the UI thread. ~5-10ms vs ~1-2s for PowerShell.
+/// Works for GDI-rendered windows. For OpenGL/glow (egui), may return blank —
+/// callers should fall back to CopyFromScreen if the result is all black.
+pub fn capture_window_gdi(window_title: &str, output_path: &Path) -> Result<(), String> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use std::mem;
+    use std::ptr;
+
+    type HWND = isize;
+    type HDC = isize;
+    type HBITMAP = isize;
+    type HGDIOBJ = isize;
+    const SRCCOPY: u32 = 0x00CC0020;
+    const DIB_RGB_COLORS: u32 = 0;
+    const BI_RGB: u32 = 0;
+
+    #[repr(C)]
+    struct RECT {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+
+    #[repr(C)]
+    struct BITMAPINFOHEADER {
+        bi_size: u32,
+        bi_width: i32,
+        bi_height: i32,
+        bi_planes: u16,
+        bi_bit_count: u16,
+        bi_compression: u32,
+        bi_size_image: u32,
+        bi_x_pels_per_meter: i32,
+        bi_y_pels_per_meter: i32,
+        bi_clr_used: u32,
+        bi_clr_important: u32,
+    }
+
+    #[repr(C)]
+    struct BITMAPINFO {
+        bmi_header: BITMAPINFOHEADER,
+        bmi_colors: [u32; 0],
+    }
+
+    extern "system" {
+        fn FindWindowW(lp_class_name: *const u16, lp_window_name: *const u16) -> HWND;
+        fn GetWindowRect(hwnd: HWND, lp_rect: *mut RECT) -> i32;
+        fn GetDC(hwnd: HWND) -> HDC;
+        fn CreateCompatibleDC(hdc: HDC) -> HDC;
+        fn CreateCompatibleBitmap(hdc: HDC, width: i32, height: i32) -> HBITMAP;
+        fn SelectObject(hdc: HDC, h: HGDIOBJ) -> HGDIOBJ;
+        fn BitBlt(
+            hdc: HDC,
+            x: i32,
+            y: i32,
+            cx: i32,
+            cy: i32,
+            hdc_src: HDC,
+            x1: i32,
+            y1: i32,
+            rop: u32,
+        ) -> i32;
+        fn GetDIBits(
+            hdc: HDC,
+            hbm: HBITMAP,
+            start: u32,
+            clines: u32,
+            lpv_bits: *mut u8,
+            lpbmi: *mut BITMAPINFO,
+            usage: u32,
+        ) -> i32;
+        fn DeleteObject(h_object: HGDIOBJ) -> i32;
+        fn DeleteDC(hdc: HDC) -> i32;
+        fn ReleaseDC(hwnd: HWND, hdc: HDC) -> i32;
+    }
+
+    let wide: Vec<u16> = OsStr::new(window_title)
+        .encode_wide()
+        .chain(Some(0))
+        .collect();
+
+    let hwnd = unsafe { FindWindowW(ptr::null(), wide.as_ptr()) };
+    if hwnd == 0 {
+        return Err(format!("Window not found: {}", window_title));
+    }
+
+    let mut rect: RECT = unsafe { mem::zeroed() };
+    if unsafe { GetWindowRect(hwnd, &mut rect) } == 0 {
+        return Err("GetWindowRect failed".to_string());
+    }
+
+    let width = rect.right - rect.left;
+    let height = rect.bottom - rect.top;
+
+    if width <= 0 || height <= 0 {
+        return Err("Invalid window dimensions".to_string());
+    }
+
+    let hdc_screen = unsafe { GetDC(hwnd) };
+    if hdc_screen == 0 {
+        return Err("GetDC failed".to_string());
+    }
+
+    let hdc_mem = unsafe { CreateCompatibleDC(hdc_screen) };
+    if hdc_mem == 0 {
+        unsafe { ReleaseDC(hwnd, hdc_screen) };
+        return Err("CreateCompatibleDC failed".to_string());
+    }
+
+    let hbmp = unsafe { CreateCompatibleBitmap(hdc_screen, width, height) };
+    if hbmp == 0 {
+        unsafe { DeleteDC(hdc_mem) };
+        unsafe { ReleaseDC(hwnd, hdc_screen) };
+        return Err("CreateCompatibleBitmap failed".to_string());
+    }
+
+    let old_hbmp = unsafe { SelectObject(hdc_mem, hbmp) };
+
+    if unsafe { BitBlt(hdc_mem, 0, 0, width, height, hdc_screen, 0, 0, SRCCOPY) } == 0 {
+        unsafe { SelectObject(hdc_mem, old_hbmp) };
+        unsafe { DeleteObject(hbmp) };
+        unsafe { DeleteDC(hdc_mem) };
+        unsafe { ReleaseDC(hwnd, hdc_screen) };
+        return Err("BitBlt failed".to_string());
+    }
+
+    let mut bmi: BITMAPINFO = unsafe { mem::zeroed() };
+    bmi.bmi_header.bi_size = mem::size_of::<BITMAPINFOHEADER>() as u32;
+    bmi.bmi_header.bi_width = width;
+    bmi.bmi_header.bi_height = -height; // top-down DIB
+    bmi.bmi_header.bi_planes = 1;
+    bmi.bmi_header.bi_bit_count = 32;
+    bmi.bmi_header.bi_compression = BI_RGB;
+
+    let row_stride = (width * 4) as usize;
+    let buffer_size = row_stride * height as usize;
+    let mut buffer: Vec<u8> = vec![0u8; buffer_size];
+
+    let rows = unsafe {
+        GetDIBits(
+            hdc_mem,
+            hbmp,
+            0,
+            height as u32,
+            buffer.as_mut_ptr(),
+            &mut bmi,
+            DIB_RGB_COLORS,
+        )
+    };
+
+    if rows == 0 {
+        unsafe { SelectObject(hdc_mem, old_hbmp) };
+        unsafe { DeleteObject(hbmp) };
+        unsafe { DeleteDC(hdc_mem) };
+        unsafe { ReleaseDC(hwnd, hdc_screen) };
+        return Err("GetDIBits failed".to_string());
+    }
+
+    // Clean up GDI objects
+    unsafe { SelectObject(hdc_mem, old_hbmp) };
+    unsafe { DeleteObject(hbmp) };
+    unsafe { DeleteDC(hdc_mem) };
+    unsafe { ReleaseDC(hwnd, hdc_screen) };
+
+    // Convert BGRA to RGBA (Windows BITMAPINFO returns BGRA)
+    let mut rgba = Vec::with_capacity(buffer_size);
+    for chunk in buffer.chunks_exact(4) {
+        rgba.push(chunk[2]); // R
+        rgba.push(chunk[1]); // G
+        rgba.push(chunk[0]); // B
+        rgba.push(chunk[3]); // A
+    }
+
+    let img = image::RgbaImage::from_raw(width as u32, height as u32, rgba)
+        .ok_or("Failed to create RgbaImage from captured pixels")?;
+
+    img.save(output_path)
+        .map_err(|e| format!("Failed to save screenshot: {}", e))?;
+
+    Ok(())
+}
+
 /// Multi-method window capture with fallback chain:
 ///   1. Desktop Duplication API (DXGI - works with OpenGL/DirectX) — TODO (Idea #125)
 ///   2. Windows Graphics Capture API — TODO (Idea #125)

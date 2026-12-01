@@ -34,7 +34,7 @@ use crate::ui::theme::{
 };
 use egui::RichText;
 use serde::{Deserialize, Serialize};
-use crate::tools::capture_screens::capture_window_copyfromscreen;
+use crate::tools::capture_screens::{capture_window_copyfromscreen, capture_window_gdi};
 
 const NAV_ITEMS: &[(&str, &str, &str)] = &[
     ("scan", "🔍", "Scan"),
@@ -495,10 +495,21 @@ fn calculate_captures_disk_usage() -> u64 {
         let logger = Arc::clone(&self.logger);
         let safe_view_clone = safe_view.clone();
 
-        // Run capture on a background thread so a hanging PowerShell window-focus
-        // call (AttachThreadInput/SetForegroundWindow) cannot freeze the UI.
+        // Run capture on a background thread so even a hanging capture cannot freeze the UI.
         std::thread::spawn(move || {
-            match capture_window_copyfromscreen("Steam Game Organizer", &screenshot_path) {
+            // Try fast Win32 GDI (BitBlt) first — no PowerShell, no sleep, no window-focus
+            // manipulation that can deadlock. ~5-10ms vs ~1-2s for CopyFromScreen.
+            let capture_result = capture_window_gdi("Steam Game Organizer", &screenshot_path);
+
+            let capture_result = if capture_result.is_err() {
+                // GDI may return blank for OpenGL/glow (egui) windows — fall back to
+                // PowerShell CopyFromScreen (DWM compositor) which works with OpenGL.
+                capture_window_copyfromscreen("Steam Game Organizer", &screenshot_path)
+            } else {
+                capture_result
+            };
+
+            match capture_result {
                 Ok(_) => {
                     let metadata = ScreenshotMetadata {
                         timestamp_secs: timestamp,

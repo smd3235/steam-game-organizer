@@ -42,6 +42,12 @@ Each entry starts with a type prefix:
 - `src/ui/main_window.rs`: `render_setup()` now syncs `library_root`, `extract_folder`, `developer_mode`, and `seven_zip_path` from `setup_view.config` back to MainWindow's `Arc<AppConfig>` (via `Arc::make_mut()`) when `config_changed` is true. Previously, `SetupView` was constructed with `(*config).clone()` (owned copy), so `save_config()` updated only the clone — MainWindow's in-memory config kept the old `library_root` (Temp), and archive discovery found nothing.
 - `config/`: Removed orphaned `settings.*.tmp` files from interrupted atomic writes.
 
+### 2026-12-01 — perf: Faster screenshot capture via Win32 GDI (BitBlt)
+
+- `src/tools/capture_screens.rs`: New `capture_window_gdi()` — direct Win32 GDI capture via `GetDC` + `CreateCompatibleDC` + `BitBlt` + `GetDIBits`. No PowerShell, no 1-second sleep, no `AttachThreadInput`/`SetForegroundWindow` window-focus manipulation that can deadlock. ~5-10ms vs ~1-2s for PowerShell CopyFromScreen. Raw FFI declarations (no `windows` crate dependency) to avoid feature-flag API inconsistency.
+- `src/ui/main_window.rs`: `capture_live_screenshot()` now tries `capture_window_gdi()` first, falls back to PowerShell `CopyFromScreen` if GDI returns blank (OpenGL/glow egui windows). Both run on a background thread via `std::thread::spawn`, so the UI never freezes even if capture hangs.
+- `src/tools/capture_screens.rs`: Removed `windows` crate dependency from Cargo.toml (was added then removed — raw FFI is simpler and more predictable).
+
 ### 2026-12-01 — fix: Config temp file cleanup spam every frame
 
 - `src/core/config.rs`: Removed dead `fs::remove_file(&tmp_path)` cleanup at the end of `save()`. The temp file is already atomically renamed to `settings.json` on success, so `tmp_path` no longer exists — the remove always failed and spammed "config temp remove failed" warnings every UI frame.
