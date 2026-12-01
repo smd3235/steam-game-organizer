@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use crate::core::config::AppConfig;
 use crate::core::path_safety::safe_create_dir_all;
+use crate::services::extract_service::ExtractService;
 use crate::ui::theme::{
     card, heading, info_card, pill, primary_button, secondary_button, section_header, separator,
     Palette, SPACING, SPACING_LG, SPACING_XL,
@@ -23,6 +24,7 @@ pub struct SetupViewState {
     pub library_root: String,
     pub extract_folder: String,
     pub seven_zip_path: String,
+    pub auto_detected_7z: Option<String>,
     pub developer_mode: bool,
     pub status: String,
     pub validation_messages: Vec<String>,
@@ -39,22 +41,27 @@ pub struct SetupViewState {
 
 impl SetupViewState {
     pub fn new() -> Self {
+        let auto_detected_7z = ExtractService::find_tool().0;
         SetupViewState {
             library_root: "C:\\SteamLibrary".to_string(),
             extract_folder: "C:\\Extracted".to_string(),
-            seven_zip_path: "C:\\Program Files\\7-Zip\\7z.exe".to_string(),
+            seven_zip_path: String::new(),
+            auto_detected_7z: auto_detected_7z.clone(),
             developer_mode: false,
             status: "Setup wizard — configure your Steam Game Organizer".to_string(),
             validation_messages: Vec::new(),
             should_validate: false,
             should_save: false,
             current_step: 1,
-            library_root_valid: true,
-            extract_folder_valid: true,
-            seven_zip_valid: true,
-            library_root_msg: "Exists: C:\\SteamLibrary".to_string(),
-            extract_folder_msg: "Will be created: C:\\Extracted".to_string(),
-            seven_zip_msg: "Found: C:\\Program Files\\7-Zip\\7z.exe".to_string(),
+            library_root_valid: false,
+            extract_folder_valid: false,
+            seven_zip_valid: auto_detected_7z.is_some(),
+            library_root_msg: "Required".to_string(),
+            extract_folder_msg: "Required".to_string(),
+            seven_zip_msg: auto_detected_7z
+                .as_deref()
+                .map(|p| format!("Auto-detected: {}", p))
+                .unwrap_or_else(|| "Not found — please specify below".to_string()),
         }
     }
 
@@ -108,12 +115,14 @@ impl SetupView {
             .unwrap_or("")
             .to_string();
         let developer_mode = config.developer_mode;
+        let auto_detected_7z = ExtractService::find_tool().0;
 
         SetupView {
             state: SetupViewState {
                 library_root,
                 extract_folder,
                 seven_zip_path,
+                auto_detected_7z: auto_detected_7z.clone(),
                 developer_mode,
                 status: "Setup wizard — configure your Steam Game Organizer".to_string(),
                 validation_messages: Vec::new(),
@@ -122,10 +131,13 @@ impl SetupView {
                 current_step: 1,
                 library_root_valid: false,
                 extract_folder_valid: false,
-                seven_zip_valid: false,
+                seven_zip_valid: auto_detected_7z.is_some(),
                 library_root_msg: "".to_string(),
                 extract_folder_msg: "".to_string(),
-                seven_zip_msg: "".to_string(),
+                seven_zip_msg: auto_detected_7z
+                    .as_deref()
+                    .map(|p| format!("Auto-detected: {}", p))
+                    .unwrap_or_else(|| "Not found — please specify below".to_string()),
             },
             palette,
             logger,
@@ -264,7 +276,7 @@ impl SetupView {
                 );
             });
             ui.label(
-                RichText::new("Where your game archives are stored")
+                RichText::new("Where your game archives are stored. The app scans this folder (and subfolders) to identify games and organize them into categories.")
                     .color(palette.text_secondary),
             );
             separator(ui);
@@ -309,7 +321,7 @@ impl SetupView {
                 );
             });
             ui.label(
-                RichText::new("Where extracted game files go")
+                RichText::new("Where extracted game files go temporarily. Archives are unpacked here during organization, then moved into categorized game folders.")
                     .color(palette.text_secondary),
             );
             separator(ui);
@@ -317,26 +329,38 @@ impl SetupView {
             // 7-Zip Path
             section_header(ui, palette, "3. 7-ZIP PATH");
             ui.horizontal(|ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.state.seven_zip_path)
-                        .hint_text("e.g. C:\\Program Files\\7-Zip\\7z.exe")
-                        .desired_width(ui.available_width() - 120.0),
-                );
-                if secondary_button(ui, "Browse", palette, true).clicked() {
-                    if let Some(file) = FileDialog::new()
-                        .set_title("Select 7z.exe executable file")
-                        .add_filter("Executable", &["exe"])
-                        .pick_file()
-                    {
-                        self.state.seven_zip_path = file.to_string_lossy().to_string();
-                        self.logger.log(
-                            "SETUP",
-                            &format!("7-Zip path set to: {}", self.state.seven_zip_path),
-                            "",
-                        );
-                        self.state.status =
-                            format!("7-Zip path: {}", self.state.seven_zip_path);
-                        self.validate_single_field_seven_zip();
+                if let Some(auto_path) = &self.state.auto_detected_7z {
+                    ui.label(
+                        RichText::new(format!("Auto-detected: {}", auto_path))
+                            .color(palette.text_secondary),
+                    );
+                    ui.add_space(SPACING);
+                    ui.label(
+                        RichText::new("(7-Zip found — extraction will work without changes)")
+                            .color(palette.text_secondary),
+                    );
+                } else {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.state.seven_zip_path)
+                            .hint_text("e.g. C:\\Program Files\\7-Zip\\7z.exe")
+                            .desired_width(ui.available_width() - 120.0),
+                    );
+                    if secondary_button(ui, "Browse", palette, true).clicked() {
+                        if let Some(file) = FileDialog::new()
+                            .set_title("Select 7z.exe executable file")
+                            .add_filter("Executable", &["exe"])
+                            .pick_file()
+                        {
+                            self.state.seven_zip_path = file.to_string_lossy().to_string();
+                            self.logger.log(
+                                "SETUP",
+                                &format!("7-Zip path set to: {}", self.state.seven_zip_path),
+                                "",
+                            );
+                            self.state.status =
+                                format!("7-Zip path: {}", self.state.seven_zip_path);
+                            self.validate_single_field_seven_zip();
+                        }
                     }
                 }
             });
@@ -347,6 +371,8 @@ impl SetupView {
                     } else {
                         pill(ui, "✗ Not found", "bad", palette);
                     }
+                } else if self.state.auto_detected_7z.is_some() {
+                    pill(ui, "✓ Auto-detected", "good", palette);
                 } else {
                     pill(ui, "○ Optional", "muted", palette);
                 }
@@ -357,7 +383,7 @@ impl SetupView {
                 );
             });
             ui.label(
-                RichText::new("Select the 7z.exe file (not the folder) for archive operations")
+                RichText::new("7-Zip is used to extract archives. If 7z.exe is found automatically (bundled with the app or on your system PATH), this field is optional. Otherwise, point to your 7z.exe executable.")
                     .color(palette.text_secondary),
             );
             separator(ui);
@@ -942,12 +968,22 @@ mod tests {
         let config = AppConfig::new(std::env::current_dir().unwrap_or_default().as_path());
         let mut view = SetupView::new(palette, logger, watchdog, config);
 
-        // Initially nothing valid
-        assert!((view.state.progress_percent() - 0.0).abs() < 0.001);
+        // Initially nothing valid (or 33% if 7z auto-detected)
+        let initial_percent = if view.state.auto_detected_7z.is_some() {
+            33.33
+        } else {
+            0.0
+        };
+        assert!((view.state.progress_percent() - initial_percent).abs() < 0.01);
 
         // Library root valid
         view.state.library_root_valid = true;
-        assert!((view.state.progress_percent() - 33.33).abs() < 0.01);
+        let expected_after_library = if view.state.auto_detected_7z.is_some() {
+            66.66
+        } else {
+            33.33
+        };
+        assert!((view.state.progress_percent() - expected_after_library).abs() < 0.01);
 
         // All three valid
         view.state.extract_folder_valid = true;
