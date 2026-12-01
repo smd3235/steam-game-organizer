@@ -777,12 +777,31 @@ impl SetupView {
         let extract = PathBuf::from(&self.state.extract_folder);
         let seven_zip = PathBuf::from(&self.state.seven_zip_path);
 
+        self.logger.log(
+            "SETUP",
+            &format!(
+                "save_config: extract_folder='{}', extract_path={:?}, settings.extract_folders={:?}",
+                self.state.extract_folder,
+                extract,
+                self.config.settings.get("extract_folders")
+            ),
+            &corr,
+        );
+
         if !self.state.library_root.is_empty() {
             self.config.library_root = Some(lib_root);
         }
         if !self.state.extract_folder.is_empty() {
             self.config.set_extract_folder(extract);
         }
+        self.logger.log(
+            "SETUP",
+            &format!(
+                "save_config: after set_extract_folder, settings.extract_folders={:?}",
+                self.config.settings.get("extract_folders")
+            ),
+            &corr,
+        );
         if !self.state.seven_zip_path.is_empty() {
             if let Some(obj) = self.config.settings.as_object_mut() {
                 obj.insert(

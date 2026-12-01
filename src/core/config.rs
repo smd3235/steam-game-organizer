@@ -407,6 +407,11 @@ impl AppConfig {
         self.settings
             .as_object_mut()
             .and_then(|o| o.remove("extract_folder"));
+        eprintln!(
+            "CONFIG_DEBUG set_extract_folders: {:?} -> settings.extract_folders={:?}",
+            values,
+            self.settings.get("extract_folders")
+        );
         self.save();
     }
 
@@ -543,6 +548,11 @@ impl AppConfig {
     pub fn save(&mut self) {
         self.ensure_directories();
         let mut data = self.settings.clone();
+        eprintln!(
+            "CONFIG_DEBUG save(): settings keys={:?}, extract_folders={:?}",
+            data.as_object().map(|m| m.keys().collect::<Vec<_>>()),
+            data.get("extract_folders")
+        );
         if let Some(obj) = data.as_object_mut() {
             obj.insert(
                 "library_root".to_string(),
