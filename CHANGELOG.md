@@ -36,10 +36,15 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-12-01 — fix: Setup view text too small to read
+
+- `src/ui/setup_view.rs`: Removed `.small()` calls from all UI text elements in Setup view (section headers, labels, button labels, step progress indicators, validation messages). Text now renders at normal size for better readability.
+- `src/ui/setup_view.rs`: Simplified `render_step_progress()` by extracting label color into a separate variable instead of using an inline if-else expression inside `RichText::color()`.
+- `src/ui/main_window.rs`: `SetupView` is constructed with `(*config).clone()` (owned copy), while `ScanView` gets `Arc::clone(&config)` (shared reference). This meant changes made in Setup were invisible to Scan until now.
+
 ### 2026-12-01 — fix: Library root not persisting between Setup and Scan views
 
 - `src/ui/scan_view.rs`: `ScanView::ui()` now reloads config from disk at the start of each render. Previously, Setup View saved `library_root` to disk via `save_config()`, but Scan View held its own `Arc<AppConfig>` clone from startup that never refreshed — so Scan never saw the library root set in Setup, and archive discovery found nothing.
-- `src/ui/main_window.rs`: `SetupView` is constructed with `(*config).clone()` (owned copy), while `ScanView` gets `Arc::clone(&config)` (shared reference). This meant changes made in Setup were invisible to Scan until now.
 
 ### 2026-12-01 — feat: UI Issue Tracker — pending/fix list for screenshot analysis
 

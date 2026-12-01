@@ -260,13 +260,11 @@ impl SetupView {
                 ui.add_space(SPACING);
                 ui.label(
                     RichText::new(&self.state.library_root_msg)
-                        .small()
                         .color(palette.text_secondary),
                 );
             });
             ui.label(
                 RichText::new("Where your game archives are stored")
-                    .small()
                     .color(palette.text_secondary),
             );
             separator(ui);
@@ -307,13 +305,11 @@ impl SetupView {
                 ui.add_space(SPACING);
                 ui.label(
                     RichText::new(&self.state.extract_folder_msg)
-                        .small()
                         .color(palette.text_secondary),
                 );
             });
             ui.label(
                 RichText::new("Where extracted game files go")
-                    .small()
                     .color(palette.text_secondary),
             );
             separator(ui);
@@ -357,13 +353,11 @@ impl SetupView {
                 ui.add_space(SPACING);
                 ui.label(
                     RichText::new(&self.state.seven_zip_msg)
-                        .small()
                         .color(palette.text_secondary),
                 );
             });
             ui.label(
                 RichText::new("Select the 7z.exe file (not the folder) for archive operations")
-                    .small()
                     .color(palette.text_secondary),
             );
             separator(ui);
@@ -374,15 +368,13 @@ impl SetupView {
                 ui.checkbox(&mut self.state.developer_mode, "Developer Mode");
                 ui.label(
                     RichText::new("Enable debug logging and extra diagnostics")
-                        .small()
                         .color(palette.text_secondary),
                 );
             });
             ui.label(
                 RichText::new("Shows additional log output and diagnostic tools")
-                    .small()
                     .color(palette.text_secondary),
-            );
+                );
             separator(ui);
 
             // Action buttons - full width
@@ -436,7 +428,6 @@ impl SetupView {
             if self.state.validation_messages.is_empty() {
                 ui.label(
                     RichText::new("No validation run yet")
-                        .small()
                         .color(palette.text_secondary),
                 );
             } else {
@@ -453,7 +444,9 @@ impl SetupView {
                             } else {
                                 palette.orange
                             };
-                            ui.label(RichText::new(msg).small().color(color));
+                            ui.label(
+                                RichText::new(msg).color(color),
+                            );
                         }
                     });
             }
@@ -502,7 +495,7 @@ impl SetupView {
                     };
                     ui.add(
                         egui::Button::new(
-                            RichText::new(*num).color(fg).strong().small(),
+                            RichText::new(*num).color(fg).strong(),
                         )
                         .fill(bg)
                         .corner_radius(crate::ui::theme::CIRCLE_RADIUS)
@@ -510,21 +503,18 @@ impl SetupView {
                         .stroke(egui::Stroke::new(1.0, stroke.unwrap_or(palette.border))),
                     );
                     ui.add_space(SPACING / 2.0);
+                    let label_color = if completed || current {
+                        palette.text
+                    } else {
+                        palette.text_secondary
+                    };
                     ui.label(
-                        RichText::new(*label)
-                            .color(if completed || current {
-                                palette.text
-                            } else {
-                                palette.text_secondary
-                            })
-                            .small(),
+                        RichText::new(*label).color(label_color),
                     );
                     if i < steps.len() - 1 {
                         ui.add_space(SPACING);
                         ui.label(
-                            RichText::new("›")
-                                .color(palette.text_secondary)
-                                .small(),
+                            RichText::new("›").color(palette.text_secondary),
                         );
                         ui.add_space(SPACING);
                     }
@@ -532,7 +522,6 @@ impl SetupView {
             });
         });
     }
-
     fn validate_single_field_library_root(&mut self) {
         if self.state.library_root.is_empty() {
             self.state.library_root_valid = false;
