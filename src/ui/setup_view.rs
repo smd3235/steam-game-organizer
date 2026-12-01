@@ -620,10 +620,9 @@ impl SetupView {
                 ));
             } else {
                 self.state.validation_messages.push(format!(
-                    "✗ Library root not found: {}",
+                    "! Library root will be created: {}",
                     self.state.library_root
                 ));
-                all_ok = false;
             }
         }
 
@@ -694,6 +693,39 @@ impl SetupView {
         {
             self.state.status = "Cannot save — fix errors first".to_string();
             return;
+        }
+
+        // Try to create library root if it doesn't exist
+        if !self.state.library_root.is_empty() {
+            let path = PathBuf::from(&self.state.library_root);
+            if !path.exists() {
+                let parent_root = match path.parent() {
+                    Some(p) => p.to_str().unwrap_or(""),
+                    None => {
+                        self.state.validation_messages.push(format!(
+                            "✗ Cannot determine parent path: {}",
+                            self.state.library_root
+                        ));
+                        self.state.status = "Save failed".to_string();
+                        return;
+                    }
+                };
+                match safe_create_dir_all(&path, &[parent_root]) {
+                    Ok(()) => {
+                        self.state.validation_messages.push(format!(
+                            "✓ Created library root: {}",
+                            self.state.library_root
+                        ));
+                    }
+                    Err(e) => {
+                        self.state
+                            .validation_messages
+                            .push(format!("✗ Failed to create library root: {}", e));
+                        self.state.status = "Save failed".to_string();
+                        return;
+                    }
+                }
+            }
         }
 
         // Try to create extract folder if it doesn't exist

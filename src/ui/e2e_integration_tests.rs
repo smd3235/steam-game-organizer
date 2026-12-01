@@ -559,6 +559,9 @@ fn test_e2e_full_flow_scan_to_done() {
     assert_eq!(setup_view.state.status, "Browse for 7-Zip executable…");
 
     // Click Validate Configuration (empty - should fail)
+    setup_view.state.library_root = "".to_string();
+    setup_view.state.extract_folder = "".to_string();
+    setup_view.state.seven_zip_path = "".to_string();
     setup_view.state.should_validate = true;
     setup_view.validate_config();
     assert!(!setup_view.state.validation_messages.is_empty());
@@ -792,7 +795,7 @@ fn test_setup_with_invalid_paths() {
         .state
         .validation_messages
         .iter()
-        .any(|m| m.contains("not found")));
+        .any(|m| m.contains("will be created")));
 
     // Non-existent 7z path
     view.state.library_root = std::env::temp_dir().to_string_lossy().to_string();

@@ -42,6 +42,13 @@ Each entry starts with a type prefix:
 - `src/ui/main_window.rs`: `render_setup()` now syncs `library_root`, `extract_folder`, `developer_mode`, and `seven_zip_path` from `setup_view.config` back to MainWindow's `Arc<AppConfig>` (via `Arc::make_mut()`) when `config_changed` is true. Previously, `SetupView` was constructed with `(*config).clone()` (owned copy), so `save_config()` updated only the clone — MainWindow's in-memory config kept the old `library_root` (Temp), and archive discovery found nothing.
 - `config/`: Removed orphaned `settings.*.tmp` files from interrupted atomic writes.
 
+### 2026-12-01 — fix: Setup save blocked when library_root directory doesn't exist
+
+- `src/ui/setup_view.rs` `validate_config()`: Library root that doesn't exist yet now produces a `!` warning ("will be created") instead of a `✗` error ("not found"). Previously, `save_config()` checked for any `✗` message and returned early without saving — so setting `E:\Game Installers` (a directory that doesn't exist yet) silently blocked the save, and settings reverted on every restart. Library root now behaves like extract folder: warning, not blocking.
+- `src/ui/setup_view.rs` `save_config()`: Added library root directory creation (via `safe_create_dir_all`) before saving, matching the existing extract folder creation behavior. Both directories are created if missing.
+- `src/core/config.rs` `_migrate_from_appdata()`: Stopped requiring `library_root` to `is_dir()` before considering local settings valid — the dir may not exist yet after first setup.
+- `src/core/config.rs` `_resolve_library()`: Stopped falling back to `project_root` when the user explicitly set a `library_root` that doesn't exist yet. Now respects the user's path directly.
+
 ### 2026-12-01 — perf: Faster screenshot capture via Win32 GDI (BitBlt)
 
 - `src/tools/capture_screens.rs`: New `capture_window_gdi()` — direct Win32 GDI capture via `GetDC` + `CreateCompatibleDC` + `BitBlt` + `GetDIBits`. No PowerShell, no 1-second sleep, no `AttachThreadInput`/`SetForegroundWindow` window-focus manipulation that can deadlock. ~5-10ms vs ~1-2s for PowerShell CopyFromScreen. Raw FFI declarations (no `windows` crate dependency) to avoid feature-flag API inconsistency.
