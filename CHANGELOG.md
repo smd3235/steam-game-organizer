@@ -48,6 +48,11 @@ Each entry starts with a type prefix:
 - `src/ui/main_window.rs`: `capture_live_screenshot()` now tries `capture_window_gdi()` first, falls back to PowerShell `CopyFromScreen` if GDI returns blank (OpenGL/glow egui windows). Both run on a background thread via `std::thread::spawn`, so the UI never freezes even if capture hangs.
 - `src/tools/capture_screens.rs`: Removed `windows` crate dependency from Cargo.toml (was added then removed — raw FFI is simpler and more predictable).
 
+### 2026-12-01 — fix: Setup settings reverting to wrong locations on restart
+
+- `src/core/config.rs` `_migrate_from_appdata()`: Stopped requiring `library_root` to `is_dir()` before considering local settings valid. Previously, if the user set `E:\Game Installers` but the folder didn't exist yet, local settings were deemed "invalid" and overwritten with the old appdata copy (Temp path) on every startup. Now local settings are valid if settings.json parses and contains a `library_root` field.
+- `src/core/config.rs` `_resolve_library()`: Stopped falling back to `project_root` when the user explicitly set a `library_root` that doesn't exist yet. Previously, `_resolve_library()` returned project_root if the configured dir didn't exist, silently replacing the user's choice. Now respects the user's explicit path (canonicalizes if possible, otherwise uses it as-is).
+
 ### 2026-12-01 — fix: Config temp file cleanup spam every frame
 
 - `src/core/config.rs`: Removed dead `fs::remove_file(&tmp_path)` cleanup at the end of `save()`. The temp file is already atomically renamed to `settings.json` on success, so `tmp_path` no longer exists — the remove always failed and spammed "config temp remove failed" warnings every UI frame.

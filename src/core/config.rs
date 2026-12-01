@@ -200,11 +200,11 @@ impl AppConfig {
             match fs::read_to_string(&self.settings_file) {
                 Ok(text) => match serde_json::from_str::<serde_json::Value>(&text) {
                     Ok(data) => {
-                        if let Some(root) = data.get("library_root").and_then(|v| v.as_str()) {
-                            PathBuf::from(root).is_dir()
-                        } else {
-                            false
-                        }
+                        // Consider local settings valid if they parse as JSON and contain
+                        // a library_root. The directory may not exist yet (user just set it
+                        // in Setup), so don't require is_dir() — that would cause appdata to
+                        // overwrite fresh settings on every startup.
+                        data.get("library_root").is_some()
                     }
                     Err(_) => false,
                 },
@@ -499,7 +499,10 @@ impl AppConfig {
 
     fn _resolve_library(&self, value: &str) -> PathBuf {
         let p = PathBuf::from(value);
-        if p.is_dir() {
+        // If the user explicitly set a library_root, respect it even if the
+        // directory doesn't exist yet (they may create it later). Only fall back
+        // to project_root when no library_root was configured.
+        if !value.is_empty() {
             return p.canonicalize().unwrap_or(p);
         }
         let beside = &self.project_root;
