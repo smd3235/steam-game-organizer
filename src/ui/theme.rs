@@ -468,7 +468,6 @@ pub fn small_button(
 
 /// A card container with rounded background and border for separation.
 pub fn card(ui: &mut egui::Ui, palette: &Palette, contents: impl FnOnce(&mut egui::Ui)) {
-    ui.set_max_width(ui.available_width());
     let rect = ui.min_rect();
     ui.painter()
         .rect_filled(rect.expand(1.0), CORNER_RADIUS, palette.panel2);
