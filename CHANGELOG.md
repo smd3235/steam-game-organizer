@@ -47,6 +47,13 @@ Each entry starts with a type prefix:
 - `src/tools/capture_screens.rs`: 4 new unit tests for `verify_settings_ocr_match()` covering match found, final path component match, mismatch, and empty OCR text.
 - Use via CLI: `steam-game-organizer.exe --verify-ui` (captures all views, runs OCR, verifies settings match).
 
+### 2026-12-01 — feat: Automatic off-screen text detection via OCR bounding boxes
+
+- `src/tools/capture_screens.rs`: New `detect_offscreen_text()` — checks every OCR'd word's bounding box (`left`, `top`, `width`, `height`) against image dimensions. Flags words that extend past left/top/right/bottom edges (font too large, container too narrow, layout overflow). Returns the offending words with their exact positions.
+- `src/tools/capture_screens.rs`: New `validate_ui_layout()` — combines off-screen detection with missing-expected-text detection in one pass. Reports both clipped text and text that should appear but doesn't in OCR output.
+- `src/tools/capture_screens.rs`: 9 new unit tests for off-screen detection covering within-bounds, right-edge overflow, bottom-edge overflow, negative position, mixed words, and combined validate failures.
+- This runs automatically during `--verify-ui` — no manual specification needed to catch off-screen text.
+
 ### 2026-12-01 — fix: Library root not persisting between Setup and Scan views
 
 - `src/ui/setup_view.rs`: Added `config_changed` flag to `SetupViewState`, set after `self.config.save()` in `save_config()`. Moved the "Configuration saved successfully" log message to after `config.save()` so it only fires when the config is actually persisted.

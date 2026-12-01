@@ -3894,6 +3894,107 @@ pub fn verify_settings_ocr_match(ocr_text: &str, library_root: &str) -> (bool, S
     }
 }
 
+/// Detect OCR words whose bounding boxes extend beyond the image bounds —
+/// a sign that text is being clipped/rendered off-screen (font too large,
+/// container too narrow, layout overflow). Returns (has_offscreen, offscreen_words, message).
+pub fn detect_offscreen_text(
+    words: &[OcrWord],
+    image_width: u32,
+    image_height: u32,
+) -> (bool, Vec<OcrWord>, String) {
+    let mut offscreen: Vec<OcrWord> = Vec::new();
+
+    for w in words {
+        let right = w.left + w.width;
+        let bottom = w.top + w.height;
+        if w.left < 0 || w.top < 0 || right > image_width as i32 || bottom > image_height as i32 {
+            offscreen.push(w.clone());
+        }
+    }
+
+    if offscreen.is_empty() {
+        (
+            false,
+            Vec::new(),
+            format!(
+                "Layout OK: 0 offscreen words (image {}x{})",
+                image_width, image_height
+            ),
+        )
+    } else {
+        let details: Vec<String> = offscreen
+            .iter()
+            .map(|w| {
+                format!(
+                    "  '{}' at ({},{}) {}x{} (right={}, bottom={}, image {}x{})",
+                    w.text,
+                    w.left,
+                    w.top,
+                    w.width,
+                    w.height,
+                    w.left + w.width,
+                    w.top + w.height,
+                    image_width,
+                    image_height
+                )
+            })
+            .collect();
+        let offscreen_count = offscreen.len();
+        (
+            true,
+            offscreen,
+            format!(
+                "Layout ISSUE: {} offscreen word(s) clipped beyond image bounds {}x{}:\n{}",
+                offscreen_count,
+                image_width,
+                image_height,
+                details.join("\n")
+            ),
+        )
+    }
+}
+
+/// Combined UI layout validation: checks for offscreen text AND missing expected text.
+/// Returns (passed, report) where report lists all issues found.
+pub fn validate_ui_layout(
+    words: &[OcrWord],
+    image_width: u32,
+    image_height: u32,
+    expected_text: &[&str],
+    ocr_full_text: &str,
+) -> (bool, String) {
+    let mut issues: Vec<String> = Vec::new();
+
+    // 1. Check for offscreen/clipped text
+    let (has_offscreen, _, offscreen_msg) = detect_offscreen_text(words, image_width, image_height);
+    if has_offscreen {
+        issues.push(offscreen_msg);
+    }
+
+    // 2. Check that expected text appears in OCR output
+    let normalized_ocr = normalize_ocr_text(ocr_full_text);
+    let mut missing: Vec<&str> = Vec::new();
+    for t in expected_text {
+        let tn = normalize_ocr_text(t);
+        if !normalized_ocr.contains(&tn) {
+            missing.push(t);
+        }
+    }
+    if !missing.is_empty() {
+        issues.push(format!(
+            "Layout ISSUE: {} expected text(s) missing from OCR: {:?}",
+            missing.len(), missing
+        ));
+    }
+
+    if issues.is_empty() {
+        (true, format!("Layout OK: no offscreen text, all expected text present"))
+    } else {
+        let report = issues.join("\n");
+        (false, format!("Layout ISSUES found:\n{}", report))
+    }
+}
+
 /// Capture a screenshot and crop into regions, OCR each region separately.
 /// Multi-region OCR catches text that full-window OCR misses (small buttons, footer status).
 pub fn capture_and_ocr_regions(
@@ -5320,6 +5421,181 @@ mod tests {
         let ocr_text = "";
         let (matched, msg) = verify_settings_ocr_match(ocr_text, "E:\\Game Installers");
         assert!(!matched, "Empty OCR should not match: {}", msg);
+    }
+
+    /// Offscreen text detection: words within image bounds pass.
+    #[test]
+    fn test_detect_offscreen_text_within_bounds() {
+        let words = vec![
+            OcrWord {
+                text: "Hello".to_string(),
+                confidence: 95.0,
+                left: 100,
+                top: 50,
+                width: 50,
+                height: 20,
+            },
+            OcrWord {
+                text: "World".to_string(),
+                confidence: 90.0,
+                left: 200,
+                top: 100,
+                width: 55,
+                height: 22,
+            },
+        ];
+        let (has_offscreen, _, msg) = detect_offscreen_text(&words, 800, 600);
+        assert!(!has_offscreen, "Words within bounds should pass: {}", msg);
+    }
+
+    /// Offscreen text detection: word extending past right edge is flagged.
+    #[test]
+    fn test_detect_offscreen_text_right_edge() {
+        let words = vec![OcrWord {
+            text: "Clippped".to_string(),
+            confidence: 85.0,
+            left: 750,
+            top: 50,
+            width: 80,
+            height: 20,
+        }];
+        let (has_offscreen, offscreen_words, msg) = detect_offscreen_text(&words, 800, 600);
+        assert!(has_offscreen, "Word past right edge should be flagged: {}", msg);
+        assert_eq!(offscreen_words.len(), 1);
+        assert_eq!(offscreen_words[0].text, "Clippped");
+    }
+
+    /// Offscreen text detection: word extending past bottom edge is flagged.
+    #[test]
+    fn test_detect_offscreen_text_bottom_edge() {
+        let words = vec![OcrWord {
+            text: "Bottom".to_string(),
+            confidence: 88.0,
+            left: 100,
+            top: 550,
+            width: 60,
+            height: 60,
+        }];
+        let (has_offscreen, offscreen_words, _) = detect_offscreen_text(&words, 800, 600);
+        assert!(has_offscreen, "Word past bottom edge should be flagged");
+        assert_eq!(offscreen_words.len(), 1);
+        assert_eq!(offscreen_words[0].text, "Bottom");
+    }
+
+    /// Offscreen text detection: word at negative position is flagged.
+    #[test]
+    fn test_detect_offscreen_text_negative_position() {
+        let words = vec![OcrWord {
+            text: "Negative".to_string(),
+            confidence: 92.0,
+            left: -20,
+            top: 50,
+            width: 60,
+            height: 20,
+        }];
+        let (has_offscreen, offscreen_words, _) = detect_offscreen_text(&words, 800, 600);
+        assert!(has_offscreen, "Word at negative position should be flagged");
+        assert_eq!(offscreen_words.len(), 1);
+        assert_eq!(offscreen_words[0].text, "Negative");
+    }
+
+    /// Offscreen text detection: mixed words, only offscreen ones returned.
+    #[test]
+    fn test_detect_offscreen_text_mixed() {
+        let words = vec![
+            OcrWord {
+                text: "Good".to_string(),
+                confidence: 95.0,
+                left: 100,
+                top: 50,
+                width: 40,
+                height: 20,
+            },
+            OcrWord {
+                text: "Bad".to_string(),
+                confidence: 88.0,
+                left: 790,
+                top: 100,
+                width: 30,
+                height: 20,
+            },
+        ];
+        let (has_offscreen, offscreen_words, _) = detect_offscreen_text(&words, 800, 600);
+        assert!(has_offscreen, "Should detect offscreen word in mixed set");
+        assert_eq!(offscreen_words.len(), 1);
+        assert_eq!(offscreen_words[0].text, "Bad");
+    }
+
+    /// validate_ui_layout: no offscreen + all expected text passes.
+    #[test]
+    fn test_validate_ui_layout_pass() {
+        let words = vec![OcrWord {
+            text: "Setup".to_string(),
+            confidence: 95.0,
+            left: 100,
+            top: 50,
+            width: 50,
+            height: 20,
+        }];
+        let expected = &["Setup Wizard"];
+        let ocr_text = "Setup Wizard - Library Root: E:\\Game Installers";
+        let (passed, report) = validate_ui_layout(&words, 800, 600, expected, ocr_text);
+        assert!(passed, "Layout should pass: {}", report);
+    }
+
+    /// validate_ui_layout: offscreen text fails.
+    #[test]
+    fn test_validate_ui_layout_fail_offscreen() {
+        let words = vec![OcrWord {
+            text: "Clippped".to_string(),
+            confidence: 85.0,
+            left: 750,
+            top: 50,
+            width: 80,
+            height: 20,
+        }];
+        let expected = &[];
+        let ocr_text = "Clippped";
+        let (passed, report) = validate_ui_layout(&words, 800, 600, expected, ocr_text);
+        assert!(!passed, "Layout should fail due to offscreen text: {}", report);
+        assert!(report.contains("offscreen"), "Report should mention offscreen");
+    }
+
+    /// validate_ui_layout: missing expected text fails.
+    #[test]
+    fn test_validate_ui_layout_fail_missing_text() {
+        let words = vec![OcrWord {
+            text: "Setup".to_string(),
+            confidence: 95.0,
+            left: 100,
+            top: 50,
+            width: 50,
+            height: 20,
+        }];
+        let expected = &["Library Root"];
+        let ocr_text = "Setup Wizard";
+        let (passed, report) = validate_ui_layout(&words, 800, 600, expected, ocr_text);
+        assert!(!passed, "Layout should fail due to missing text: {}", report);
+        assert!(report.contains("missing"), "Report should mention missing text");
+    }
+
+    /// validate_ui_layout: both offscreen and missing text fails with both issues.
+    #[test]
+    fn test_validate_ui_layout_fail_both() {
+        let words = vec![OcrWord {
+            text: "Clippped".to_string(),
+            confidence: 85.0,
+            left: 750,
+            top: 50,
+            width: 80,
+            height: 20,
+        }];
+        let expected = &["Library Root"];
+        let ocr_text = "Clippped";
+        let (passed, report) = validate_ui_layout(&words, 800, 600, expected, ocr_text);
+        assert!(!passed, "Layout should fail on both issues: {}", report);
+        assert!(report.contains("offscreen"), "Report should mention offscreen");
+        assert!(report.contains("missing"), "Report should mention missing");
     }
 
     /// verify_ocr_regions returns results for every defined region.
