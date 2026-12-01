@@ -2709,12 +2709,18 @@ pub fn capture_intel_for_view(
         words.iter().map(|w| w.confidence).sum::<f32>() / words.len() as f32
     };
 
-    let high_conf: Vec<OcrWord> = words.iter().filter(|w| w.confidence >= 80.0).cloned().collect();
-    let low_conf: Vec<OcrWord> = words.iter().filter(|w| w.confidence < 50.0).cloned().collect();
+    let high_conf: Vec<OcrWord> = Vec::new();
+    let low_conf: Vec<OcrWord> = Vec::new();
+    for w in &words {
+        if w.confidence >= 80.0 {
+            high_conf.push(w.clone());
+        } else if w.confidence < 50.0 {
+            low_conf.push(w.clone());
+        }
+    }
 
     // Per-region OCR intel
-    let mut region_intel = Vec::new();
-    for region_name in ["r1c1", "r1c4", "r4c1", "r4c4"] {
+    let mut region_intel = Vec::with_capacity(4);
         match capture_single_region_intel(&img, view_name, region_name, output_dir) {
             Ok(ri) => region_intel.push(ri),
             Err(e) => {
@@ -2829,8 +2835,15 @@ pub fn capture_intel_for_view_with_scenario(
         words.iter().map(|w| w.confidence).sum::<f32>() / words.len() as f32
     };
 
-    let high_conf: Vec<OcrWord> = words.iter().filter(|w| w.confidence >= 80.0).cloned().collect();
-    let low_conf: Vec<OcrWord> = words.iter().filter(|w| w.confidence < 50.0).cloned().collect();
+    let high_conf: Vec<OcrWord> = Vec::new();
+    let low_conf: Vec<OcrWord> = Vec::new();
+    for w in &words {
+        if w.confidence >= 80.0 {
+            high_conf.push(w.clone());
+        } else if w.confidence < 50.0 {
+            low_conf.push(w.clone());
+        }
+    }
 
     // Per-sub-region OCR intel using SUB_REGIONS definitions
     let mut region_intel = Vec::new();
@@ -3936,15 +3949,15 @@ pub fn capture_and_verify(
     let frame_interval = std::time::Duration::from_millis(300);
     let _capture_start = SystemTime::now();
 
+    // Pre-build the PowerShell refresh command string once (same every iteration)
+    let refresh_cmd = format!(
+        "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms]::SendKeys.Send('{{F5}}')"
+    );
+
     for i in 0..frame_count {
         // Request a fresh repaint before each capture attempt
         let _ = std::process::Command::new("powershell")
-            .args([
-                "-Command",
-                &format!(
-                    "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms]::SendKeys.Send('{{F5}}')"
-                ),
-            ])
+            .args(["-Command", &refresh_cmd])
             .spawn();
 
         thread::sleep(std::time::Duration::from_millis(300));

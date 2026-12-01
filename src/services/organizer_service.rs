@@ -2032,15 +2032,16 @@ impl OrganizerService {
         if target.exists() {
             let archive_dir = destination.join("Archive");
             let _ = fs::create_dir_all(&archive_dir);
-            let mut archive_target = archive_dir.join(target.file_name().unwrap_or_default());
+            let target_name = target.file_name().unwrap_or_default();
+            let target_stem = target.file_stem().unwrap_or_default().to_string_lossy();
+            let target_ext = target.extension().map_or("", |e| e.to_str().unwrap_or(""));
+            let mut archive_target = archive_dir.join(target_name);
             let mut n = 2;
             while archive_target.exists() {
-                archive_target = archive_dir.join(format!(
-                    "{} ({}){}",
-                    target.file_stem().unwrap_or_default().to_string_lossy(),
-                    n,
-                    target.extension().map_or("", |e| e.to_str().unwrap_or(""))
-                ));
+                let mut new_name = String::with_capacity(target_stem.len() + 16);
+                use std::fmt::Write;
+                write!(new_name, "{} ({}){}", target_stem, n, target_ext).unwrap();
+                archive_target = archive_dir.join(new_name);
                 n += 1;
             }
             match fs::rename(&target, &archive_target) {
