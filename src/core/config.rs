@@ -634,13 +634,6 @@ impl AppConfig {
                 }
             }
         }
-        if let Err(e) = fs::remove_file(&tmp_path) {
-            eprintln!(
-                "warning: config temp remove failed: path={} error={}",
-                tmp_path.display(),
-                e
-            );
-        }
         self.sync_to_appdata();
     }
 

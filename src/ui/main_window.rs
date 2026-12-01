@@ -486,55 +486,57 @@ fn calculate_captures_disk_usage() -> u64 {
         // Capture the current app window directly (no new instance launched)
         let screenshot_name = format!("{} - Live - {}.png", safe_view, timestamp);
         let screenshot_path = session_dir.join(&screenshot_name);
+        let session_dir_clone = session_dir.clone();
+        let session_id = self.session_id.clone();
+        let current_view = view_name.clone();
+        let theme_mode = format!("{:?}", self.theme_mode);
+        let archive_count = self.scan_view.state.discovered_archives.len();
+        let shared_archive_count = self.shared_archives.len();
+        let logger = Arc::clone(&self.logger);
+        let safe_view_clone = safe_view.clone();
 
-        match capture_window_copyfromscreen("Steam Game Organizer", &screenshot_path) {
-            Ok(_) => {
-                // Write metadata JSON alongside the screenshot
-                let metadata = ScreenshotMetadata {
-                    timestamp_secs: timestamp,
-                    view: view_name.clone(),
-                    theme_mode: format!("{:?}", self.theme_mode),
-                    archive_count: self.scan_view.state.discovered_archives.len(),
-                    shared_archive_count: self.shared_archives.len(),
-                    window_title: "Steam Game Organizer".to_string(),
-                    output_dir: session_dir.to_string_lossy().to_string(),
-                };
+        // Run capture on a background thread so a hanging PowerShell window-focus
+        // call (AttachThreadInput/SetForegroundWindow) cannot freeze the UI.
+        std::thread::spawn(move || {
+            match capture_window_copyfromscreen("Steam Game Organizer", &screenshot_path) {
+                Ok(_) => {
+                    let metadata = ScreenshotMetadata {
+                        timestamp_secs: timestamp,
+                        view: current_view.clone(),
+                        theme_mode,
+                        archive_count,
+                        shared_archive_count,
+                        window_title: "Steam Game Organizer".to_string(),
+                        output_dir: session_dir_clone.to_string_lossy().to_string(),
+                    };
 
-                let metadata_path = session_dir.join(format!(
-                    "{} - Metadata - {}.json",
-                    safe_view, timestamp
-                ));
-                if let Err(e) = serde_json::to_writer_pretty(
-                    &std::fs::File::create(&metadata_path).unwrap(),
-                    &metadata,
-                ) {
-                    self.logger.log(
+                    let metadata_path = session_dir_clone.join(format!(
+                        "{} - Metadata - {}.json",
+                        safe_view_clone, timestamp
+                    ));
+                    if let Ok(json) = serde_json::to_string_pretty(&metadata) {
+                        let _ = std::fs::write(&metadata_path, &json);
+                    }
+
+                    logger.log(
                         "SCREENSHOT",
-                        &format!("Failed to write metadata: {}", e),
-                        "",
+                        &format!(
+                            "Live screenshot captured for view '{}' -> {}",
+                            current_view,
+                            screenshot_path.display()
+                        ),
+                        &session_id,
                     );
                 }
-
-                // Generate session summary + HTML gallery after each capture
-                let _ = self.generate_session_gallery(&session_dir);
-
-                self.logger.log(
-                    "SCREENSHOT",
-                    &format!(
-                        "Live screenshot captured for view '{}' -> {}",
-                        view_name, screenshot_path.display()
-                    ),
-                    "",
-                );
+                Err(e) => {
+                    logger.log(
+                        "SCREENSHOT",
+                        &format!("Capture failed for view '{}': {}", current_view, e),
+                        &session_id,
+                    );
+                }
             }
-            Err(e) => {
-                self.logger.log(
-                    "SCREENSHOT",
-                    &format!("Capture failed for view '{}': {}", view_name, e),
-                    "",
-                );
-            }
-        }
+        });
     }
 
     /// Generate an HTML gallery page for browsing all captures in a session directory.

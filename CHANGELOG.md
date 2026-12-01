@@ -42,6 +42,14 @@ Each entry starts with a type prefix:
 - `src/ui/main_window.rs`: `render_setup()` now syncs `library_root`, `extract_folder`, `developer_mode`, and `seven_zip_path` from `setup_view.config` back to MainWindow's `Arc<AppConfig>` (via `Arc::make_mut()`) when `config_changed` is true. Previously, `SetupView` was constructed with `(*config).clone()` (owned copy), so `save_config()` updated only the clone — MainWindow's in-memory config kept the old `library_root` (Temp), and archive discovery found nothing.
 - `config/`: Removed orphaned `settings.*.tmp` files from interrupted atomic writes.
 
+### 2026-12-01 — fix: Config temp file cleanup spam every frame
+
+- `src/core/config.rs`: Removed dead `fs::remove_file(&tmp_path)` cleanup at the end of `save()`. The temp file is already atomically renamed to `settings.json` on success, so `tmp_path` no longer exists — the remove always failed and spammed "config temp remove failed" warnings every UI frame.
+
+### 2026-12-01 — fix: Capture Screen button locks up the UI
+
+- `src/ui/main_window.rs`: `capture_live_screenshot()` now runs `capture_window_copyfromscreen()` on a background thread via `std::thread::spawn`. The PowerShell script inside does a 1-second sleep and window-focus manipulation (`AttachThreadInput`, `SetForegroundWindow`, `SwitchToThisWindow`) that could deadlock and freeze the entire egui event loop. Metadata writing and logging also happen on the background thread.
+
 ### 2026-12-01 — chore: Fix clippy warnings in main_window.rs and setup_view.rs
 
 - `src/ui/main_window.rs`: Removed unused imports (`PathBuf`, `CORNER_RADIUS`, `Theme`). Removed unnecessary `let _` binding on `capture_live_screenshot()`. Replaced `map_or(false, ...)` with `is_some_and(...)`. Replaced chained `replace()` calls with single `replace(['/', '\\', ' '], "_")`. Changed `for (view, _)` to `for view in views.keys()`. Replaced `format!("...")` with `"...".to_string()`.
