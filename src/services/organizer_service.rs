@@ -2027,6 +2027,47 @@ impl OrganizerService {
         let source = archive.path.clone();
         let target = game_dir.join(archive.path.file_name().unwrap_or_default());
 
+        // If target already exists, move the old archive to Library Root\Archive\<Game Name>.7z
+        // with incrementing suffix if needed. This preserves old versions for manual review.
+        if target.exists() {
+            let archive_dir = destination.join("Archive");
+            let _ = fs::create_dir_all(&archive_dir);
+            let mut archive_target = archive_dir.join(target.file_name().unwrap_or_default());
+            let mut n = 2;
+            while archive_target.exists() {
+                archive_target = archive_dir.join(format!(
+                    "{} ({}){}",
+                    target.file_stem().unwrap_or_default().to_string_lossy(),
+                    n,
+                    target.extension().map_or("", |e| e.to_str().unwrap_or(""))
+                ));
+                n += 1;
+            }
+            match fs::rename(&target, &archive_target) {
+                Ok(_) => {
+                    (self.logger)(
+                        "ORGANIZER",
+                        &format!(
+                            "ARCHIVE_ARCHIVED source=[{}] target=[{}]",
+                            target.display(),
+                            archive_target.display()
+                        ),
+                    );
+                }
+                Err(e) => {
+                    (self.logger)(
+                        "ORGANIZER",
+                        &format!(
+                            "ARCHIVE_ARCHIVE_FAILED source=[{}] target=[{}] error={}",
+                            target.display(),
+                            archive_target.display(),
+                            e
+                        ),
+                    );
+                }
+            }
+        }
+
         audit(
             "archive_move",
             &source.to_string_lossy(),

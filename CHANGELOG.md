@@ -36,6 +36,14 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-12-01 — fix: Downloading new copy of existing game archives old version to Library Root\Archive\
+
+- `src/services/organizer_service.rs`: `move_archive()` now handles existing target archives safely. When downloading a new copy of an already-organized game:
+  - Old `.7z` at `Library Root\<Game Name>\<Game Name>.7z` is moved to `Library Root\Archive\<Game Name>.7z` (with incrementing suffix `(2)`, `(3)`, etc. if needed)
+  - New `.7z` takes the vacated spot at `Library Root\<Game Name>\<Game Name>.7z`
+  - Old versions are preserved for manual review — nothing is ever deleted
+- Previously: downloading a new copy of an already-organized game would fail entirely because Windows `rename()` cannot overwrite an existing file
+
 ### 2026-12-01 — fix: Temp extraction directory cleanup with safety guards
 
 - `src/services/organizer_service.rs`: `capture_live_screenshot()` and `generate_combined_ui_report()` now clean up temp extraction directories after successful screenshot capture. Previously, temp dirs accumulated indefinitely.
