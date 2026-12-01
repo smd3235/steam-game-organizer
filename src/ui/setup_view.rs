@@ -321,7 +321,7 @@ impl SetupView {
                 );
             });
             ui.label(
-                RichText::new("Where extracted game files go temporarily. Archives are unpacked here during organization, then moved into categorized game folders.")
+                RichText::new("Temporary workspace for extraction. Archives are unpacked here, organized into game folders, then moved to your Library Root. Files here are temporary workspace — your final games live in Library Root.")
                     .color(palette.text_secondary),
             );
             separator(ui);

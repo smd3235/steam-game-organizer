@@ -40,6 +40,7 @@ Each entry starts with a type prefix:
 
 - `src/ui/setup_view.rs`: Removed `.small()` calls from all UI text elements in Setup view (section headers, labels, button labels, step progress indicators, validation messages). Text now renders at normal size for better readability.
 - `src/ui/setup_view.rs`: Simplified `render_step_progress()` by extracting label color into a separate variable instead of using an inline if-else expression inside `RichText::color()`.
+- `src/ui/setup_view.rs`: Improved Extract Folder description — clarifies it's a temporary workspace, not the final destination. Games live in Library Root after organization.
 - `src/ui/main_window.rs`: `SetupView` is constructed with `(*config).clone()` (owned copy), while `ScanView` gets `Arc::clone(&config)` (shared reference). This meant changes made in Setup were invisible to Scan until now.
 
 ### 2026-12-01 — fix: Library root not persisting between Setup and Scan views
