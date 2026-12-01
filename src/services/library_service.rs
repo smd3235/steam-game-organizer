@@ -725,10 +725,7 @@ impl LibraryService {
                         e.flatten().any(|i| {
                             i.path().is_file()
                                 && ARCHIVE_EXTENSIONS.contains(
-                                    &i.path()
-                                        .extension()
-                                        .map_or("", |e| e.to_str().unwrap_or(""))
-                                        .to_lowercase()
+                                    &format!(".{}", i.path().extension().map_or("", |e| e.to_str().unwrap_or("")).to_lowercase())
                                         .as_str(),
                                 )
                         })
@@ -746,11 +743,14 @@ impl LibraryService {
                                 e.flatten().any(|i| {
                                     i.path().is_file()
                                         && ARCHIVE_EXTENSIONS.contains(
-                                            &i.path()
-                                                .extension()
-                                                .map_or("", |e| e.to_str().unwrap_or(""))
-                                                .to_lowercase()
-                                                .as_str(),
+                                            &format!(
+                                                ".{}",
+                                                i.path()
+                                                    .extension()
+                                                    .map_or("", |e| e.to_str().unwrap_or(""))
+                                                    .to_lowercase()
+                                            )
+                                            .as_str(),
                                         )
                                 })
                             })
@@ -850,11 +850,14 @@ impl LibraryService {
                                 e.flatten().any(|i| {
                                     i.path().is_file()
                                         && ARCHIVE_EXTENSIONS.contains(
-                                            &i.path()
-                                                .extension()
-                                                .map_or("", |e| e.to_str().unwrap_or(""))
-                                                .to_lowercase()
-                                                .as_str(),
+                                            &format!(
+                                                ".{}",
+                                                i.path()
+                                                    .extension()
+                                                    .map_or("", |e| e.to_str().unwrap_or(""))
+                                                    .to_lowercase()
+                                            )
+                                            .as_str(),
                                         )
                                 })
                             })

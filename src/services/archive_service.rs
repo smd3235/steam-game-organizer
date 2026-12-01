@@ -235,7 +235,7 @@ impl ArchiveService {
                 .unwrap_or_default();
             if !ARCHIVE_EXTENSIONS
                 .iter()
-                .any(|ext| ext.eq_ignore_ascii_case(&suffix))
+                .any(|ext| ext.eq_ignore_ascii_case(&format!(".{suffix}")))
             {
                 if let Some(progress) = progress {
                     if index % 25 == 0 {

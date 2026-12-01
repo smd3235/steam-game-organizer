@@ -67,7 +67,7 @@ pub fn normalize_name(value: &str) -> String {
     let value = if ARCHIVE_EXTENSIONS.iter().any(|_ext| {
         p.extension()
             .and_then(|e| e.to_str())
-            .is_some_and(|ext| ext.eq_ignore_ascii_case(_ext))
+            .is_some_and(|ext| format!(".{ext}").eq_ignore_ascii_case(_ext))
     }) {
         p.file_stem().and_then(|s| s.to_str()).unwrap_or(value)
     } else {
