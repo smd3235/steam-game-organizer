@@ -36,6 +36,11 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-12-01 — fix: Library root not persisting between Setup and Scan views
+
+- `src/ui/scan_view.rs`: `ScanView::ui()` now reloads config from disk at the start of each render. Previously, Setup View saved `library_root` to disk via `save_config()`, but Scan View held its own `Arc<AppConfig>` clone from startup that never refreshed — so Scan never saw the library root set in Setup, and archive discovery found nothing.
+- `src/ui/main_window.rs`: `SetupView` is constructed with `(*config).clone()` (owned copy), while `ScanView` gets `Arc::clone(&config)` (shared reference). This meant changes made in Setup were invisible to Scan until now.
+
 ### 2026-12-01 — chore: Code optimization
 
 - `src/tools/capture_screens.rs`: Hoisted PowerShell refresh command out of capture loop (same command every iteration, 12 iterations per view). Pre-allocated `Vec` capacity for `region_intel` (pre-allocated 4 slots). Single-pass collection of `high_conf`/`low_conf` words instead of two separate `filter().collect()` passes.

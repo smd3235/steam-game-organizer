@@ -332,13 +332,13 @@ impl LibraryService {
             }
 
             // Build a minimal GameArchive for the repack call
-            let archive = GameArchive {
+            let mut archive = GameArchive {
                 path: archive_path.clone(),
                 ..Default::default()
             };
 
             let result = organizer_service._repack_with_official_name(
-                &archive,
+                &mut archive,
                 ctx,
                 None,
                 zip_password,

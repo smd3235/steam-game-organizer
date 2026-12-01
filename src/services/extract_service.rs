@@ -9,9 +9,12 @@
 //! 2026-11-25: Converted from `services/extract_service.py` to Rust in the Rust conversion
 //! (one file at a time, tracked on the `Rust-Conversion` branch).
 
+use std::collections::HashMap;
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 
 use crate::core::archive_safety::{ensure_disk_space, validate_archive_safety};
 use crate::core::extract_result::ExtractResult;
@@ -108,7 +111,7 @@ impl ExtractService {
 
     /// The extraction tool for an archive, or (None, reason) when this machine cannot unpack it.
     pub fn find_tool() -> (Option<String>, Option<String>) {
-        if let Some(bundled) = ExtractService::bundled_tool("7z.exe") {
+        if let Some(bundled) = ExtractService::bundled_tool("7z") {
             return (Some(bundled), None);
         }
         if let Some(found) = ExtractService::find_on_path("7z") {
@@ -133,12 +136,12 @@ impl ExtractService {
     }
 
     pub fn find_unrar() -> Option<String> {
-        if let Some(found) = ExtractService::find_on_path("unrar") {
-            return Some(found);
-        }
-        ExtractService::windows_candidates(&["WinRAR", "UnRAR.exe"])
-            .into_iter()
-            .next()
+        ExtractService::find_on_path("unrar")
+            .or_else(|| {
+                ExtractService::windows_candidates(&["WinRAR", "UnRAR.exe"])
+                    .into_iter()
+                    .next()
+            })
     }
 
     /// The argv for one archive.
@@ -273,7 +276,7 @@ impl ExtractService {
             };
         }
 
-        // --- TOCTOU protection: fingerprint the archive before validation ---
+        // --- TOCTOU protection: fingerprint the archive before extraction ---
         // Hash the archive now, then re-check the hash right before extraction.
         // If the file was swapped between validation and extraction, abort.
         let archive_hash = Self::hash_archive(archive);
@@ -284,26 +287,26 @@ impl ExtractService {
         // Validate archive contents (Zip Slip, archive bomb, symlinks, file count)
         // for ZIP, RAR, and 7z archives.
         if let Err(e) = validate_archive_safety(archive) {
-                if let Some(logger) = self.logger.as_ref() {
-                    logger(
-                        "EXTRACT",
-                        &format!(
-                            "EXTRACT_REJECTED archive=[{}] reason=[{}]",
-                            archive.display(),
-                            e
-                        ),
-                    );
-                }
-                return ExtractResult {
-                    archive: archive.to_path_buf(),
-                    destination: destination.to_path_buf(),
-                    ok: false,
-                    message: format!("Archive rejected: {}", e),
-                    extracted_bytes: 0,
-                    file_count: 0,
-                    code: -1,
-                    needs_install: false,
-                };
+            if let Some(logger) = self.logger.as_ref() {
+                logger(
+                    "EXTRACT",
+                    &format!(
+                        "EXTRACT_REJECTED archive=[{}] reason=[{}]",
+                        archive.display(),
+                        e
+                    ),
+                );
+            }
+            return ExtractResult {
+                archive: archive.to_path_buf(),
+                destination: destination.to_path_buf(),
+                ok: false,
+                message: format!("Archive rejected: {}", e),
+                extracted_bytes: 0,
+                file_count: 0,
+                code: -1,
+                needs_install: false,
+            };
         }
 
         // Check disk space before extraction (need at least archive size * 2 as a rough estimate)
@@ -453,7 +456,7 @@ impl ExtractService {
         }
     }
 
-    /// Compute SHA-256 hash of an archive file for TOCTOU protection.
+    /// Compute SHA-256 hash of an archive file for TOCTOU detection.
     /// Returns `None` if the file can't be read (caller handles gracefully).
     fn hash_archive(path: &Path) -> Option<String> {
         let metadata = fs::metadata(path).ok()?;
@@ -461,18 +464,20 @@ impl ExtractService {
         let mut hasher = Sha256::new();
         let mut buffer = [0u8; 65536];
         loop {
-            match std::io::Read::read(&mut file, &mut buffer) {
+            match file.read(&mut buffer) {
                 Ok(0) => break,
                 Ok(n) => hasher.update(&buffer[..n]),
                 Err(_) => return None,
             }
         }
-        // Also fold in file size + modification time for extra discrimination
-        let size = metadata.len();
-        let mtime = metadata.modified().ok()?;
-        let mtime_nanos = mtime.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
         let mut combined = hasher.finalize().to_vec();
-        combined.extend_from_slice(&size.to_le_bytes());
+        combined.extend_from_slice(&metadata.len().to_le_bytes());
+        let mtime_nanos = metadata
+            .modified()
+            .ok()?
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?
+            .as_nanos();
         combined.extend_from_slice(&mtime_nanos.to_le_bytes());
         let hex: String = combined.iter().map(|b| format!("{:02x}", b)).collect();
         Some(hex)
@@ -482,7 +487,7 @@ impl ExtractService {
     /// Returns Ok if they match, Err if they differ or the file changed.
     fn verify_archive_hash(path: &Path, expected: &str) -> Result<(), String> {
         let current = Self::hash_archive(path).ok_or_else(|| {
-            format!("cannot re-read archive {} for TOCTOU verification", path.display())
+            format!("cannot re-read archive {} for verification", path.display())
         })?;
         if current != *expected {
             return Err(format!(

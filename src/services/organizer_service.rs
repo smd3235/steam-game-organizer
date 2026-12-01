@@ -1236,22 +1236,23 @@ impl OrganizerService {
     /// Converts a zip/rar/7z archive to a .7z with the official Steam content folder name.
     /// Steps: validate integrity → extract → rename content folder → repack as .7z → verify → publish.
     #[allow(clippy::type_complexity)]
-    pub fn _repack_with_official_name(
+pub fn _repack_with_official_name(
         &self,
-        archive: &GameArchive,
+        archive: &mut GameArchive,
         ctx: Option<&CancelContext>,
         on_progress: Option<&dyn Fn(&str, &str)>,
         zip_password: &str,
         library_root: Option<&Path>,
     ) -> PathBuf {
         let path = &archive.path;
+        let path_file_name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
         let suffix = path
             .extension()
             .map_or_else(String::new, |e| e.to_string_lossy().to_lowercase());
 
         audit(
             "archive_repack_start",
-            &path.to_string_lossy(),
+            &path_file_name,
             "started",
             &format!(
                 "suffix={}, convert_archives={}",
@@ -1263,7 +1264,7 @@ impl OrganizerService {
         if suffix != "zip" && suffix != "rar" && suffix != "7z" {
             audit(
                 "archive_repack_skip",
-                &path.to_string_lossy(),
+                &path_file_name,
                 "skipped",
                 "unsupported suffix",
             );
@@ -1278,7 +1279,7 @@ impl OrganizerService {
                     on_progress(
                         &format!(
                             "Conversion skipped for {}: 7z/7za is unavailable",
-                            path.file_name().unwrap_or_default().to_string_lossy()
+                            path_file_name
                         ),
                         "skipped",
                     );
@@ -1287,7 +1288,7 @@ impl OrganizerService {
                     "ORGANIZER",
                     &format!(
                         "ARCHIVE_TOOLS_MISSING path=[{}] reason=[7z/7za not found on PATH; archive left unchanged]",
-                        path.file_name().unwrap_or_default().to_string_lossy()
+                        path_file_name
                     ),
                 );
                 return path.to_path_buf();
@@ -1299,7 +1300,7 @@ impl OrganizerService {
                 on_progress(
                     &format!(
                         "{} is not a complete archive; left unchanged",
-                        path.file_name().unwrap_or_default().to_string_lossy()
+                        path_file_name
                     ),
                     "failed",
                 );
@@ -1308,7 +1309,7 @@ impl OrganizerService {
                 "ORGANIZER",
                 &format!(
                     "SOURCE_INTEGRITY_FAILED path=[{}]",
-                    path.file_name().unwrap_or_default().to_string_lossy()
+                    path_file_name
                 ),
             );
             return path.to_path_buf();
@@ -1624,10 +1625,7 @@ impl OrganizerService {
             };
             build_target = Some(build_target_path.clone());
             let final_name = if suffix == target_suffix {
-                path.file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .to_string()
+                path_file_name.clone()
             } else {
                 path.with_extension(target_suffix)
                     .file_name()
@@ -1658,7 +1656,7 @@ impl OrganizerService {
                 "ORGANIZER",
                 &format!(
                     "COMPRESS_LEVEL path=[{}] level={}",
-                    path.file_name().unwrap_or_default().to_string_lossy(),
+                    path_file_name,
                     level
                 ),
             );
@@ -1666,7 +1664,7 @@ impl OrganizerService {
                 on_progress(
                     &format!(
                         "Compressing {} to .7z at level {}",
-                        path.file_name().unwrap_or_default().to_string_lossy(),
+                        path_file_name,
                         level
                     ),
                     "compressing",
@@ -1821,13 +1819,15 @@ impl OrganizerService {
             }
 
             let final_path = path.parent().unwrap_or(Path::new(".")).join(&final_name);
+            let path_file_name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+            let final_file_name = final_path.file_name().unwrap_or_default().to_string_lossy().to_string();
             if suffix == target_suffix {
                 fs::rename(&build_target_path, path).map_err(|e| e.to_string())?;
                 (self.logger)(
                     "ORGANIZER",
                     &format!(
                         "ARCHIVE_REBUILT_WITH_RENAME path=[{}] format=[{}]",
-                        path.file_name().unwrap_or_default().to_string_lossy(),
+                        path_file_name,
                         target_suffix
                     ),
                 );
@@ -1838,9 +1838,9 @@ impl OrganizerService {
                         "ORGANIZER",
                         &format!(
                             "SOURCE_REMOVE_FAILED source=[{}] error={} converted=[{}]",
-                            path.file_name().unwrap_or_default().to_string_lossy(),
+                            path_file_name,
                             exc,
-                            final_path.file_name().unwrap_or_default().to_string_lossy()
+                            final_file_name
                         ),
                     );
                 }
@@ -1848,27 +1848,19 @@ impl OrganizerService {
                     "ORGANIZER",
                     &format!(
                         "ARCHIVE_REPACKED source=[{}] target=[{}] format=[{}]",
-                        path.file_name().unwrap_or_default().to_string_lossy(),
-                        final_path.file_name().unwrap_or_default().to_string_lossy(),
+                        path_file_name,
+                        final_file_name,
                         target_suffix
                     ),
                 );
             }
 
             if let Some(on_progress) = on_progress {
-                let _target_bytes = final_path.metadata().map_or(0, |m| m.len());
-                on_progress(
-                    &format!(
-                        "Converted to {}: {}",
-                        final_path
-                            .extension()
-                            .unwrap_or_default()
-                            .to_string_lossy()
-                            .to_uppercase(),
-                        final_path.file_name().unwrap_or_default().to_string_lossy()
-                    ),
-                    "converted",
-                );
+                let ext = final_path.extension().unwrap_or_default().to_string_lossy().to_uppercase();
+                let mut msg = String::with_capacity(64);
+                use std::fmt::Write;
+                write!(msg, "Converted to {}: {}", ext, final_file_name).unwrap();
+                on_progress(&msg, "converted");
             }
 
             Ok(final_path)
@@ -2027,6 +2019,10 @@ impl OrganizerService {
         let source = archive.path.clone();
         let target = game_dir.join(archive.path.file_name().unwrap_or_default());
 
+        // Pre-compute display strings to avoid repeated to_string_lossy() calls
+        let source_str = source.to_string_lossy().to_string();
+        let target_str = target.to_string_lossy().to_string();
+
         // If target already exists, move the old archive to Library Root\Archive\<Game Name>.7z
         // with incrementing suffix if needed. This preserves old versions for manual review.
         if target.exists() {
@@ -2050,7 +2046,7 @@ impl OrganizerService {
                         "ORGANIZER",
                         &format!(
                             "ARCHIVE_ARCHIVED source=[{}] target=[{}]",
-                            target.display(),
+                            target_str,
                             archive_target.display()
                         ),
                     );
@@ -2060,7 +2056,7 @@ impl OrganizerService {
                         "ORGANIZER",
                         &format!(
                             "ARCHIVE_ARCHIVE_FAILED source=[{}] target=[{}] error={}",
-                            target.display(),
+                            target_str,
                             archive_target.display(),
                             e
                         ),
@@ -2071,18 +2067,18 @@ impl OrganizerService {
 
         audit(
             "archive_move",
-            &source.to_string_lossy(),
+            &source_str,
             "started",
-            &format!("target={}, category={}", target.to_string_lossy(), category),
+            &format!("target={}, category={}", target_str, category),
         );
 
         match fs::rename(&source, &target) {
             Ok(_) => {
                 audit(
                     "archive_move",
-                    &source.to_string_lossy(),
+                    &source_str,
                     "success",
-                    &format!("target={}", target.to_string_lossy()),
+                    &format!("target={}", target_str),
                 );
             }
             Err(_) => {
@@ -2408,11 +2404,11 @@ mod tests {
     #[test]
     fn test_organizer_service_repack_stub_returns_unchanged() {
         let service = OrganizerService::new(Arc::new(dummy_logger), true);
-        let archive = GameArchive {
+        let mut archive = GameArchive {
             path: PathBuf::from("/test/Game.zip"),
             ..Default::default()
         };
-        let result = service._repack_with_official_name(&archive, None, None, "", None);
+        let result = service._repack_with_official_name(&mut archive, None, None, "", None);
         assert_eq!(result, archive.path);
     }
 }
