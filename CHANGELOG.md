@@ -41,6 +41,11 @@ Each entry starts with a type prefix:
 - `src/ui/theme.rs` `info_card()`: Long values (e.g. file paths) now wrap to multiple lines instead of overflowing horizontally off the card. Changed from right-aligned horizontal layout to top-down wrapping layout.
 - `src/ui/theme.rs` `body_text()`, `heading()`, `subheading()`: All labels now use `Label::wrap()` so long text wraps instead of extending past screen edges on maximized/ultra-wide displays.
 
+### 2026-12-01 — fix: Orphaned settings.*.tmp files cleaned up on startup
+
+- `src/core/config.rs`: Removed 9 orphaned `settings.*.tmp` files from `config/` left by interrupted atomic writes. Added startup cleanup in `AppConfig::new()` that scans `config/` for `settings.*.tmp` files and deletes them before the app loads settings. This prevents stale temp files from accumulating after crashes between temp-file creation and atomic rename.
+- `src/core/config.rs` `save()`: Already cleans up temp files on all error paths (serialize failure, flush failure, permission-denied exhaustion, other rename failures).
+
 ### 2026-12-01 — fix: Empty ascii/ and grids/ subdirectories no longer created
 
 - `src/tools/capture_screens.rs` `ensure_view_dir()`: Now creates only `{ViewName}/` — subdirectories (`ascii/`, `grids/`, `regions/`) are created lazily by the code that actually writes files into them. Previously `ensure_view_dir()` created all four directories upfront for every view, leaving empty `ascii/` and `grids/` folders behind when diagram or grid generation was skipped.

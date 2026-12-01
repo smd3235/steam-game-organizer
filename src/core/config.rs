@@ -128,6 +128,22 @@ impl AppConfig {
             state_file,
         };
 
+        // Clean up orphaned settings.*.tmp files from interrupted atomic writes.
+        // These are left behind if the process crashes between creating the temp
+        // file and renaming it to settings.json.
+        if config_dir.is_dir() {
+            if let Ok(entries) = fs::read_dir(&config_dir) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.extension().map_or(false, |e| e == "tmp")
+                        && path.file_name().map_or(false, |n| n.to_string_lossy().starts_with("settings."))
+                    {
+                        let _ = fs::remove_file(&path);
+                    }
+                }
+            }
+        }
+
         let test_log = env::var("STEAM_GAME_ORGANIZER_TEST_LOG");
         if let Ok(test_log) = test_log {
             config.log_file = Some(PathBuf::from(test_log));
