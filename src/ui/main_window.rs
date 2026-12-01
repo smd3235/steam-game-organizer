@@ -10,7 +10,7 @@
 //! (Option<&Context>). Fixed theme visuals/style to respect self.theme_mode instead of
 //! hardcoding dark visuals and Light theme style.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use crate::app::controller::{Services, StateStore};
@@ -30,9 +30,9 @@ use crate::ui::scan_view::ScanView;
 use crate::ui::setup_view::SetupView;
 use crate::ui::theme::{
     apply_accessibility, card, ghost_button, nav_item, primary_button, secondary_button, separator, AccessibilityConfig, AccessibilityMode, Palette,
-    ThemeMode, SPACING, SPACING_XL, CORNER_RADIUS,
+    ThemeMode, SPACING, SPACING_XL,
 };
-use egui::{RichText, Theme};
+use egui::RichText;
 use serde::{Deserialize, Serialize};
 use crate::tools::capture_screens::capture_window_copyfromscreen;
 
@@ -246,7 +246,7 @@ impl MainWindow {
         };
 
         // Auto-capture startup screenshot
-        let _ = mw.capture_live_screenshot();
+        mw.capture_live_screenshot();
 
     // 2026-11-28: Mock mode population — when mock_mode is active and the library root
     // contains mock archives (populated/error/loading scenarios), populate the scan view's
@@ -259,7 +259,7 @@ impl MainWindow {
                 if let Ok(entries) = std::fs::read_dir(lib_root) {
                     for entry in entries.flatten() {
                         let path = entry.path();
-                        if path.extension().map_or(false, |e| e == "zip") {
+                        if path.extension().is_some_and(|e| e == "zip") {
                             let display_name = path
                                 .file_stem()
                                 .and_then(|s| s.to_str())
@@ -317,7 +317,7 @@ fn capture_event_screenshot(session_id: &str, event_name: &str, detail: &str) ->
         .join(format!("session-{}", session_id));
     std::fs::create_dir_all(&session_dir).ok();
 
-    let safe_detail = detail.replace('/', "_").replace('\\', "_").replace(' ', "_");
+    let safe_detail = detail.replace(['/', '\\', ' '], "_");
     let screenshot_name = format!("{}-{}-{}.png", event_name, safe_detail, timestamp);
     let screenshot_path = session_dir.join(&screenshot_name);
 
@@ -461,7 +461,7 @@ fn calculate_captures_disk_usage() -> u64 {
                     .filter(|e| {
                         e.path()
                             .extension()
-                            .map_or(false, |ext| ext == "png")
+                            .is_some_and(|ext| ext == "png")
                     })
                     .collect();
                 pngs.sort_by_key(|e| e.file_name());
@@ -481,7 +481,7 @@ fn calculate_captures_disk_usage() -> u64 {
         }
 
         let view_name = &self.current;
-        let safe_view = view_name.replace('/', "_").replace('\\', "_");
+        let safe_view = view_name.replace(['/', '\\'], "_");
 
         // Capture the current app window directly (no new instance launched)
         let screenshot_name = format!("{} - Live - {}.png", safe_view, timestamp);
@@ -547,7 +547,7 @@ fn calculate_captures_disk_usage() -> u64 {
             .filter(|e| {
                 e.path()
                     .extension()
-                    .map_or(false, |ext| ext == "png")
+                    .is_some_and(|ext| ext == "png")
             })
             .collect();
         captures.sort_by_key(|e| e.file_name());
@@ -638,7 +638,7 @@ fn calculate_captures_disk_usage() -> u64 {
 
         // View filter
         html.push_str("<p style=\"color: #888; margin-bottom: 10px;\">Filter by view: </p>\n");
-        for (view, _) in &views {
+        for view in views.keys() {
             html.push_str(&format!(
                 "<span class=\"view-badge\">{}</span>\n",
                 view
@@ -1325,7 +1325,7 @@ impl eframe::App for MainWindow {
             );
             ui.add_space(SPACING * 2.0);
             ui.label(
-                RichText::new(format!("Steam Game Organizer v1.0"))
+                RichText::new("Steam Game Organizer v1.0".to_string())
                     .color(self.palette.text_secondary)
                     .small(),
             );

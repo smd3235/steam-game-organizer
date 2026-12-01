@@ -16,7 +16,7 @@ use crate::ui::theme::{
     card, heading, info_card, pill, primary_button, secondary_button, section_header, separator,
     Palette, SPACING, SPACING_LG, SPACING_XL,
 };
-use egui::{Color32, RichText, ScrollArea, Vec2};
+use egui::{Color32, RichText, ScrollArea};
 use rfd::FileDialog;
 
 #[derive(Default, Clone)]
@@ -165,7 +165,7 @@ impl SetupView {
         // Get available space for full-screen layout
         let available = ui.available_rect_before_wrap();
         let full_width = available.width();
-        let full_height = available.height();
+        let _full_height = available.height();
 
         // Header: Title + subtitle + progress bar
         ui.vertical(|ui| {

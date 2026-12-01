@@ -42,6 +42,11 @@ Each entry starts with a type prefix:
 - `src/ui/main_window.rs`: `render_setup()` now syncs `library_root`, `extract_folder`, `developer_mode`, and `seven_zip_path` from `setup_view.config` back to MainWindow's `Arc<AppConfig>` (via `Arc::make_mut()`) when `config_changed` is true. Previously, `SetupView` was constructed with `(*config).clone()` (owned copy), so `save_config()` updated only the clone — MainWindow's in-memory config kept the old `library_root` (Temp), and archive discovery found nothing.
 - `config/`: Removed orphaned `settings.*.tmp` files from interrupted atomic writes.
 
+### 2026-12-01 — chore: Fix clippy warnings in main_window.rs and setup_view.rs
+
+- `src/ui/main_window.rs`: Removed unused imports (`PathBuf`, `CORNER_RADIUS`, `Theme`). Removed unnecessary `let _` binding on `capture_live_screenshot()`. Replaced `map_or(false, ...)` with `is_some_and(...)`. Replaced chained `replace()` calls with single `replace(['/', '\\', ' '], "_")`. Changed `for (view, _)` to `for view in views.keys()`. Replaced `format!("...")` with `"...".to_string()`.
+- `src/ui/setup_view.rs`: Removed unused import `Vec2`. Prefixed unused variable `full_height` with underscore.
+
 ### 2026-12-01 — chore: Code optimization
 
 - `src/tools/capture_screens.rs`: Hoisted PowerShell refresh command out of capture loop (same command every iteration, 12 iterations per view). Pre-allocated `Vec` capacity for `region_intel` (pre-allocated 4 slots). Single-pass collection of `high_conf`/`low_conf` words instead of two separate `filter().collect()` passes.
