@@ -503,13 +503,25 @@ impl AppConfig {
         // directory doesn't exist yet (they may create it later). Only fall back
         // to project_root when no library_root was configured.
         if !value.is_empty() {
-            return p.canonicalize().unwrap_or(p);
+            return Self::strip_extended_prefix(&p.canonicalize().unwrap_or(p));
         }
         let beside = &self.project_root;
         if beside.is_dir() {
-            return beside.canonicalize().unwrap_or(beside.to_path_buf());
+            return Self::strip_extended_prefix(&beside.canonicalize().unwrap_or(beside.to_path_buf()));
         }
-        p.canonicalize().unwrap_or(p)
+        Self::strip_extended_prefix(&p.canonicalize().unwrap_or(p))
+    }
+
+    /// Strip the Windows extended-length path prefix (`\\?\`) from a path.
+    /// `canonicalize()` on Windows returns paths with this prefix, which
+    /// looks broken to users and can cause issues with some tools.
+    fn strip_extended_prefix(path: &Path) -> PathBuf {
+        let s = path.to_string_lossy();
+        if s.starts_with("\\\\?\\") {
+            PathBuf::from(&s[4..])
+        } else {
+            path.to_path_buf()
+        }
     }
 
     pub fn save(&mut self) {
@@ -521,7 +533,7 @@ impl AppConfig {
                 serde_json::Value::String(
                     self.library_root
                         .as_ref()
-                        .map_or("".to_string(), |p| p.to_string_lossy().to_string()),
+                        .map_or("".to_string(), |p| Self::strip_extended_prefix(p).to_string_lossy().to_string()),
                 ),
             );
             obj.insert(
