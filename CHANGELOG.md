@@ -36,6 +36,11 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-12-01 — fix: Reorganizing game to new category moves empty old folder to Library Root\Archive\
+
+- `src/services/organizer_service.rs`: `move_archive()` now cleans up empty game directories after reorganizing a game to a new category. When moving an archive from `Library Root\<Old Category>\<Game Name>\` to a new category, if the old game directory is left empty (no archive files remaining), it is moved to `Library Root\Archive\<Game Name>\` with incrementing suffix if needed. Empty folders are preserved for manual review — nothing is deleted.
+- Previously: reorganizing a game to a new category left an empty `Library Root\<Old Category>\<Game Name>\` folder behind with no cleanup.
+
 ### 2026-12-01 — fix: Downloading new copy of existing game archives old version to Library Root\Archive\
 
 - `src/services/organizer_service.rs`: `move_archive()` now handles existing target archives safely. When downloading a new copy of an already-organized game:

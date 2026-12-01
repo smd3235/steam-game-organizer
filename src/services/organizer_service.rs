@@ -2113,6 +2113,75 @@ impl OrganizerService {
         let target = archive.path.clone();
         archive.organized_path = Some(target.clone());
 
+        // --- Clean up old empty game directory ---
+        // When reorganizing a game to a new category, the old game folder
+        // (Library Root\<Old Category>\<Game Name>\\) is left empty after the
+        // archive is moved out. Move it to Library Root\Archive\<Game Name>\
+        // so it doesn't linger as an empty folder.
+        if let Some(old_game_dir) = source.parent() {
+            if old_game_dir.is_dir() {
+                // Check if the old game directory is now empty of archive files
+                let mut has_archives = false;
+                if let Ok(entries) = fs::read_dir(&old_game_dir) {
+                    for entry in entries.flatten() {
+                        let path = entry.path();
+                        if path.is_file() {
+                            if let Some(ext) = path.extension() {
+                                let ext_str = ext.to_string_lossy().to_lowercase();
+                                if ext_str == "zip" || ext_str == "rar" || ext_str == "7z" {
+                                    has_archives = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if !has_archives {
+                    // Move the empty game directory to Library Root\Archive\<Game Name>\
+                    let archive_dir = destination.join("Archive");
+                    let _ = fs::create_dir_all(&archive_dir);
+                    let game_name = old_game_dir
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_string();
+                    let mut archive_target = archive_dir.join(&game_name);
+                    let mut n = 2;
+                    while archive_target.exists() {
+                        archive_target = archive_dir.join(format!(
+                            "{} ({})",
+                            game_name, n
+                        ));
+                        n += 1;
+                    }
+                    match fs::rename(&old_game_dir, &archive_target) {
+                        Ok(_) => {
+                            (self.logger)(
+                                "ORGANIZER",
+                                &format!(
+                                    "ARCHIVE_DIR_ARCHIVED source=[{}] target=[{}]",
+                                    old_game_dir.display(),
+                                    archive_target.display()
+                                ),
+                            );
+                        }
+                        Err(e) => {
+                            (self.logger)(
+                                "ORGANIZER",
+                                &format!(
+                                    "ARCHIVE_DIR_ARCHIVE_FAILED source=[{}] target=[{}] error={}",
+                                    old_game_dir.display(),
+                                    archive_target.display(),
+                                    e
+                                ),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
         let prefix = Self::_asset_prefix(archive);
         if archive.artwork.present() {
             if let Some(p) = &archive.artwork.path {
