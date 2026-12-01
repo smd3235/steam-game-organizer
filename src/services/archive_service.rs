@@ -174,7 +174,7 @@ impl ArchiveService {
         if self.mock {
             return self._mock(ctx, progress);
         }
-        let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+        let root = root.to_path_buf();
         let mut result = ScanResult::default();
         if !root.is_dir() {
             result
