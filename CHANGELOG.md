@@ -46,6 +46,7 @@ Each entry starts with a type prefix:
 
 - `src/ui/setup_view.rs` `validate_config()`: Library root that doesn't exist yet now produces a `!` warning ("will be created") instead of a `✗` error ("not found"). Previously, `save_config()` checked for any `✗` message and returned early without saving — so setting `E:\Game Installers` (a directory that doesn't exist yet) silently blocked the save, and settings reverted on every restart. Library root now behaves like extract folder: warning, not blocking.
 - `src/ui/setup_view.rs` `save_config()`: Added library root directory creation (via `safe_create_dir_all`) before saving, matching the existing extract folder creation behavior. Both directories are created if missing.
+- `src/ui/setup_view.rs` `validate_single_field_library_root()`: `library_root_valid` is now `true` when the directory doesn't exist (was `false`). Previously this disabled the "Save & Finish Setup" button via `all_required_valid()`, making it impossible to save settings for a new library root directory. Now matches `validate_single_field_extract_folder()` which already allowed non-existent directories.
 - `src/core/config.rs` `_migrate_from_appdata()`: Stopped requiring `library_root` to `is_dir()` before considering local settings valid — the dir may not exist yet after first setup.
 - `src/core/config.rs` `_resolve_library()`: Stopped falling back to `project_root` when the user explicitly set a `library_root` that doesn't exist yet. Now respects the user's path directly.
 

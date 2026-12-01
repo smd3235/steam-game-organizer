@@ -562,8 +562,9 @@ impl SetupView {
             self.state.library_root_valid = true;
             self.state.library_root_msg = format!("Exists: {}", self.state.library_root);
         } else {
-            self.state.library_root_valid = false;
-            self.state.library_root_msg = format!("Not found: {}", self.state.library_root);
+            self.state.library_root_valid = true; // library root can be created
+            self.state.library_root_msg =
+                format!("Will be created: {}", self.state.library_root);
         }
     }
 
