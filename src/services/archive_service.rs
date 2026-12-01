@@ -58,12 +58,21 @@ impl ArchiveService {
         }
     }
 
-    fn load_discovery_cache(&self, library_root: &Path) -> HashMap<String, u128> {
-        try_load_discovery_cache(library_root)
+    fn load_discovery_cache(
+        &self,
+        library_root: &Path,
+        config_dir: Option<&Path>,
+    ) -> HashMap<String, u128> {
+        try_load_discovery_cache(library_root, config_dir.unwrap_or(Path::new("")))
     }
 
-    fn save_discovery_cache(&self, library_root: &Path, dir_mtimes: &HashMap<String, u128>) {
-        if let Err(e) = try_save_discovery_cache(library_root, dir_mtimes) {
+    fn save_discovery_cache(
+        &self,
+        library_root: &Path,
+        config_dir: Option<&Path>,
+        dir_mtimes: &HashMap<String, u128>,
+    ) {
+        if let Err(e) = try_save_discovery_cache(config_dir.unwrap_or(Path::new("")), dir_mtimes) {
             (self.logger)(
                 "ARCHIVE",
                 &format!(
@@ -194,7 +203,7 @@ impl ArchiveService {
         let mut skipped: u32 = 0;
 
         let dir_mtimes_cache = if use_cache {
-            self.load_discovery_cache(&root)
+            self.load_discovery_cache(&root, self.config_dir.as_deref())
         } else {
             HashMap::new()
         };
@@ -370,7 +379,7 @@ impl ArchiveService {
             );
         }
         if use_cache {
-            self.save_discovery_cache(&root, &updated_dir_mtimes);
+            self.save_discovery_cache(&root, self.config_dir.as_deref(), &updated_dir_mtimes);
         }
         result
     }
@@ -597,8 +606,7 @@ impl ArchiveService {
     }
 }
 
-fn try_load_discovery_cache(library_root: &Path) -> HashMap<String, u128> {
-    let config_dir = library_root.parent().unwrap_or(library_root).join("config");
+fn try_load_discovery_cache(library_root: &Path, config_dir: &Path) -> HashMap<String, u128> {
     let state_file = config_dir.join("scan-state.json");
     if !state_file.is_file() {
         return HashMap::new();
@@ -621,10 +629,9 @@ fn try_load_discovery_cache(library_root: &Path) -> HashMap<String, u128> {
 }
 
 fn try_save_discovery_cache(
-    library_root: &Path,
+    config_dir: &Path,
     dir_mtimes: &HashMap<String, u128>,
 ) -> Result<(), String> {
-    let config_dir = library_root.parent().unwrap_or(library_root).join("config");
     let state_file = config_dir.join("scan-state.json");
     let mut existing: serde_json::Value = match fs::read_to_string(&state_file) {
         Ok(text) => serde_json::from_str(&text).unwrap_or(serde_json::json!({})),
