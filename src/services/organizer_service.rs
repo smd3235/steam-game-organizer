@@ -2182,6 +2182,75 @@ impl OrganizerService {
             }
         }
 
+        // --- Clean up old empty category directory ---
+        // When reorganizing a game to a new category, the old category folder
+        // (Library Root\<Old Category>\\) may be left empty if no other games
+        // remain in it. Move it to Library Root\Archive\<Category Name>\ so
+        // empty category folders don't linger.
+        if let Some(category_dir) = source.parent().and_then(|p| p.parent()) {
+            if category_dir.is_dir() {
+                // Skip the destination directory itself (we don't archive the
+                // destination category)
+                if category_dir != destination {
+                    // Check if the category directory has any remaining game subdirectories
+                    let mut has_subdirs = false;
+                    if let Ok(entries) = fs::read_dir(&category_dir) {
+                        for entry in entries.flatten() {
+                            let path = entry.path();
+                            if path.is_dir() {
+                                has_subdirs = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if !has_subdirs {
+                        // Move the empty category directory to Library Root\Archive\<Category Name>\
+                        let archive_dir = destination.join("Archive");
+                        let _ = fs::create_dir_all(&archive_dir);
+                        let category_name = category_dir
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .to_string();
+                        let mut archive_target =
+                            archive_dir.join(&category_name);
+                        let mut n = 2;
+                        while archive_target.exists() {
+                            archive_target = archive_dir.join(format!(
+                                "{} ({})",
+                                category_name, n
+                            ));
+                            n += 1;
+                        }
+                        match fs::rename(&category_dir, &archive_target) {
+                            Ok(_) => {
+                                (self.logger)(
+                                    "ORGANIZER",
+                                    &format!(
+                                        "CATEGORY_DIR_ARCHIVED source=[{}] target=[{}]",
+                                        category_dir.display(),
+                                        archive_target.display()
+                                    ),
+                                );
+                            }
+                            Err(e) => {
+                                (self.logger)(
+                                    "ORGANIZER",
+                                    &format!(
+                                        "CATEGORY_DIR_ARCHIVE_FAILED source=[{}] target=[{}] error={}",
+                                        category_dir.display(),
+                                        archive_target.display(),
+                                        e
+                                    ),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         let prefix = Self::_asset_prefix(archive);
         if archive.artwork.present() {
             if let Some(p) = &archive.artwork.path {
