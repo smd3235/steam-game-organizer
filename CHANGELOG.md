@@ -49,6 +49,11 @@ Each entry starts with a type prefix:
 - `src/core/config.rs` `_migrate_from_appdata()`: Stopped requiring `library_root` to `is_dir()` before considering local settings valid — the dir may not exist yet after first setup.
 - `src/core/config.rs` `_resolve_library()`: Stopped falling back to `project_root` when the user explicitly set a `library_root` that doesn't exist yet. Now respects the user's path directly.
 
+### 2026-12-01 — fix: save() reverts library_root when directory doesn't exist yet
+
+- `src/core/config.rs` `save()`: Removed the check that reverted `library_root` to the previous saved value (or cleared it) when the directory didn't exist yet. Previously, even after `save_config()` created the directory and set `self.config.library_root`, `save()` would check `is_dir()` on the new path and if it didn't exist, replace it with `saved_library_root()` (the old Temp path) or empty string — silently undoing the user's choice. Now `save()` persists `library_root` as-is; callers are responsible for ensuring the directory exists.
+- `src/core/config.rs`: Removed now-unused `saved_library_root()` method.
+
 ### 2026-12-01 — perf: Faster screenshot capture via Win32 GDI (BitBlt)
 
 - `src/tools/capture_screens.rs`: New `capture_window_gdi()` — direct Win32 GDI capture via `GetDC` + `CreateCompatibleDC` + `BitBlt` + `GetDIBits`. No PowerShell, no 1-second sleep, no `AttachThreadInput`/`SetForegroundWindow` window-focus manipulation that can deadlock. ~5-10ms vs ~1-2s for PowerShell CopyFromScreen. Raw FFI declarations (no `windows` crate dependency) to avoid feature-flag API inconsistency.

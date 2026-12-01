@@ -512,20 +512,6 @@ impl AppConfig {
         p.canonicalize().unwrap_or(p)
     }
 
-    pub fn saved_library_root(&self) -> Option<String> {
-        match fs::read_to_string(&self.settings_file) {
-            Ok(text) => match serde_json::from_str::<serde_json::Value>(&text) {
-                Ok(data) => data
-                    .get("library_root")
-                    .and_then(|v| v.as_str())
-                    .filter(|v| !v.is_empty() && PathBuf::from(v).is_dir())
-                    .map(|v| v.to_string()),
-                Err(_) => None,
-            },
-            Err(_) => None,
-        }
-    }
-
     pub fn save(&mut self) {
         self.ensure_directories();
         let mut data = self.settings.clone();
@@ -552,26 +538,8 @@ impl AppConfig {
             );
         }
         if let Some(root_str) = data.get("library_root").and_then(|v| v.as_str()) {
-            if !root_str.is_empty() && !PathBuf::from(root_str).is_dir() {
-                if let Some(previous) = self.saved_library_root() {
-                    eprintln!(
-                        "warning: not saving library root {root_str} - the directory does not exist; keeping {previous}"
-                    );
-                    if let Some(obj) = data.as_object_mut() {
-                        obj.insert(
-                            "library_root".to_string(),
-                            serde_json::Value::String(previous),
-                        );
-                    }
-                } else {
-                    if let Some(obj) = data.as_object_mut() {
-                        obj.insert(
-                            "library_root".to_string(),
-                            serde_json::Value::String("".to_string()),
-                        );
-                    }
-                }
-            }
+            // library_root is saved as-is; callers are responsible for ensuring
+            // the directory exists before saving if needed.
         }
         let config_dir = self.config_dir.clone();
         let tmp_name = format!("settings.{}.tmp", std::process::id());
