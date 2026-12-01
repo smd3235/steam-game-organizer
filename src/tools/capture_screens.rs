@@ -2978,9 +2978,10 @@ fn capture_single_sub_region_intel(
 pub fn capture_all_scenarios(
     exe_path: &Path,
     output_dir: &Path,
+    force: bool,
 ) -> Result<Vec<(String, CaptureScenario, OcrIntelReport)>, String> {
     // Clean old screenshots and ASCII text files for a clean slate before capturing new ones
-    clean_screenshot_dir(output_dir);
+    clean_screenshot_dir(output_dir, force)?;
 
     let views = [
         "scan", "review", "organize", "artwork", "done", "setup", "batch-extract", "extract-result",
@@ -3812,16 +3813,18 @@ pub fn capture_mock_view_screenshot(
 /// Remove all .png and .txt files from the screenshot output directory before
 /// capturing new ones, ensuring a clean slate for each analysis run.
 /// Recursively walks output_dir and deletes any file with extension .png or .txt.
-pub fn clean_screenshot_dir(output_dir: &Path) {
+pub fn clean_screenshot_dir(output_dir: &Path, force: bool) -> Result<u32, String> {
     if !output_dir.exists() {
-        return;
+        return Ok(0);
     }
     let mut deleted_count: u32 = 0;
+    let mut would_delete_count: u32 = 0;
     if let Ok(entries) = std::fs::read_dir(output_dir) {
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
-                clean_screenshot_dir(&path);
+                let sub_count = clean_screenshot_dir(&path, force)?;
+                deleted_count += sub_count;
                 // Remove empty subdirectories after cleaning
                 if let Ok(mut read_dir) = std::fs::read_dir(&path) {
                     if read_dir.next().is_none() {
@@ -3830,12 +3833,28 @@ pub fn clean_screenshot_dir(output_dir: &Path) {
                 }
             } else if let Some(ext) = path.extension() {
                 if ext == "png" || ext == "txt" {
-                    if std::fs::remove_file(&path).is_ok() {
-                        deleted_count += 1;
+                    if force {
+                        if std::fs::remove_file(&path).is_ok() {
+                            deleted_count += 1;
+                        }
+                    } else {
+                        would_delete_count += 1;
+                        eprintln!(
+                            "  [DRY RUN] Would delete: {}",
+                            path.display()
+                        );
                     }
                 }
             }
         }
+    }
+    if !force && would_delete_count > 0 {
+        eprintln!(
+            "\n[DRY RUN] {} files would be deleted from {}. Use --force to actually delete.",
+            would_delete_count,
+            output_dir.display()
+        );
+        return Ok(0);
     }
     if deleted_count > 0 {
         eprintln!(
@@ -3844,6 +3863,7 @@ pub fn clean_screenshot_dir(output_dir: &Path) {
             output_dir.display()
         );
     }
+    Ok(deleted_count)
 }
 
 pub fn capture_and_verify(
@@ -4617,6 +4637,7 @@ fn main() {
     let mut output_dir = Path::new("docs/screenshots").to_path_buf();
 
     let mut i = 1;
+    let mut force = false;
     while i < args.len() {
         match args[i].as_str() {
             "--view" => {
@@ -4658,8 +4679,11 @@ fn main() {
                     output_dir = Path::new(&args[i]).to_path_buf();
                 }
             }
+            "--force" => {
+                force = true;
+            }
             "--help" | "-h" => {
-                println!("Usage: capture_screens [--view <name>] [--scenario <name>] [--ocr] [--regions] [--capture-intel] [--capture-all] [--out <dir>]");
+                println!("Usage: capture_screens [--view <name>] [--scenario <name>] [--ocr] [--regions] [--capture-intel] [--capture-all] [--out <dir>] [--force]");
                 println!("  --view <name>     Capture a single view: scan, review, organize, artwork, done, setup, catalog, batch-extract, extract-progress, extract-result");
                 println!("  --scenario <name> Mock scenario: empty, populated, error, loading (default: populated)");
                 println!("  --ocr             Run Tesseract OCR verification on captured screenshots");
@@ -4667,6 +4691,7 @@ fn main() {
                 println!("  --capture-intel   Capture full OCR intel per view (all text, confidence, bounding boxes)");
                 println!("  --capture-all     Capture ALL views × ALL scenarios (comprehensive gap-finding sweep)");
                 println!("  --out <dir>       Output directory (default: docs/screenshots)");
+                println!("  --force           Actually delete existing screenshots when using --capture-all (default: dry run)");
                 return;
             }
             _ => {
@@ -4689,7 +4714,7 @@ fn main() {
     }
 
     if enable_capture_all {
-        match capture_all_scenarios(&exe_path, &output_dir) {
+        match capture_all_scenarios(&exe_path, &output_dir, force) {
             Ok(results) => {
                 let total = results.len();
                 println!("\n=== Capture-all complete: {} view-scenario combinations ===", total);
@@ -4778,7 +4803,10 @@ fn main() {
         } else {
             let mut failures = Vec::new();
             // Clean slate before batch capture of all views
-            clean_screenshot_dir(&output_dir);
+            if let Err(e) = clean_screenshot_dir(&output_dir, force) {
+                eprintln!("Failed to clean output dir: {}", e);
+                std::process::exit(1);
+            }
             for view in &views {
                 println!("=== Capturing view '{}' ===", view);
                 match capture_and_verify(&output_dir, view, enable_ocr) {

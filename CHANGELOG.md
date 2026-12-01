@@ -36,6 +36,13 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-12-01 — feat: Screenshot deletion protection — dry-run mode by default
+
+- `src/tools/capture_screens.rs`: `clean_screenshot_dir()` now accepts a `force: bool` parameter. Without `--force`, it performs a dry run — lists files that would be deleted but doesn't delete them. With `--force`, it actually deletes files.
+- `src/tools/capture_screens.rs`: Added `--force` flag to `capture_screens.exe` CLI. Required for `--capture-all` to actually delete existing screenshots before recapturing.
+- `src/tools/capture_screens.rs`: Updated `capture_all_scenarios()` to accept `force` parameter and pass it to `clean_screenshot_dir()`.
+- `src/tools/capture_screens.rs`: Updated CLI help text to document `--force` flag.
+
 ### 2026-12-01 — feat: Automated screenshot capture and cleanup system
 
 - `src/ui/main_window.rs`: Added session-based capture lifecycle — auto-capture on app startup (`capture_live_screenshot()` called in `MainWindow::new()`) and on app exit (`on_exit()` handler captures final screenshot).

@@ -21,7 +21,9 @@ use crate::core::models::GameArchive;
 use crate::services::library_service::LibraryService;
 
 use crate::ui::artwork_view::ArtworkView;
+use crate::ui::batch_extract_window::BatchExtractWindow;
 use crate::ui::done_view::DoneView;
+use crate::ui::extract_result_window::ExtractResultDialog;
 use crate::ui::organize_view::OrganizeView;
 use crate::ui::review_view::ReviewView;
 use crate::ui::scan_view::ScanView;
@@ -41,6 +43,8 @@ const NAV_ITEMS: &[(&str, &str, &str)] = &[
     ("artwork", "🖼️", "Artwork"),
     ("done", "✅", "Done"),
     ("setup", "⚙️", "Setup"),
+    ("batch-extract", "📦", "Batch Extract"),
+    ("extract-result", "📥", "Extract Result"),
 ];
 
 /// Metadata captured alongside each live screenshot for audit/review.
@@ -71,6 +75,8 @@ pub struct MainWindow {
     pub artwork_view: ArtworkView,
     pub done_view: DoneView,
     pub setup_view: SetupView,
+    pub batch_extract_window: BatchExtractWindow,
+    pub extract_result_dialog: ExtractResultDialog,
     pub shared_archives: Vec<crate::core::models::GameArchive>,
     /// When set, renders only this view (scan/review/organize/artwork/done/setup) without sidebar or top bar.
     pub single_view: Option<String>,
@@ -214,6 +220,12 @@ impl MainWindow {
                 logger_for_setup,
                 watchdog_for_setup,
                 (*config).clone(),
+            ),
+            batch_extract_window: BatchExtractWindow::new(palette.clone()),
+            extract_result_dialog: ExtractResultDialog::new(
+                "Game Archive.zip",
+                "C:/Extracted",
+                palette.clone(),
             ),
             shared_archives: Vec::new(),
             single_view,
@@ -1189,6 +1201,8 @@ impl eframe::App for MainWindow {
                         "artwork" => self.render_artwork(ui),
                         "done" => self.render_done(ui),
                         "setup" => self.render_setup(ui),
+                        "batch-extract" => self.batch_extract_window.ui(ui),
+                        "extract-result" => self.extract_result_dialog.ui(ui),
                         _ => self.render_scan(ui),
                     }
                     ui.add_space(SPACING_XL);
@@ -1208,6 +1222,8 @@ impl eframe::App for MainWindow {
                             "artwork" => "Scan Again",
                             "done" => "Scan Again",
                             "setup" => "Save",
+                            "batch-extract" => "Start Batch",
+                            "extract-result" => "Extract",
                             _ => "Continue",
                         };
                         if primary_button(ui, primary_label, &self.palette, true).clicked() {
@@ -1260,6 +1276,8 @@ impl eframe::App for MainWindow {
                     "artwork" => self.render_artwork(ui),
                     "done" => self.render_done(ui),
                     "setup" => self.render_setup(ui),
+                    "batch-extract" => self.batch_extract_window.ui(ui),
+                    "extract-result" => self.extract_result_dialog.ui(ui),
                     _ => self.render_scan(ui),
                 }
                 // Bottom status bar (appended at bottom of central panel)
