@@ -69,6 +69,8 @@ These are non-negotiable. Every change to this project must satisfy **all** of t
 | **Push to GitHub on every change** | After commit + local verification, push so the public repo reflects the current state. Never leave work committed locally only. |
 | **Clippy clean** | `cargo clippy --all-targets` must report zero new warnings. Fix warnings — do not add `#[allow]` unless the code is a known stub. |
 | **Build artifacts** | `target/`, `dist/`, `cache/`, `logs/`, `config/` are build/test outputs — never commit them. |
+| **Clean target/ to reclaim disk** | `target/` is a build cache — safe to delete anytime with `cargo clean` (or manually). It regenerates on next build/test. Gitignored, never committed. |
+| **Re-screenshots after recompile** | If `target/release/steam-game-organizer.exe` is newer than `docs/screenshots/*.png`, re-capture screenshots with `capture_screens.exe --capture-all --out docs/screenshots` before running `--ui-layout-check`. Screenshots must reflect the current compiled UI, not a stale build. Capture speed: ~5 min for 8 views × 4 scenarios (launch app once per view-scenario; each capture ~8s). |
 | **Build in project folder only** | Always run `cargo build`, `cargo check`, `cargo clippy`, `cargo test` from `E:\steam-game-organizer-rust`. **Never** use `--target-dir` pointing outside the project (e.g., temp directories). The release exe must be at `target/release/steam-game-organizer.exe`. |
 | **Tests must not pollute repo state** | Rust tests must not write under real `config/`, `cache/`, or `logs/` — use temp dirs. |
 | **Atomic writes** | Follow temp-file + atomic rename via `std::fs::rename` for config/state files. |

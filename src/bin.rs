@@ -40,9 +40,10 @@ use steam_game_organizer::tools::quality_gate::quality_gate;
 use steam_game_organizer::tools::steam_match_confidence::analyze_confidence;
 use steam_game_organizer::tools::steamcmd_check::check_steamcmd;
 use steam_game_organizer::tools::system_diagnostics::run_system_diagnostics;
-use steam_game_organizer::tools::capture_screens::{capture_and_verify, optimize_pngs_in_dir};
+use steam_game_organizer::tools::capture_screens::{capture_and_verify, optimize_pngs_in_dir, run_ui_layout_check};
 use steam_game_organizer::tools::screenshot_gallery::generate_gallery;
 use steam_game_organizer::tools::screenshot_to_text::{screenshot_dir_to_text, screenshot_to_text, TextRenderConfig};
+use steam_game_organizer::tools::capture_screens::generate_diff_report;
 
 fn main() {
     let args = Args::parse();
@@ -207,7 +208,7 @@ fn main() {
             );
             process::exit(1);
         }
-        let views = ["scan", "review", "organize", "artwork", "done", "setup"];
+        let views = ["scan", "review", "organize", "artwork", "done", "setup", "batch-extract", "extract-result"];
         for view in &views {
             eprintln!("[DEBUG] capture_all: capturing view={}", view);
             match capture_and_verify(output_dir.as_path(), view, true) {
@@ -240,6 +241,21 @@ fn main() {
         process::exit(0);
     }
 
+    // Run UI layout analysis on all screenshot PNGs under <dir>
+    // Detects off-screen elements, dead zones, misaligned edges
+    if let Some(input) = &args.ui_layout_check {
+        let project_root = resolve_project_root();
+        let input_path = project_root.join(input);
+        if let Err(e) = run_ui_layout_check(&input_path) {
+            eprintln!(
+                "[ERROR] UI layout check failed: {}",
+                e
+            );
+            process::exit(1);
+        }
+        process::exit(0);
+    }
+
     // Generate an HTML gallery page to browse all captured screenshots
     if let Some(output_html) = &args.screenshot_gallery {
         let project_root = resolve_project_root();
@@ -249,6 +265,26 @@ fn main() {
                 "[ERROR] Screenshot gallery generation failed: {}",
                 e
             );
+            process::exit(1);
+        }
+        process::exit(0);
+    }
+
+    // Diff two screenshot PNGs side-by-side with pixel difference heatmap.
+    // Generates an HTML report highlighting what changed between captures.
+    if let Some(input) = &args.screenshot_diff {
+        let project_root = resolve_project_root();
+        let paths: Vec<&str> = input.split(',').collect();
+        if paths.len() != 2 {
+            eprintln!(
+                "[ERROR] --screenshot-diff requires two PNG paths separated by comma: --screenshot-diff path1.png,path2.png"
+            );
+            process::exit(1);
+        }
+        let path_a = project_root.join(paths[0].trim());
+        let path_b = project_root.join(paths[1].trim());
+        if let Err(e) = generate_diff_report(&path_a, &path_b) {
+            eprintln!("[ERROR] Screenshot diff failed: {}", e);
             process::exit(1);
         }
         process::exit(0);
@@ -287,6 +323,7 @@ fn main() {
         }
     }
 
+    // Convert a UI screenshot PNG to edge-enhanced color-aware ASCII art that
     // View log files: show recent log entries from logs/ directory
     if let Some(dir) = &args.view_logs {
         let project_root = resolve_project_root();

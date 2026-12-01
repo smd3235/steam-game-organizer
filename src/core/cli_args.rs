@@ -124,6 +124,11 @@ pub struct Args {
     #[arg(long)]
     pub capture_all: bool,
 
+    /// Run UI layout analysis on all screenshot PNGs under <dir>
+    /// Detects off-screen elements, dead zones, misaligned edges, and other layout issues
+    #[arg(long)]
+    pub ui_layout_check: Option<String>,
+
     /// Generate an HTML gallery page to browse all captured screenshots
     #[arg(long)]
     pub screenshot_gallery: Option<String>,
@@ -131,6 +136,11 @@ pub struct Args {
     /// Optimize all PNG screenshots under <dir> with oxipng for smaller repo size
     #[arg(long)]
     pub optimize_pngs: Option<String>,
+
+    /// Diff two screenshot PNGs side-by-side with pixel difference heatmap.
+    /// Generates an HTML report highlighting what changed between captures.
+    #[arg(long)]
+    pub screenshot_diff: Option<String>,
 
     /// Convert a captured UI screenshot PNG to color braille text for terminal review.
     /// Use --width to control output width, --grid for layout numbers, --heatmap for
@@ -170,7 +180,7 @@ pub struct Args {
     #[arg(long)]
     pub screenshot_no_stats: bool,
 
-    // 2026-11-30: Added screenshot-to-text CLI flags for UI design review support
+    // 2026-11-30: Added screenshot-to-text and screenshot-to-ascii-art CLI flags for UI design review support
 }
 
 /// Resolve the project root by searching upward from the exe directory for Cargo.toml.

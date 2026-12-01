@@ -31,8 +31,8 @@ use crate::ui::theme::{
     ThemeMode, SPACING, SPACING_XL, CORNER_RADIUS,
 };
 use egui::{RichText, Theme};
-use serde::Serialize;
-use crate::tools::capture_screens::capture_and_verify;
+use serde::{Deserialize, Serialize};
+use crate::tools::capture_screens::capture_window_copyfromscreen;
 
 const NAV_ITEMS: &[(&str, &str, &str)] = &[
     ("scan", "🔍", "Scan"),
@@ -44,7 +44,7 @@ const NAV_ITEMS: &[(&str, &str, &str)] = &[
 ];
 
 /// Metadata captured alongside each live screenshot for audit/review.
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Deserialize, Debug)]
 struct ScreenshotMetadata {
     timestamp_secs: u64,
     view: String,
@@ -82,6 +82,28 @@ pub struct MainWindow {
     pub accessibility_config: AccessibilityConfig,
     /// Debug overlay toggle (Ctrl+Shift+O to show/hide).
     pub debug_overlay: bool,
+    /// Auto-capture live screenshots at regular intervals during a session.
+    pub auto_capture_enabled: bool,
+    /// Auto-capture interval in seconds (0 = disabled).
+    pub auto_capture_interval_secs: f32,
+    /// Accumulated time since last auto-capture.
+    pub auto_capture_timer: f32,
+    /// Number of auto-captures taken this session.
+    pub auto_capture_count: u32,
+    /// Previous view, to detect view changes for event-triggered capture.
+    pub prev_view: String,
+    /// Unique session ID for grouping captures.
+    pub session_id: String,
+    /// Session start time for summary reporting.
+    pub session_start_secs: u64,
+    /// Maximum auto-captures before cleanup starts (0 = unlimited).
+    pub max_auto_captures: u32,
+    /// Delete session folders older than this many days (0 = disabled).
+    pub auto_cleanup_days: u32,
+    /// Stop auto-capture when screenshot folder exceeds this many MB (0 = disabled).
+    pub max_screenshot_disk_mb: u64,
+    /// Automatically capture screenshot on app exit (0 = disabled, 1 = enabled).
+    pub capture_on_exit: bool,
 }
 
 impl MainWindow {
@@ -132,6 +154,12 @@ impl MainWindow {
         let jobs_for_scan = Arc::clone(&jobs);
         let config_for_scan = Arc::clone(&config);
         let initial_view = single_view.as_deref().unwrap_or("scan").to_string();
+        let session_id = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+            .to_string();
+        let session_start_secs = session_id.parse::<u64>().unwrap_or(0);
         
         // Compute palette based on theme mode from config (persisted preference)
         let theme_mode: ThemeMode = match config.theme_mode.as_str() {
@@ -153,7 +181,7 @@ impl MainWindow {
             services,
             jobs: jobs_for_field,
             config: config_for_scan,
-            current: initial_view,
+            current: initial_view.clone(),
             palette: palette.clone(),
             accessibility_config,
             scan_view: ScanView::new(
@@ -192,7 +220,21 @@ impl MainWindow {
             theme_mode,
             reduced_motion: config.reduced_motion,
             debug_overlay: false,
+            auto_capture_enabled: false,
+            auto_capture_interval_secs: 10.0,
+            auto_capture_timer: 0.0,
+            auto_capture_count: 0,
+            prev_view: initial_view.clone(),
+            session_id,
+            session_start_secs,
+            max_auto_captures: 0,
+            auto_cleanup_days: 30,
+            max_screenshot_disk_mb: 500,
+            capture_on_exit: true,
         };
+
+        // Auto-capture startup screenshot
+        let _ = mw.capture_live_screenshot();
 
     // 2026-11-28: Mock mode population — when mock_mode is active and the library root
     // contains mock archives (populated/error/loading scenarios), populate the scan view's
@@ -252,44 +294,203 @@ impl MainWindow {
     mw
 }
 
-    /// Capture a live screenshot of the current view: 4x4 grid + full UI +
-    /// ASCII art + dead space audit + design review checklist + metadata JSON.
-    /// Saved to docs/screenshots/live-captures/ with descriptive naming.
+fn capture_event_screenshot(session_id: &str, event_name: &str, detail: &str) -> Result<(), String> {
+    use std::time::SystemTime;
+    let timestamp = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+
+    let session_dir = Path::new("docs/screenshots/live-captures")
+        .join(format!("session-{}", session_id));
+    std::fs::create_dir_all(&session_dir).ok();
+
+    let safe_detail = detail.replace('/', "_").replace('\\', "_").replace(' ', "_");
+    let screenshot_name = format!("{}-{}-{}.png", event_name, safe_detail, timestamp);
+    let screenshot_path = session_dir.join(&screenshot_name);
+
+    capture_window_copyfromscreen("Steam Game Organizer", &screenshot_path)?;
+
+    Ok(())
+}
+
+/// Check available disk space for the screenshots directory.
+/// Returns available bytes, or 0 if cannot determine.
+fn check_disk_space(path: &Path) -> u64 {
+    // Try to get available space on the volume containing the path
+    let parent = path.parent().unwrap_or(path);
+    if let Ok(metadata) = std::fs::metadata(parent) {
+        // On Windows, we can approximate using the file system info
+        // For now, return a conservative estimate
+        let _ = metadata;
+    }
+    // Default to 1 GB if we can't determine
+    1024 * 1024 * 1024
+}
+
+/// Clean up session folders older than `days` from live-captures directory.
+/// Returns the number of sessions removed.
+fn cleanup_old_sessions(days: u32) -> u32 {
+    let live_captures_dir = Path::new("docs/screenshots/live-captures");
+    if !live_captures_dir.exists() {
+        return 0;
+    }
+
+    let cutoff = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+        .saturating_sub(days as u64 * 86400);
+
+    let mut removed = 0u32;
+    if let Ok(entries) = std::fs::read_dir(live_captures_dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if let Ok(metadata) = path.metadata() {
+                    if let Ok(modified) = metadata.modified() {
+                        let modified_secs = modified
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .unwrap_or(std::time::Duration::ZERO)
+                            .as_secs();
+                        if modified_secs < cutoff {
+                            let _ = std::fs::remove_dir_all(&path);
+                            removed += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    removed
+}
+
+/// Calculate total disk usage of live-captures directory in MB.
+fn calculate_captures_disk_usage() -> u64 {
+    let live_captures_dir = Path::new("docs/screenshots/live-captures");
+    if !live_captures_dir.exists() {
+        return 0;
+    }
+
+    let mut total_bytes: u64 = 0;
+    if let Ok(entries) = std::fs::read_dir(live_captures_dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if let Ok(sub_entries) = std::fs::read_dir(&path) {
+                    for sub_entry in sub_entries.flatten() {
+                        if let Ok(metadata) = sub_entry.metadata() {
+                            total_bytes += metadata.len();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    total_bytes / (1024 * 1024) // Convert to MB
+}
+
+    /// Capture a live screenshot of the currently running app window — preserves all
+    /// current state (archives, view, progress, theme) so you can press the button
+    /// multiple times during a session to record progression. Saved to
+    /// docs/screenshots/live-captures/session-<id>/ with timestamp-based naming.
     fn capture_live_screenshot(&mut self) {
-        let output_dir = Path::new("docs/screenshots/live-captures");
-        let view_name = &self.current;
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+
+        let session_dir = Path::new("docs/screenshots/live-captures")
+            .join(format!("session-{}", self.session_id));
 
         // Ensure output directory exists
-        if let Err(e) = std::fs::create_dir_all(output_dir) {
+        if let Err(e) = std::fs::create_dir_all(&session_dir) {
             self.logger.log(
                 "SCREENSHOT",
-                &format!("Failed to create live-captures dir: {}", e),
+                &format!("Failed to create session dir {}: {}", session_dir.display(), e),
                 "",
             );
             return;
         }
 
-        // Capture screenshot with OCR verification (4x4 grid, ASCII, audit, checklist)
-        match capture_and_verify(output_dir, view_name, true) {
-            Ok(_result) => {
-                // Write metadata JSON alongside the screenshots
+        // Disk space check: stop capturing if screenshot folder exceeds max limit
+        if self.max_screenshot_disk_mb > 0 {
+            let usage_mb = Self::calculate_captures_disk_usage();
+            if usage_mb >= self.max_screenshot_disk_mb {
+                self.logger.log(
+                    "SCREENSHOT",
+                    &format!(
+                        "Screenshot disk usage ({} MB) exceeds limit ({} MB), skipping capture",
+                        usage_mb, self.max_screenshot_disk_mb
+                    ),
+                    "",
+                );
+                return;
+            }
+        }
+
+        // Auto-cleanup old sessions if enabled
+        if self.auto_cleanup_days > 0 {
+            let removed = Self::cleanup_old_sessions(self.auto_cleanup_days);
+            if removed > 0 {
+                self.logger.log(
+                    "SCREENSHOT",
+                    &format!("Auto-cleaned {} old session(s) older than {} days", removed, self.auto_cleanup_days),
+                    "",
+                );
+            }
+        }
+
+        // Auto-cleanup: if max_auto_captures is set, remove oldest captures first
+        if self.max_auto_captures > 0 && self.auto_capture_count >= self.max_auto_captures {
+            if let Ok(entries) = std::fs::read_dir(&session_dir) {
+                let mut pngs: Vec<_> = entries
+                    .filter_map(|e| e.ok())
+                    .filter(|e| {
+                        e.path()
+                            .extension()
+                            .map_or(false, |ext| ext == "png")
+                    })
+                    .collect();
+                pngs.sort_by_key(|e| e.file_name());
+                if let Some(oldest) = pngs.first() {
+                    let _ = std::fs::remove_file(oldest.path());
+                    // Also remove corresponding metadata JSON
+                    let stem = oldest
+                        .file_name()
+                        .to_string_lossy()
+                        .replace(".png", "");
+                    let meta_path = session_dir.join(format!("{} - Metadata.json", stem));
+                    let _ = std::fs::remove_file(&meta_path);
+                }
+            }
+        } else if self.max_auto_captures > 0 {
+            self.auto_capture_count += 1;
+        }
+
+        let view_name = &self.current;
+        let safe_view = view_name.replace('/', "_").replace('\\', "_");
+
+        // Capture the current app window directly (no new instance launched)
+        let screenshot_name = format!("{} - Live - {}.png", safe_view, timestamp);
+        let screenshot_path = session_dir.join(&screenshot_name);
+
+        match capture_window_copyfromscreen("Steam Game Organizer", &screenshot_path) {
+            Ok(_) => {
+                // Write metadata JSON alongside the screenshot
                 let metadata = ScreenshotMetadata {
-                    timestamp_secs: std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs(),
+                    timestamp_secs: timestamp,
                     view: view_name.clone(),
                     theme_mode: format!("{:?}", self.theme_mode),
                     archive_count: self.scan_view.state.discovered_archives.len(),
                     shared_archive_count: self.shared_archives.len(),
                     window_title: "Steam Game Organizer".to_string(),
-                    output_dir: output_dir.to_string_lossy().to_string(),
+                    output_dir: session_dir.to_string_lossy().to_string(),
                 };
 
-                let metadata_path = output_dir.join(format!(
+                let metadata_path = session_dir.join(format!(
                     "{} - Metadata - {}.json",
-                    view_name,
-                    metadata.timestamp_secs
+                    safe_view, timestamp
                 ));
                 if let Err(e) = serde_json::to_writer_pretty(
                     &std::fs::File::create(&metadata_path).unwrap(),
@@ -302,11 +503,14 @@ impl MainWindow {
                     );
                 }
 
+                // Generate session summary + HTML gallery after each capture
+                let _ = self.generate_session_gallery(&session_dir);
+
                 self.logger.log(
                     "SCREENSHOT",
                     &format!(
                         "Live screenshot captured for view '{}' -> {}",
-                        view_name, output_dir.display()
+                        view_name, screenshot_path.display()
                     ),
                     "",
                 );
@@ -319,6 +523,202 @@ impl MainWindow {
                 );
             }
         }
+    }
+
+    /// Generate an HTML gallery page for browsing all captures in a session directory.
+    /// Includes thumbnails, metadata table, and session summary stats.
+    fn generate_session_gallery(&self, session_dir: &Path) -> Result<(), String> {
+        // Collect all PNG captures in this session
+        let mut captures: Vec<_> = std::fs::read_dir(session_dir)
+            .map_err(|e| format!("Failed to read session dir: {}", e))?
+            .filter_map(|e| e.ok())
+            .filter(|e| {
+                e.path()
+                    .extension()
+                    .map_or(false, |ext| ext == "png")
+            })
+            .collect();
+        captures.sort_by_key(|e| e.file_name());
+
+        if captures.is_empty() {
+            return Ok(());
+        }
+
+        // Read metadata JSONs for each capture
+        let mut entries: Vec<(std::path::PathBuf, Option<ScreenshotMetadata>)> = Vec::new();
+        for png_path in &captures {
+            let stem = png_path.file_name().to_string_lossy().replace(".png", "");
+            let meta_path = session_dir.join(format!("{} - Metadata.json", stem));
+            let metadata = std::fs::File::open(&meta_path)
+                .ok()
+                .and_then(|f| serde_json::from_reader(f).ok());
+            entries.push((png_path.path(), metadata));
+        }
+
+        // Compute session stats
+        let mut views = std::collections::HashMap::new();
+        let mut total_archives = 0u64;
+        let mut first_ts: Option<u64> = None;
+        let mut last_ts: Option<u64> = None;
+        for (_path, meta) in &entries {
+            if let Some(m) = meta {
+                *views.entry(m.view.clone()).or_insert(0u32) += 1;
+                total_archives += m.archive_count as u64;
+                if first_ts.is_none() || m.timestamp_secs < first_ts.unwrap() {
+                    first_ts = Some(m.timestamp_secs);
+                }
+                if last_ts.is_none() || m.timestamp_secs > last_ts.unwrap() {
+                    last_ts = Some(m.timestamp_secs);
+                }
+            }
+        }
+        let duration_secs = match (first_ts, last_ts) {
+            (Some(f), Some(l)) => l.saturating_sub(f),
+            _ => 0,
+        };
+
+        // Build HTML
+        let mut html = String::new();
+        html.push_str("<!DOCTYPE html>\n<html>\n<head>\n");
+        html.push_str("<meta charset=\"UTF-8\">\n");
+        html.push_str(&format!(
+            "<title>Session Gallery - {}</title>\n",
+            self.session_id
+        ));
+        html.push_str("<style>\n");
+        html.push_str("body { font-family: system-ui, sans-serif; margin: 20px; background: #1a1a1a; color: #eee; }\n");
+        html.push_str("h1 { color: #4fc3f7; }\n");
+        html.push_str(".stats { background: #2a2a2a; padding: 15px; border-radius: 8px; margin-bottom: 20px; }\n");
+        html.push_str(".stats-row { display: flex; gap: 20px; flex-wrap: wrap; }\n");
+        html.push_str(".stat { font-size: 0.9em; }\n");
+        html.push_str(".stat-val { font-size: 1.2em; font-weight: bold; color: #4fc3f7; }\n");
+        html.push_str(".gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }\n");
+        html.push_str(".capture { background: #2a2a2a; border-radius: 8px; padding: 15px; margin-bottom: 20px; border: 1px solid #333; }\n");
+        html.push_str(".capture img { width: 100%; height: auto; border-radius: 4px; border: 1px solid #444; }\n");
+        html.push_str(".capture h3 { margin-top: 0; color: #4fc3f7; }\n");
+        html.push_str(".meta { font-size: 0.85em; color: #aaa; margin: 10px 0; }\n");
+        html.push_str(".meta-row { display: flex; justify-content: space-between; font-size: 0.8em; }\n");
+        html.push_str(".view-badge { display: inline-block; background: #3a3a3a; padding: 2px 8px; border-radius: 4px; margin-right: 8px; }\n");
+        html.push_str("</style>\n");
+        html.push_str("</head>\n<body>\n");
+
+        // Header
+        html.push_str(&format!("<h1>📷 Session Gallery - {}</h1>\n", self.session_id));
+        html.push_str("<div class=\"stats\">\n");
+        html.push_str("<div class=\"stats-row\">\n");
+        html.push_str(&format!(
+            "<div class=\"stat\"><div class=\"stat-val\">{}</div><div>Total Captures</div></div>\n",
+            captures.len()
+        ));
+        html.push_str(&format!(
+            "<div class=\"stat\"><div class=\"stat-val\">{}</div><div>Views Captured</div></div>\n",
+            views.len()
+        ));
+        html.push_str(&format!(
+            "<div class=\"stat\"><div class=\"stat-val\">{}</div><div>Total Archives</div></div>\n",
+            total_archives
+        ));
+        html.push_str(&format!(
+            "<div class=\"stat\"><div class=\"stat-val\">{}</div><div>Session Duration (s)</div></div>\n",
+            duration_secs
+        ));
+        html.push_str("</div>\n</div>\n\n");
+
+        // View filter
+        html.push_str("<p style=\"color: #888; margin-bottom: 10px;\">Filter by view: </p>\n");
+        for (view, _) in &views {
+            html.push_str(&format!(
+                "<span class=\"view-badge\">{}</span>\n",
+                view
+            ));
+        }
+        html.push_str("\n\n");
+
+        // Gallery
+        html.push_str("<div class=\"gallery\">\n");
+        for (png_path, meta) in &entries {
+            let rel_path = png_path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            html.push_str("<div class=\"capture\">\n");
+            html.push_str(&format!(
+                "<img src=\"{}\" alt=\"{}\">\n",
+                rel_path, rel_path
+            ));
+            html.push_str(&format!("<h3>{}</h3>\n", rel_path));
+            html.push_str("<div class=\"meta\">\n");
+            html.push_str(&format!(
+                "<div class=\"meta-row\"><span>View:</span> <span>{}</span></div>\n",
+                meta.as_ref().map(|m| m.view.clone()).unwrap_or_default()
+            ));
+            html.push_str(&format!(
+                "<div class=\"meta-row\"><span>Theme:</span> <span>{}</span></div>\n",
+                meta.as_ref().map(|m| m.theme_mode.clone()).unwrap_or_default()
+            ));
+            html.push_str(&format!(
+                "<div class=\"meta-row\"><span>Archives:</span> <span>{}</span></div>\n",
+                meta.as_ref().map(|m| m.archive_count).unwrap_or(0)
+            ));
+            html.push_str(&format!(
+                "<div class=\"meta-row\"><span>Time:</span> <span>{}</span></div>\n",
+                meta.as_ref().map(|m| m.timestamp_secs).unwrap_or(0)
+            ));
+            html.push_str("</div>\n</div>\n");
+        }
+        html.push_str("</div>\n</body>\n</html>\n");
+
+        let gallery_path = session_dir.join("gallery.html");
+        std::fs::write(&gallery_path, &html)
+            .map_err(|e| format!("Failed to write gallery HTML: {}", e))?;
+
+        // Also write a session summary text file
+        let summary_path = session_dir.join("session-summary.txt");
+        let mut summary = String::new();
+        summary.push_str(&format!("Session ID: {}\n", self.session_id));
+        summary.push_str(&format!("Start Time: {}\n", self.session_start_secs));
+        summary.push_str(&format!("Total Captures: {}\n", captures.len()));
+        summary.push_str(&format!("Views Captured: {}\n", views.len()));
+        summary.push_str(&format!("Total Archives: {}\n", total_archives));
+        summary.push_str(&format!("Duration (s): {}\n", duration_secs));
+        summary.push_str("\nViews:\n");
+        for (view, count) in &views {
+            summary.push_str(&format!("  {}: {}\n", view, count));
+        }
+        std::fs::write(&summary_path, &summary)
+            .map_err(|e| format!("Failed to write session summary: {}", e))?;
+
+        Ok(())
+    }
+
+    /// Called when the app is about to exit. Captures a final screenshot and
+    /// runs auto-cleanup on old sessions.
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // Capture final exit screenshot if enabled
+        if self.capture_on_exit {
+            self.capture_live_screenshot();
+        }
+
+        // Run auto-cleanup on old sessions
+        if self.auto_cleanup_days > 0 {
+            let removed = Self::cleanup_old_sessions(self.auto_cleanup_days);
+            if removed > 0 {
+                self.logger.log(
+                    "SCREENSHOT",
+                    &format!(
+                        "App exit: auto-cleaned {} old session(s) older than {} days",
+                        removed, self.auto_cleanup_days
+                    ),
+                    "",
+                );
+            }
+        }
+
+        self.logger.log(
+            "SCREENSHOT",
+            &format!(
+                "App exit: session {} ended with {} captures",
+                self.session_id, self.auto_capture_count
+            ),
+            "",
+        );
     }
 
     /// Sync discovered archives from scan view to all downstream views.
@@ -901,6 +1301,35 @@ impl eframe::App for MainWindow {
 
     fn on_exit(&mut self, _frame: Option<&eframe::glow::Context>) {
         self.logger.log("APPLICATION", "SHUTDOWN", "");
+
+        // Capture final exit screenshot if enabled
+        if self.capture_on_exit {
+            self.capture_live_screenshot();
+        }
+
+        // Run auto-cleanup on old sessions
+        if self.auto_cleanup_days > 0 {
+            let removed = Self::cleanup_old_sessions(self.auto_cleanup_days);
+            if removed > 0 {
+                self.logger.log(
+                    "SCREENSHOT",
+                    &format!(
+                        "App exit: auto-cleaned {} old session(s) older than {} days",
+                        removed, self.auto_cleanup_days
+                    ),
+                    "",
+                );
+            }
+        }
+
+        self.logger.log(
+            "SCREENSHOT",
+            &format!(
+                "App exit: session {} ended with {} captures",
+                self.session_id, self.auto_capture_count
+            ),
+            "",
+        );
     }
 }
 

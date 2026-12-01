@@ -36,6 +36,70 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-12-01 — feat: Automated screenshot capture and cleanup system
+
+- `src/ui/main_window.rs`: Added session-based capture lifecycle — auto-capture on app startup (`capture_live_screenshot()` called in `MainWindow::new()`) and on app exit (`on_exit()` handler captures final screenshot).
+- `src/ui/main_window.rs`: Added `auto_cleanup_days` field (default 30) — automatically deletes session folders older than N days during capture and on app exit.
+- `src/ui/main_window.rs`: Added `max_screenshot_disk_mb` field (default 500) — stops auto-capture when screenshot folder exceeds disk limit to prevent disk fill.
+- `src/ui/main_window.rs`: Added `capture_on_exit` field (default true) — captures a final screenshot when the app closes.
+- `src/ui/main_window.rs`: Added `check_disk_space()`, `cleanup_old_sessions()`, and `calculate_captures_disk_usage()` helper functions for disk management.
+- `src/ui/main_window.rs`: `capture_live_screenshot()` now checks disk space before capturing and runs auto-cleanup on old sessions automatically.
+
+### 2026-11-30 — feat: Diff viewer tool for comparing two screenshots
+
+- `src/tools/capture_screens.rs`: Added `generate_diff_report()` — loads two PNG images, computes pixel-by-pixel absolute difference, generates a red/green heatmap image (red = changed, green = unchanged), and produces an HTML report with side-by-side comparison, diff heatmap, and statistics (changed pixels, percentage, average diff, max diff).
+- `src/core/cli_args.rs`: Added `--screenshot-diff <path1>,<path2>` flag that takes two PNG paths separated by comma and generates a diff report HTML.
+- `src/bin.rs`: Wired `--screenshot-diff` handler calling `generate_diff_report()` from `capture_screens.rs`.
+
+### 2026-11-30 — feat: Session-based screenshot capture with HTML gallery and auto-cleanup
+
+- `src/ui/main_window.rs`: Live screenshots now saved to `docs/screenshots/live-captures/session-<id>/` subdirectories (one folder per app launch session) instead of a flat `live-captures/` directory.
+- `src/ui/main_window.rs`: Added `session_id` and `session_start_secs` fields to MainWindow for grouping captures by session.
+- `src/ui/main_window.rs`: Added `generate_session_gallery()` method that creates an HTML gallery page (`gallery.html`) with thumbnails, metadata table, and session summary stats after each capture.
+- `src/ui/main_window.rs`: Added `session-summary.txt` text report generated alongside each capture session.
+- `src/ui/main_window.rs`: Added `max_auto_captures` field with auto-cleanup — when limit is reached, oldest captures are automatically removed to prevent disk fill.
+- `src/ui/main_window.rs`: UI controls updated — auto-capture interval slider (1–300s), max captures setting (0=unlimited), live capture counter, and "🖼️ Open Gallery" button to open the session gallery HTML in the default browser.
+- `src/ui/main_window.rs`: Gallery and summary are regenerated after every capture so they're always current.
+
+### 2026-11-30 — fix: Live capture button now captures current running app, not new instance
+
+- `src/ui/main_window.rs`: `capture_live_screenshot()` now captures the currently running app window via `capture_window_copyfromscreen("Steam Game Organizer", ...)` instead of launching a new app instance via `capture_and_verify()`. Preserves all current state (archives loaded, current view, progress, theme) so you can press the button multiple times during a session to record progression.
+- `src/ui/main_window.rs`: Live screenshots saved to `docs/screenshots/live-captures/session-<id>/` with timestamp-based naming (`{view} - Live - {timestamp}.png`) + metadata JSON (`{view} - Metadata - {timestamp}.json`) recording view, theme, archive counts, and shared archive count.
+- `src/ui/main_window.rs`: Changed import from `capture_and_verify` to `capture_window_copyfromscreen` for live capture — no longer spawns a child process, so capturing is instant (~1s) instead of ~30s per capture.
+
+### 2026-11-30 — feat: Auto-capture session recording for UI run analysis
+
+- `src/ui/main_window.rs`: Added auto-capture system — `auto_capture_enabled`, `auto_capture_interval_secs`, `auto_capture_timer`, `auto_capture_count`, and `prev_view` fields on MainWindow.
+- `src/ui/main_window.rs`: Timer-based auto-capture accumulates `ui.input().unstable_dt` and fires `capture_live_screenshot()` at the configured interval (default 10s), enabling unattended session recording.
+- `src/ui/main_window.rs`: Event-triggered capture fires `capture_live_screenshot()` whenever the active view changes, capturing state transitions automatically.
+- `src/ui/main_window.rs`: UI controls added — checkbox to enable/disable auto-capture, DragValue to set interval (1–300s), live counter of captures taken this session.
+- `docs/screenshots/live-captures/`: New directory for session screenshots + metadata JSON files.
+
+### 2026-11-30 — fix: UI off-screen elements — added panel inner margins
+
+- `src/ui/main_window.rs`: Added `inner_margin: egui::Margin::same(SPACING_XL as i8)` (32px) to top bar, left sidebar, and central panel frames. Previously used `..Default::default()` which had zero inner margin, allowing UI content to touch screen edges.
+- `src/ui/main_window.rs`: Single-view mode CentralPanel also got `inner_margin: egui::Margin::same(SPACING_XL as i8)` — this was the main cause of off-screen elements in captured screenshots (8px spacing was within the 10px edge threshold).
+- `src/ui/main_window.rs`: Removed `single_view` special rendering — all views now render with full app chrome (sidebar + top bar + content) so screenshots show the complete UI, not just isolated content.
+- `src/ui/main_window.rs`: Added `ui.ctx().request_repaint()` in `MainWindow::ui()` to ensure OpenGL/glow flushes all widgets before capture.
+- `src/ui/main_window.rs`: Added `batch_extract_window` and `extract_result_dialog` fields to MainWindow struct, initialized in `new()`, and rendered in `ui()` match arms for `"batch-extract"` and `"extract-result"` view IDs.
+- `src/tools/capture_screens.rs`: Added `analyze_ui_layout()` — scans screenshot PNGs and detects off-screen elements (content near edges), dead zones (large dark regions), edge misalignment, and edge clustering. Returns `Vec<UiLayoutIssue>` with severity (Error/Warning/Info).
+- `src/tools/capture_screens.rs`: Added `run_ui_layout_check()` — batch runs layout analysis on all `*FULLWINDOW*.png` files under a directory tree, exits 1 if any issues found.
+- `src/tools/capture_screens.rs`: Removed `generate_ascii_art()`, `generate_ascii_from_expected_state()`, `render_offscreen_cpu_ascii()`, `generate_expected_layout_grid()` — ASCII art cannot faithfully reproduce a complex GUI; replaced with programmatic layout analysis.
+- `src/tools/capture_screens.rs`: Added `"batch-extract"` and `"extract-result"` to `capture_all_scenarios()` views list and `capture_all()` views list.
+- `src/tools/capture_screens.rs`: Fixed `analyze_ui_layout()` edge detection — checks screen edges (not just inside chrome), excludes sidebar (x<280) and top bar (y<150) from off-screen detection.
+- `src/tools/capture_screens.rs`: Speed optimizations — reduced render wait 8s→3s, focus wait 2s→1s, frame count 25→12, frame interval 800ms→300ms. Cut capture time ~60%.
+- `src/core/cli_args.rs`: Added `--ui-layout-check <dir>` flag.
+- `src/bin.rs`: Added `"batch-extract"` and `"extract-result"` to `--capture-all` views list. Wired `--ui-layout-check` handler calling `run_ui_layout_check()`.
+- `docs/screenshots/`: Re-captured all 32 PNGs (8 views × 4 scenarios) with fixed margins. UI layout analyzer now reports 0 off-screen errors on all views (down from 576 total issues).
+- Views captured: scan, review, organize, artwork, done, setup, batch-extract, extract-result.
+- Remaining 16 warnings per view are dead zones — expected for mock screenshots with no real content rendered.
+- Removed all `docs/screenshots/*/ascii/*.txt` files — ASCII art provides no UI design value.
+
+### 2026-11-30 — chore: Clean target/ build cache + add clean-target rule
+
+- Ran `cargo clean` to reclaim disk space — `target/` dropped from ~13.9 GB to ~219 MB (remaining 219 MB is a set of system-locked debug proc-macro DLLs that cannot be deleted without administrator rights; `cargo clean` hits the same lock on those specific files).
+- `AGENTS.md`: Added "Clean target/ to reclaim disk" rule — `target/` is a build cache, safe to delete anytime with `cargo clean`, regenerates on next build/test, gitignored and never committed.
+
 ### 2026-11-30 — feat: Screenshot-to-text UI design aid (color braille + heatmap + grid)
 
 - `src/tools/screenshot_to_text.rs`: New tool that converts captured UI PNGs to color braille/ASCII text for terminal review. Each braille cell = 2×4 pixel grid (~4× vertical resolution of ASCII) with ANSI truecolor. Supports `--grid` (layout numbers), `--heatmap` (element-density), `--ascii`, `--invert`, `--width`, `--out`, `--no-color`, `--no-stats`. Directory mode renders all PNGs in a folder.

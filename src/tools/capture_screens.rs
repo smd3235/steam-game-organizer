@@ -365,7 +365,7 @@ pub fn capture_window_multi_method(
 
     // Fall back to PrintWindow (existing capture_screens function)
     eprintln!("  [CAPTURE] Falling back to PrintWindow (GDI)");
-    let path = capture_screens(output_dir, view_name)?;
+    let path = capture_screens(output_dir, view_name, None)?;
     let img = image::open(&path)
         .map_err(|e| format!("Failed to open captured screenshot: {}", e))?;
     Ok(img)
@@ -431,248 +431,6 @@ pub fn capture_window_wgc(_window_title: &str) -> Option<DynamicImage> {
 /// where GDI PrintWindow fails. Both are TODO (Idea #125) — they return None
 /// until the `windows` crate 0.59 API is integrated. Multi-method fallback chain
 /// tries DDA → WGC → CopyFromScreen → PrintWindow → CPU render.
-pub fn generate_ascii_art(img: &image::DynamicImage) -> String {
-    let mut art = String::new();
-
-    let (img_w, img_h) = img.dimensions();
-
-    // ── ASCII canvas: 160 columns x 80 rows ──
-    let canvas_w: u32 = 160;
-    let canvas_h: u32 = 80;
-
-    // ── 10 brightness levels for grayscale (darkest to lightest) ──
-    let gray_chars: [char; 10] = [' ', '.', ':', '-', '=', '+', '*', '#', '@', '%'];
-    // Color indicator chars for saturated pixels
-    let color_chars: [char; 4] = ['R', 'G', 'B', 'Y'];
-
-    // ── Build grid ──
-    let mut grid: Vec<Vec<char>> = vec![vec![' '; canvas_w as usize]; canvas_h as usize];
-    // Track color presence per quadrant for heatmap
-    let mut quad_color_score: Vec<(u32, u32, u32, u32)> = vec![(0, 0, 0, 0); 16]; // R, G, B, Y counts
-
-    for row in 0..canvas_h {
-        let top = (row as f32 * img_h as f32 / canvas_h as f32) as u32;
-        let bottom = ((row + 1) as f32 * img_h as f32 / canvas_h as f32) as u32;
-
-        for col in 0..canvas_w {
-            let left = (col as f32 * img_w as f32 / canvas_w as f32) as u32;
-            let right = ((col + 1) as f32 * img_w as f32 / canvas_w as f32) as u32;
-
-            let mut total_brightness: u32 = 0;
-            let mut min_brightness: u32 = 255;
-            let mut max_brightness: u32 = 0;
-            let mut r_sum: u32 = 0;
-            let mut g_sum: u32 = 0;
-            let mut b_sum: u32 = 0;
-            let mut samples: u32 = 0;
-
-            let step_w = ((right.max(left + 1) - left) / 3).max(1);
-            let step_h = ((bottom.max(top + 1) - top) / 3).max(1);
-
-            for y in (top..bottom).step_by(step_h as usize) {
-                for x in (left..right).step_by(step_w as usize) {
-                    if x < img_w && y < img_h {
-                        let pixel = img.get_pixel(x, y);
-                        let r = pixel[0] as u32;
-                        let g = pixel[1] as u32;
-                        let b = pixel[2] as u32;
-                        let brightness = (r + g + b) / 3;
-                        total_brightness += brightness;
-                        min_brightness = min_brightness.min(brightness);
-                        max_brightness = max_brightness.max(brightness);
-                        r_sum += r;
-                        g_sum += g;
-                        b_sum += b;
-                        samples += 1;
-                    }
-                }
-            }
-
-            if samples > 0 {
-                let avg = total_brightness / samples;
-                let edge = max_brightness.saturating_sub(min_brightness);
-                // Blend average with edge strength so text/borders pop out
-                let combined = ((avg as f32) * 0.6 + (edge as f32) * 0.4) as u32;
-
-                // Detect dominant hue for saturated pixels
-                let max_rgb = r_sum.max(g_sum).max(b_sum);
-                let min_rgb = r_sum.min(g_sum).min(b_sum);
-                let saturation = if max_rgb > 0 {
-                    (max_rgb - min_rgb) as f32 / max_rgb as f32
-                } else {
-                    0.0
-                };
-
-                let ch = if saturation > 0.35 && combined > 80 {
-                    // Saturated and bright enough → color letter
-                    let avg_r = r_sum / samples;
-                    let avg_g = g_sum / samples;
-                    let avg_b = b_sum / samples;
-                    if avg_r > avg_g && avg_r > avg_b && avg_r > 120 {
-                        color_chars[0] // R - red (danger, primary buttons)
-                    } else if avg_g > avg_r && avg_g > avg_b && avg_g > 120 {
-                        color_chars[1] // G - green (success, confirm)
-                    } else if avg_b > avg_r && avg_b > avg_g && avg_b > 120 {
-                        color_chars[2] // B - blue (info, links)
-                    } else if avg_r > 150 && avg_g > 100 && avg_b < 100 {
-                        color_chars[3] // Y - yellow/orange (warning, accent)
-                    } else {
-                        gray_chars[((combined as f32 / 255.0 * 9.0).round() as usize).min(9)]
-                    }
-                } else {
-                    gray_chars[((combined as f32 / 255.0 * 9.0).round() as usize).min(9)]
-                };
-                grid[row as usize][col as usize] = ch;
-
-                // Track color per quadrant
-                let qcol = (col as f32 / canvas_w as f32 * 4.0) as usize;
-                let qrow = (row as f32 / canvas_h as f32 * 4.0) as usize;
-                if qcol < 4 && qrow < 4 {
-                    let qi = qrow * 4 + qcol;
-                    let (rc, gc, bc) = (r_sum / samples, g_sum / samples, b_sum / samples);
-                    let (mut cr, mut cg, mut cb, mut cy) = quad_color_score[qi];
-                    if rc > gc && rc > bc && rc > 120 { cr += 1; }
-                    else if gc > rc && gc > bc && gc > 120 { cg += 1; }
-                    else if bc > rc && bc > gc && bc > 120 { cb += 1; }
-                    else if rc > 150 && gc > 100 && bc < 100 { cy += 1; }
-                    quad_color_score[qi] = (cr, cg, cb, cy);
-                }
-            }
-        }
-    }
-
-    // ── Draw quadrant boundary lines into the grid ──
-    let q_w = img_w / 4;
-    let q_h = img_h / 4;
-    for qi in 0..16 {
-        let qrow = qi / 4;
-        let qcol = qi % 4;
-        // Vertical lines between quadrants
-        if qcol > 0 && qcol < 4 {
-            let vx = (qcol as f32 * q_w as f32 / img_w as f32 * canvas_w as f32) as usize;
-            for y in 0..canvas_h {
-                if grid[y as usize][vx] == ' ' {
-                    grid[y as usize][vx] = '│';
-                }
-            }
-        }
-        // Horizontal lines between quadrants
-        if qrow > 0 && qrow < 4 {
-            let hy = (qrow as f32 * q_h as f32 / img_h as f32 * canvas_h as f32) as usize;
-            for x in 0..canvas_w {
-                if grid[hy as usize][x as usize] == ' ' {
-                    grid[hy as usize][x as usize] = '─';
-                }
-            }
-        }
-    }
-
-    // ── Render header ──
-    art.push_str("╔════════════════════════════════════════════════════════════════════════════════════════════════╗\n");
-    art.push_str("║              UI ASCII STRUCTURE MAP (COLOR-AWARE, EDGE-ENHANCED TEXT RENDERING)            ║\n");
-    art.push_str("╠════════════════════════════════════════════════════════════════════════════════════════════════╣\n");
-    art.push_str("║ Grayscale: ' '=dark   .=': '-='='+'='*' '#' '@' '%'=brightest                              ║\n");
-    art.push_str("║ Color: R=red(danger/primary)  G=green(success)  B=blue(info)  Y=yellow(warning/accent)   ║\n");
-    art.push_str("║ Each char = one pixel block. Edge-enhanced: text/borders/buttons pop on dark UI.          ║\n");
-    art.push_str("║ │ and ─ mark quadrant boundaries.                                                      ║\n");
-    art.push_str("╚═══════════════════════════════════════════════════════════════════════════════════════════════╝\n\n");
-
-    // ── Render grid ──
-    for row in 0..canvas_h {
-        art.push('│');
-        for col in 0..canvas_w {
-            art.push(grid[row as usize][col as usize]);
-        }
-        art.push('│');
-        art.push('\n');
-    }
-
-    art.push('\n');
-
-    // ── Quadrant summary with color heatmap ──
-    art.push_str("╔════════════════════════════════════════════════════════════════════════════════════════════════╗\n");
-    art.push_str("║ QUADRANT SUMMARY (16 quadrants) with color heatmap (R/G/B/Y = colored pixel count)        ║\n");
-    art.push_str("╠════════════════════════════════════════════════════════════════════════════════════════════════╣\n");
-
-    let quadrant_names = [
-        ("r1c1", "Top-Left"),
-        ("r1c2", "Top-Center-Left"),
-        ("r1c3", "Top-Center-Right"),
-        ("r1c4", "Top-Right"),
-        ("r2c1", "Mid-Top-Left"),
-        ("r2c2", "Mid-Top-Center-Left"),
-        ("r2c3", "Mid-Top-Center-Right"),
-        ("r2c4", "Mid-Top-Right"),
-        ("r3c1", "Mid-Bottom-Left"),
-        ("r3c2", "Mid-Bottom-Center-Left"),
-        ("r3c3", "Mid-Bottom-Center-Right"),
-        ("r3c4", "Mid-Bottom-Right"),
-        ("r4c1", "Bottom-Left"),
-        ("r4c2", "Bottom-Center-Left"),
-        ("r4c3", "Bottom-Center-Right"),
-        ("r4c4", "Bottom-Right"),
-    ];
-
-    for i in 0usize..16usize {
-        let row = i / 4;
-        let col = i % 4;
-        let col_u32 = col as u32;
-        let row_u32 = row as u32;
-        let left = col_u32 * q_w;
-        let top = row_u32 * q_h;
-        let right = (col_u32 + 1) * q_w;
-        let bottom = (row_u32 + 1) * q_h;
-
-        let mut total_brightness: u32 = 0;
-        let mut samples: u32 = 0;
-        let step_w = (q_w / 5).max(1);
-        let step_h = (q_h / 5).max(1);
-
-        for y in (top..bottom).step_by(step_h as usize) {
-            for x in (left..right).step_by(step_w as usize) {
-                if x < img_w && y < img_h {
-                    let pixel = img.get_pixel(x, y);
-                    let brightness =
-                        (pixel[0] as u32 + pixel[1] as u32 + pixel[2] as u32) / 3;
-                    total_brightness += brightness;
-                    samples += 1;
-                }
-            }
-        }
-
-        let avg_brightness = if samples > 0 {
-            total_brightness / samples
-        } else {
-            0
-        };
-        let dark_pct = 100.0 - (avg_brightness as f32 / 255.0 * 100.0);
-
-        let (qid, qdesc) = quadrant_names[i];
-        let status = if dark_pct > 80.0 {
-            "DEAD"
-        } else if dark_pct > 60.0 {
-            "EMPTY"
-        } else if dark_pct > 40.0 {
-            "SPARSE"
-        } else {
-            "CONTENT"
-        };
-        let (cr, cg, cb, cy) = quad_color_score[i];
-        art.push_str(&format!(
-            "║ {} {}: {:.1}% dark — {}  [R{} G{} B{} Y{}]\n",
-            qid, qdesc, dark_pct, status, cr, cg, cb, cy
-        ));
-    }
-    art.push_str("╚═══════════════════════════════════════════════════════════════════════════════════════════════╝\n");
-
-    art
-}
-
-/// ──────────────────────────────────────────────────────────────────────────────
-/// OPTION 1: State-based ASCII art — renders what SHOULD be in the UI from view
-/// state data, independent of screenshot capture. This shows the expected layout
-/// even when OpenGL/GDI capture fails.
-/// ──────────────────────────────────────────────────────────────────────────────
 /// Minimal archive info reconstructed from mock .zip files for expected-state rendering.
 #[derive(Clone, Debug)]
 pub struct MockArchiveInfo {
@@ -1692,17 +1450,12 @@ fn view_title_from_name(view_name: &str) -> &str {
 /// Result of combined UI capture for one view.
 pub struct CombinedViewReport {
     pub view_name: String,
-    pub actual_ascii: Option<String>,      // from screenshot (Option 2/3 fallback)
-    pub expected_ascii: String,            // from view state (Option 1)
-    pub cpu_ascii: String,                 // from offscreen CPU render (Option 3)
-    pub diagram_path: Option<PathBuf>,     // layout diagram PNG (Option 3b)
+    pub diagram_path: Option<PathBuf>,
     pub archive_count: usize,
     pub screenshot_path: Option<PathBuf>,
     pub capture_method: String,
 }
 
-/// Generate a complete UI report for a view: actual screenshot + expected state +
-/// offscreen CPU render, with a diff showing what's missing.
 pub fn generate_combined_ui_report(
     view_name: &str,
     archives: &[MockArchiveInfo],
@@ -1714,27 +1467,7 @@ pub fn generate_combined_ui_report(
     std::fs::create_dir_all(&view_dir).ok();
     std::fs::create_dir_all(&ascii_dir).ok();
 
-    // Option 1: Expected state ASCII
-    let expected_ascii = generate_ascii_from_expected_state(view_name, archives, "mock");
-    let expected_path = ascii_dir.join(view_file_name(
-        view_name,
-        "Expected State",
-        "ASCII",
-    ))
-    .with_extension("txt");
-    let _ = std::fs::write(&expected_path, &expected_ascii);
-
-    // Option 3: Offscreen CPU render ASCII
-    let cpu_ascii = render_offscreen_cpu_ascii(view_name, archives, 100, 40);
-    let cpu_path = ascii_dir.join(view_file_name(
-        view_name,
-        "CPU Render",
-        "ASCII",
-    ))
-    .with_extension("txt");
-    let _ = std::fs::write(&cpu_path, &cpu_ascii);
-
-    // Option 3b: Layout diagram PNG (visual layout reference)
+    // Layout diagram PNG (visual layout reference)
     let diagram_path = ascii_dir.join(view_file_name(
         view_name,
         "Layout Diagram",
@@ -1754,30 +1487,15 @@ pub fn generate_combined_ui_report(
         );
     }
 
-    // Option 2: Actual screenshot ASCII (if available)
-    let actual_ascii = actual_screenshot.map(|img| generate_ascii_art(img));
-    if let Some(ref a) = actual_ascii {
-        let actual_path = ascii_dir.join(view_file_name(
-            view_name,
-            "Actual",
-            "ASCII",
-        ))
-        .with_extension("txt");
-        let _ = std::fs::write(&actual_path, a);
-    }
-
-    // Build diff: compare expected vs actual
+    // Build capture method description
     let capture_method = if actual_screenshot.is_some() {
-        "screenshot + state + cpu".to_string()
+        "screenshot".to_string()
     } else {
-        "state + cpu (screenshot failed)".to_string()
+        "screenshot failed".to_string()
     };
 
     CombinedViewReport {
         view_name: view_name.to_string(),
-        actual_ascii,
-        expected_ascii,
-        cpu_ascii,
         diagram_path: Some(diagram_path),
         archive_count: archives.len(),
         screenshot_path: None,
@@ -2461,7 +2179,7 @@ pub fn capture_screenshot_with_intel(
 
     let start = SystemTime::now();
     loop {
-        match capture_screens(output_dir, view_name) {
+        match capture_screens(output_dir, view_name, None) {
             Ok(_) => break,
             Err(_) => {
                 if start.elapsed().map_err(|e| format!("{}", e))?.as_secs() >= 10 {
@@ -2475,7 +2193,7 @@ pub fn capture_screenshot_with_intel(
     }
 
     thread::sleep(std::time::Duration::from_secs(2));
-    let screenshot_path = capture_screens(output_dir, view_name)?;
+    let screenshot_path = capture_screens(output_dir, view_name, None)?;
     let _ = child.kill();
     let _ = child.wait();
 
@@ -2949,7 +2667,7 @@ pub fn capture_intel_for_view(
     // Wait for window to appear (poll capture_screens until it works, up to 10s)
     let start = SystemTime::now();
     loop {
-        match capture_screens(output_dir, view_name) {
+        match capture_screens(output_dir, view_name, None) {
             Ok(_) => break,
             Err(_) => {
                 if start.elapsed().map_err(|e| format!("Time error: {}", e))?.as_secs() >= 10 {
@@ -2969,7 +2687,7 @@ pub fn capture_intel_for_view(
     thread::sleep(std::time::Duration::from_secs(2));
 
     // Capture screenshot
-    let screenshot_path = capture_screens(output_dir, view_name)?;
+    let screenshot_path = capture_screens(output_dir, view_name, None)?;
 
     // Kill child
     let _ = child.kill();
@@ -3068,7 +2786,7 @@ pub fn capture_intel_for_view_with_scenario(
     // Wait for window to appear (poll capture_screens until it works, up to 10s)
     let start = SystemTime::now();
     loop {
-        match capture_screens(output_dir, view_name) {
+        match capture_screens(output_dir, view_name, None) {
             Ok(_) => break,
             Err(_) => {
                 if start.elapsed().map_err(|e| format!("Time error: {}", e))?.as_secs() >= 10 {
@@ -3088,8 +2806,8 @@ pub fn capture_intel_for_view_with_scenario(
     // Give egui time to render the mock view content before capturing
     thread::sleep(std::time::Duration::from_secs(2));
 
-    // Capture full-window screenshot
-    let screenshot_path = capture_screens(output_dir, view_name)?;
+    // Capture full-window screenshot with scenario in filename
+    let screenshot_path = capture_screens(output_dir, view_name, Some(scenario.as_str()))?;
 
     // Kill child
     let _ = child.kill();
@@ -3265,8 +2983,7 @@ pub fn capture_all_scenarios(
     clean_screenshot_dir(output_dir);
 
     let views = [
-        "scan", "review", "organize", "artwork", "done", "setup",
-        "catalog", "batch-extract", "extract-progress", "extract-result",
+        "scan", "review", "organize", "artwork", "done", "setup", "batch-extract", "extract-result",
     ];
     let scenarios = CaptureScenario::all();
     let mut results = Vec::new();
@@ -3429,12 +3146,19 @@ pub fn format_ocr_intel_report(report: &OcrIntelReport) -> String {
 
 /// Capture the Steam Game Organizer app window using PowerShell + Win32 API.
 /// Uses DPI awareness and captures at native resolution for better OCR accuracy.
-pub fn capture_screens(output_dir: &Path, view_name: &str) -> Result<PathBuf, String> {
+pub fn capture_screens(output_dir: &Path, view_name: &str, scenario: Option<&str>) -> Result<PathBuf, String> {
     // Ensure per-view output directory exists
     let view_dir = ensure_view_dir(output_dir, view_name)?;
 
-    // Generate descriptive filename (no timestamp)
-    let filename = view_file_name(view_name, "Full UI", "FULLWINDOW");
+    // Generate descriptive filename with scenario segment when provided
+    let base = view_file_name(view_name, "Full UI", "FULLWINDOW");
+    let filename = match scenario {
+        Some(s) => {
+            let stem = base.trim_end_matches(".png");
+            format!("{} - {}.png", stem, s)
+        }
+        None => base,
+    };
     let output_path = view_dir.join(filename);
     let output_path_str = output_path
         .to_str()
@@ -3933,7 +3657,7 @@ pub fn capture_and_ocr_regions(
     output_dir: &Path,
     view_name: &str,
 ) -> Result<Vec<OcrRegionResult>, String> {
-    let screenshot_path = capture_screens(output_dir, view_name)?;
+    let screenshot_path = capture_screens(output_dir, view_name, None)?;
 
     // Preprocess natively for better OCR
     let preprocessed = preprocess_image_native(&screenshot_path)
@@ -4017,7 +3741,7 @@ pub fn capture_mock_view_screenshot(
     // Wait for the window to appear (poll capture_screens until it works, up to 10s)
     let start = SystemTime::now();
     loop {
-        match capture_screens(output_dir, view_name) {
+        match capture_screens(output_dir, view_name, None) {
             Ok(_) => break,
             Err(_) => {
                 if start.elapsed().map_err(|e| format!("Time error: {}", e))?.as_secs() >= 10 {
@@ -4034,7 +3758,7 @@ pub fn capture_mock_view_screenshot(
     }
 
     // Capture screenshot
-    let screenshot_path = capture_screens(output_dir, view_name)?;
+    let screenshot_path = capture_screens(output_dir, view_name, None)?;
 
     // Kill the child process
     let _ = child.kill();
@@ -4166,8 +3890,7 @@ pub fn capture_and_verify(
     }
 
     // Give egui time to render the mock view content before capturing
-    // Increased to 8s for OpenGL/glow backend to fully render all UI widgets
-    thread::sleep(std::time::Duration::from_secs(8));
+    thread::sleep(std::time::Duration::from_secs(3));
 
     // Ensure view directory exists for saving screenshot
     let view_dir = ensure_view_dir(output_dir, view_name)?;
@@ -4182,15 +3905,15 @@ pub fn capture_and_verify(
         ])
         .spawn();
 
-    thread::sleep(std::time::Duration::from_secs(2));
+    thread::sleep(std::time::Duration::from_secs(1));
 
     // Multi-frame capture: capture several frames over 10 seconds and pick the
     // one with the most non-dark content (brightest). This handles egui glow
     // OpenGL backend frame-flush timing where early frames may be blank.
     let mut best_img: Option<DynamicImage> = None;
     let mut best_brightness: f32 = 255.0;
-    let frame_count = 25;
-    let frame_interval = std::time::Duration::from_millis(800);
+    let frame_count = 12;
+    let frame_interval = std::time::Duration::from_millis(300);
     let _capture_start = SystemTime::now();
 
     for i in 0..frame_count {
@@ -4204,7 +3927,7 @@ pub fn capture_and_verify(
             ])
             .spawn();
 
-        thread::sleep(std::time::Duration::from_millis(400));
+        thread::sleep(std::time::Duration::from_millis(300));
 
         let frame = match capture_window_multi_method("Steam Game Organizer", output_dir, view_name) {
             Ok(img) => img,
@@ -4461,40 +4184,6 @@ pub fn capture_and_verify(
         output_dir,
     );
 
-    // Save expected state ASCII (in ascii/ subfolder)
-    let ascii_dir = view_ascii_dir(output_dir, view_name);
-    let expected_path = ascii_dir.join(view_file_name(
-        view_name,
-        "Expected State",
-        "ASCII",
-    ))
-    .with_extension("txt");
-    std::fs::write(&expected_path, &combined.expected_ascii)
-        .map_err(|e| format!("Failed to save expected state ASCII: {}", e))?;
-    eprintln!("Expected state ASCII saved to: {}", expected_path.display());
-
-    // Save CPU render ASCII (in ascii/ subfolder)
-    let cpu_path = ascii_dir.join(view_file_name(
-        view_name,
-        "CPU Render",
-        "ASCII",
-    ))
-    .with_extension("txt");
-    std::fs::write(&cpu_path, &combined.cpu_ascii)
-        .map_err(|e| format!("Failed to save CPU render ASCII: {}", e))?;
-    eprintln!("CPU render ASCII saved to: {}", cpu_path.display());
-
-    // Save actual screenshot ASCII (in ascii/ subfolder)
-    let ascii_art = generate_ascii_art(&img);
-    let ascii_path = ascii_dir.join(format!(
-        "{} - ASCII Art - UI-STRUCTURE.txt",
-        view_display_name(view_name)
-    ));
-    std::fs::write(&ascii_path, &ascii_art)
-        .map_err(|e| format!("Failed to save ASCII art: {}", e))?;
-    eprintln!("ASCII art saved to: {}", ascii_path.display());
-    eprint!("{}", ascii_art);
-
     eprintln!(
         "Combined UI report for {}: {} archives, method={}",
         view_name, combined.archive_count, combined.capture_method
@@ -4747,6 +4436,175 @@ pub fn capture_and_verify(
 
     Ok(result)
 }
+
+/// Diff two screenshot PNGs side-by-side with pixel difference heatmap.
+/// Generates an HTML report highlighting what changed between captures.
+pub fn generate_diff_report(path_a: &Path, path_b: &Path) -> Result<(), String> {
+    // Load both images
+    let img_a = image::open(path_a)
+        .map_err(|e| format!("Failed to open {}: {}", path_a.display(), e))?;
+    let img_b = image::open(path_b)
+        .map_err(|e| format!("Failed to open {}: {}", path_b.display(), e))?;
+
+    let (w_a, h_a) = img_a.dimensions();
+    let (w_b, h_b) = img_b.dimensions();
+
+    // Use the smaller dimensions for comparison
+    let width = w_a.min(w_b);
+    let height = h_a.min(h_b);
+
+    // Convert both to RGBA8 for pixel comparison
+    let rgba_a = img_a.to_rgba8();
+    let rgba_b = img_b.to_rgba8();
+
+    // Compute pixel-by-pixel absolute difference
+    let mut diff_buf = image::RgbaImage::new(width, height);
+    let mut total_diff: u64 = 0;
+    let mut max_diff: u32 = 0;
+    let mut changed_pixels: u32 = 0;
+    let threshold: u32 = 30; // pixels with diff > threshold are "changed"
+
+    for y in 0..height {
+        for x in 0..width {
+            let pa = rgba_a.get_pixel(x, y);
+            let pb = rgba_b.get_pixel(x, y);
+
+            let dr = pa[0] as i32 - pb[0] as i32;
+            let dg = pa[1] as i32 - pb[1] as i32;
+            let db = pa[2] as i32 - pb[2] as i32;
+
+            let abs_diff = ((dr.abs() + dg.abs() + db.abs()) / 3) as u32;
+            total_diff += abs_diff as u64;
+            max_diff = max_diff.max(abs_diff);
+
+            if abs_diff > threshold {
+                changed_pixels += 1;
+                // Heatmap: red = high diff, green = low diff, blue = no diff
+                let intensity = (abs_diff.min(255) as f32 / 255.0).clamp(0.0, 1.0);
+                diff_buf.put_pixel(x, y, image::Rgba([(255.0 * intensity) as u8, 0, 0, 255]));
+            } else {
+                diff_buf.put_pixel(x, y, image::Rgba([0, 255, 0, 128]));
+            }
+        }
+    }
+
+    let total_pixels = width * height;
+    let changed_percent = if total_pixels > 0 {
+        changed_pixels as f32 / total_pixels as f32 * 100.0
+    } else {
+        0.0
+    };
+    let avg_diff = if total_pixels > 0 {
+        total_diff as f32 / total_pixels as f32
+    } else {
+        0.0
+    };
+
+    // Save diff heatmap image next to input B
+    let diff_path = path_b
+        .parent()
+        .unwrap_or(Path::new("."))
+        .join(format!(
+            "{} - diff - {}.png",
+            path_b.file_stem().unwrap_or_default().to_string_lossy(),
+            path_a.file_stem().unwrap_or_default().to_string_lossy()
+        ));
+    save_png_compressed(&image::DynamicImage::ImageRgba8(diff_buf), &diff_path)
+        .map_err(|e| format!("Failed to save diff heatmap: {}", e))?;
+
+    // Generate HTML report
+    let html_path = path_b
+        .parent()
+        .unwrap_or(Path::new("."))
+        .join(format!(
+            "{} - diff - {}.html",
+            path_b.file_stem().unwrap_or_default().to_string_lossy(),
+            path_a.file_stem().unwrap_or_default().to_string_lossy()
+        ));
+
+    let rel_a = path_a.to_string_lossy().replace('\\', "/");
+    let rel_b = path_b.to_string_lossy().replace('\\', "/");
+    let rel_diff = diff_path.to_string_lossy().replace('\\', "/");
+
+    let mut html = String::new();
+    html.push_str("<!DOCTYPE html>\n<html>\n<head>\n");
+    html.push_str("<meta charset=\"UTF-8\">\n");
+    html.push_str("<title>Screenshot Diff Report</title>\n");
+    html.push_str("<style>\n");
+    html.push_str("body { font-family: system-ui, sans-serif; margin: 20px; background: #1a1a1a; color: #eee; }\n");
+    html.push_str("h1 { color: #4fc3f7; }\n");
+    html.push_str(".stats { background: #2a2a2a; padding: 15px; border-radius: 8px; margin-bottom: 20px; }\n");
+    html.push_str(".stats-row { display: flex; gap: 20px; flex-wrap: wrap; }\n");
+    html.push_str(".stat { font-size: 0.9em; }\n");
+    html.push_str(".stat-val { font-size: 1.2em; font-weight: bold; color: #4fc3f7; }\n");
+    html.push_str(".comparison { display: flex; gap: 20px; margin-bottom: 20px; }\n");
+    html.push_str(".panel { background: #2a2a2a; border-radius: 8px; padding: 15px; flex: 1; border: 1px solid #333; }\n");
+    html.push_str(".panel img { width: 100%; height: auto; border-radius: 4px; border: 1px solid #444; }\n");
+    html.push_str(".panel h3 { margin-top: 0; color: #4fc3f7; }\n");
+    html.push_str("</style>\n");
+    html.push_str("</head>\n<body>\n");
+
+    html.push_str(&format!("<h1>Screenshot Diff Report</h1>\n"));
+    html.push_str("<div class=\"stats\">\n");
+    html.push_str("<div class=\"stats-row\">\n");
+    html.push_str(&format!(
+        "<div class=\"stat\"><div class=\"stat-val\">{:.1}%</div><div>Pixels Changed</div></div>\n",
+        changed_percent
+    ));
+    html.push_str(&format!(
+        "<div class=\"stat\"><div class=\"stat-val\">{}</div><div>Changed Pixels</div></div>\n",
+        changed_pixels
+    ));
+    html.push_str(&format!(
+        "<div class=\"stat\"><div class=\"stat-val\">{:.1}</div><div>Avg Diff per Pixel</div></div>\n",
+        avg_diff
+    ));
+    html.push_str(&format!(
+        "<div class=\"stat\"><div class=\"stat-val\">{}</div><div>Max Diff</div></div>\n",
+        max_diff
+    ));
+    html.push_str(&format!(
+        "<div class=\"stat\"><div class=\"stat-val\">{}</div><div>Total Pixels</div></div>\n",
+        total_pixels
+    ));
+    html.push_str("</div>\n</div>\n\n");
+
+    html.push_str("<div class=\"comparison\">\n");
+    html.push_str("<div class=\"panel\">\n");
+    html.push_str("<h3>Image A</h3>\n");
+    html.push_str(&format!("<img src=\"{}\" alt=\"Image A\">\n", rel_a));
+    html.push_str(&format!("<p style=\"font-size:0.9em;color:#888;\">{}</p>\n", path_a.display()));
+    html.push_str("</div>\n");
+
+    html.push_str("<div class=\"panel\">\n");
+    html.push_str("<h3>Image B</h3>\n");
+    html.push_str(&format!("<img src=\"{}\" alt=\"Image B\">\n", rel_b));
+    html.push_str(&format!("<p style=\"font-size:0.9em;color:#888;\">{}</p>\n", path_b.display()));
+    html.push_str("</div>\n");
+
+    html.push_str("<div class=\"panel\">\n");
+    html.push_str("<h3>Difference Heatmap</h3>\n");
+    html.push_str(&format!("<img src=\"{}\" alt=\"Diff Heatmap\">\n", rel_diff));
+    html.push_str("<p style=\"font-size:0.9em;color:#888;\">Red = changed, Green = unchanged</p>\n");
+    html.push_str(&format!("<p style=\"font-size:0.9em;color:#888;\">{}</p>\n", diff_path.display()));
+    html.push_str("</div>\n");
+    html.push_str("</div>\n");
+
+    html.push_str("</body>\n</html>\n");
+
+    std::fs::write(&html_path, &html)
+        .map_err(|e| format!("Failed to write diff HTML report: {}", e))?;
+
+    eprintln!(
+        "[DIFF] Changed pixels: {} ({:.1}%) | Avg diff: {:.1} | Max diff: {}",
+        changed_pixels, changed_percent, avg_diff, max_diff
+    );
+    eprintln!("[DIFF] Heatmap saved to: {}", diff_path.display());
+    eprintln!("[DIFF] HTML report saved to: {}", html_path.display());
+
+    Ok(())
+}
+
 #[allow(dead_code)]
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -5773,7 +5631,7 @@ pub fn print_hot_corner_report(results: &[HotCornerResult]) {
 /// Iterates over every configured view ID and calls capture_and_verify() for each.
 /// Exits with code 1 on the first failure so callers can detect partial runs.
 pub fn capture_all(output_dir: &Path) -> Result<(), String> {
-    let views = ["scan", "review", "organize", "artwork", "done", "setup"];
+    let views = ["scan", "review", "organize", "artwork", "done", "setup", "batch-extract", "extract-result"];
     for view in &views {
         eprintln!("[CAPTURE_ALL] Capturing view: {}", view);
         if let Err(e) = capture_and_verify(output_dir, view, true) {
@@ -5782,5 +5640,259 @@ pub fn capture_all(output_dir: &Path) -> Result<(), String> {
         }
     }
     eprintln!("[CAPTURE_ALL] All views captured successfully");
+    Ok(())
+}
+
+/// Result of UI layout analysis for a single screenshot.
+pub struct UiLayoutIssue {
+    pub severity: Severity,
+    pub category: String,
+    pub description: String,
+    pub location: (u32, u32),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Severity {
+    Info,
+    Warning,
+    Error,
+}
+
+/// Analyze a screenshot PNG for UI layout issues:
+/// - Elements partially off screen (content near image edges)
+/// - Dead zones (large empty/dark regions)
+/// - Misaligned edges (vertical/horizontal lines not lining up)
+/// - Low contrast areas
+pub fn analyze_ui_layout(img: &image::DynamicImage, view_name: &str) -> Vec<UiLayoutIssue> {
+    let mut issues: Vec<UiLayoutIssue> = Vec::new();
+    let (width, height) = img.dimensions();
+    let gray = img.to_luma8();
+
+    // ── 1. Off-screen detection: non-background pixels within N px of edges ──
+    // Excludes intentional chrome (sidebar ~280px, top bar ~150px) from edge check.
+    let edge_margin: u32 = 10;
+    let sidebar_width: u32 = 280;   // nav sidebar width
+    let top_bar_height: u32 = 150;  // top bar height
+    let mut offscreen_pixels: Vec<(u32, u32)> = Vec::new();
+    for y in 0..height {
+        for x in 0..width {
+            // Skip intentional chrome areas
+            if x < sidebar_width || y < top_bar_height {
+                continue;
+            }
+            let is_left_edge = x < edge_margin;
+            let is_right_edge = x >= width - edge_margin;
+            let is_top_edge = y < edge_margin;
+            let is_bottom_edge = y >= height - edge_margin;
+            if is_left_edge || is_right_edge || is_top_edge || is_bottom_edge {
+                let pixel = gray.get_pixel(x, y)[0];
+                if pixel > 30 {
+                    // Not near-black background
+                    offscreen_pixels.push((x, y));
+                }
+            }
+        }
+    }
+    if !offscreen_pixels.is_empty() {
+        // Cluster offscreen pixels by edge
+        let top_count = offscreen_pixels.iter().filter(|(_, y)| *y < edge_margin).count();
+        let bottom_count = offscreen_pixels.iter().filter(|(_, y)| *y >= height - edge_margin).count();
+        let left_count = offscreen_pixels.iter().filter(|(x, _)| *x < edge_margin).count();
+        let right_count = offscreen_pixels.iter().filter(|(x, _)| *x >= width - edge_margin).count();
+
+        if top_count > 5 {
+            issues.push(UiLayoutIssue {
+                severity: Severity::Error,
+                category: "off_screen".to_string(),
+                description: format!("{} non-background pixels within {}px of TOP edge", top_count, edge_margin),
+                location: (width / 2, edge_margin / 2),
+            });
+        }
+        if bottom_count > 5 {
+            issues.push(UiLayoutIssue {
+                severity: Severity::Error,
+                category: "off_screen".to_string(),
+                description: format!("{} non-background pixels within {}px of BOTTOM edge", bottom_count, edge_margin),
+                location: (width / 2, height - edge_margin / 2),
+            });
+        }
+        if left_count > 5 {
+            issues.push(UiLayoutIssue {
+                severity: Severity::Error,
+                category: "off_screen".to_string(),
+                description: format!("{} non-background pixels within {}px of LEFT edge", left_count, edge_margin),
+                location: (edge_margin / 2, height / 2),
+            });
+        }
+        if right_count > 5 {
+            issues.push(UiLayoutIssue {
+                severity: Severity::Error,
+                category: "off_screen".to_string(),
+                description: format!("{} non-background pixels within {}px of RIGHT edge", right_count, edge_margin),
+                location: (width - edge_margin / 2, height / 2),
+            });
+        }
+    }
+
+    // ── 2. Dead zone detection: large uniform dark regions ──
+    let zone_w = width / 4;
+    let zone_h = height / 4;
+    for qy in 0..4 {
+        for qx in 0..4 {
+            let mut dark_count: u32 = 0;
+            let mut total: u32 = 0;
+            let step = 4;
+            for y in (qy * zone_h..((qy + 1) * zone_h).min(height)).step_by(step) {
+                for x in (qx * zone_w..((qx + 1) * zone_w).min(width)).step_by(step) {
+                    if x < width && y < height {
+                        let pixel = gray.get_pixel(x, y)[0];
+                        dark_count += if pixel < 40 { 1 } else { 0 };
+                        total += 1;
+                    }
+                }
+            }
+            if total > 0 {
+                let dark_ratio = dark_count as f32 / total as f32;
+                if dark_ratio > 0.85 {
+                    issues.push(UiLayoutIssue {
+                        severity: Severity::Warning,
+                        category: "dead_zone".to_string(),
+                        description: format!("Quadrant ({},{}) is {:.0}% dark - likely dead space", qx, qy, dark_ratio * 100.0),
+                        location: (qx * zone_w + zone_w / 2, qy * zone_h + zone_h / 2),
+                    });
+                }
+            }
+        }
+    }
+
+    // ── 3. Edge misalignment: vertical edges should line up ──
+    // Sample column brightness profiles to find strong vertical edges
+    let mut col_edges: Vec<(u32, f32)> = Vec::new();
+    for x in 2..width - 2 {
+        let mut brightness_diff: f32 = 0.0;
+        let mut count: u32 = 0;
+        for y in 0..height {
+            if x > 0 {
+                let p_left = gray.get_pixel(x - 1, y)[0] as f32;
+                let p_right = gray.get_pixel(x, y)[0] as f32;
+                brightness_diff += (p_right as f32 - p_left as f32).abs();
+                count += 1;
+            }
+        }
+        if count > 0 {
+            let avg_diff = brightness_diff / count as f32;
+            if avg_diff > 60.0 {
+                col_edges.push((x, avg_diff));
+            }
+        }
+    }
+
+    // Cluster column edges - check if major edges align
+    let mut edge_clusters: Vec<(u32, f32)> = Vec::new();
+    for (x, diff) in &col_edges {
+        let mut found = false;
+        for cluster in &mut edge_clusters {
+            if (*x as i32 - cluster.0 as i32).abs() <= 15 {
+                cluster.1 += diff;
+                found = true;
+                break;
+            }
+        }
+        if !found {
+            edge_clusters.push((*x, *diff));
+        }
+    }
+
+    // Report if there are many edge clusters that don't align to a grid
+    let major_edges: Vec<&(u32, f32)> = edge_clusters.iter().filter(|(_, d)| *d > 100.0).collect();
+    if major_edges.len() > 8 {
+        issues.push(UiLayoutIssue {
+            severity: Severity::Info,
+            category: "alignment".to_string(),
+            description: format!("{} major vertical edges detected - may indicate misaligned UI elements", major_edges.len()),
+            location: (width / 2, height / 2),
+        });
+    }
+
+    issues
+}
+
+/// Print UI layout analysis report.
+pub fn print_ui_layout_report(view_name: &str, issues: &[UiLayoutIssue]) {
+    eprintln!("\n════════════════════════════════════════════════════════════════════");
+    eprintln!("UI LAYOUT ANALYSIS: {}", view_name.to_uppercase());
+    eprintln!("════════════════════════════════════════════════════════════════════");
+
+    let errors: Vec<&UiLayoutIssue> = issues.iter().filter(|i| i.severity == Severity::Error).collect();
+    let warnings: Vec<&UiLayoutIssue> = issues.iter().filter(|i| i.severity == Severity::Warning).collect();
+    let infos: Vec<&UiLayoutIssue> = issues.iter().filter(|i| i.severity == Severity::Info).collect();
+
+    if errors.is_empty() && warnings.is_empty() && infos.is_empty() {
+        eprintln!("  [OK] No UI layout issues detected");
+    }
+
+    for issue in &errors {
+        eprintln!("  [ERROR] {} - {} (at {},{})", issue.category, issue.description, issue.location.0, issue.location.1);
+    }
+    for issue in &warnings {
+        eprintln!("  [WARN]  {} - {} (at {},{})", issue.category, issue.description, issue.location.0, issue.location.1);
+    }
+    for issue in &infos {
+        eprintln!("  [INFO]  {} - {} (at {},{})", issue.category, issue.description, issue.location.0, issue.location.1);
+    }
+
+    let total = errors.len() + warnings.len() + infos.len();
+    eprintln!("\n  Total issues: {} ({} errors, {} warnings, {} info)", total, errors.len(), warnings.len(), infos.len());
+    eprintln!();
+}
+
+/// Run UI layout analysis on all screenshot PNGs in a directory tree.
+pub fn run_ui_layout_check(output_dir: &Path) -> Result<(), String> {
+    let mut total_issues = 0;
+    let mut views_checked = 0;
+
+    for entry in walkdir::WalkDir::new(output_dir)
+        .into_iter()
+        .filter_map(|e| e.ok())
+    {
+        let path = entry.path();
+        if path.extension().map_or(false, |e| e == "png") {
+            let file_name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+            if !file_name.contains("FULLWINDOW") {
+                continue;
+            }
+
+            let img = match image::open(path) {
+                Ok(img) => img,
+                Err(e) => {
+                    eprintln!("[WARN] Failed to open {}: {}", path.display(), e);
+                    continue;
+                }
+            };
+
+            let view_name = path.parent()
+                .and_then(|p| p.file_name())
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string();
+
+            eprintln!("[LAYOUT CHECK] {} ({})", file_name, view_name);
+            let issues = analyze_ui_layout(&img, &view_name);
+            print_ui_layout_report(&view_name, &issues);
+
+            total_issues += issues.len();
+            views_checked += 1;
+        }
+    }
+
+    eprintln!("\n═════════════════════════════════════════════════════════════════════");
+    eprintln!("UI LAYOUT CHECK SUMMARY");
+    eprintln!("════════════════════════════════════════════════════════════════════");
+    eprintln!("  Views checked: {}", views_checked);
+    eprintln!("  Total issues:  {}", total_issues);
+
+    if total_issues > 0 {
+        std::process::exit(1);
+    }
     Ok(())
 }

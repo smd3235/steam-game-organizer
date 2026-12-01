@@ -49,42 +49,25 @@ impl Application {
         // If mock mode with a scenario, create mock archives in library_root
         if let Some(lib_root) = config.library_root.clone() {
             if mock {
-                if let Err(e) = std::fs::create_dir_all(&lib_root) {
-                    logger.info(
-                        "APPLICATION",
-                        &format!(
-                            "MOCK_LIBRARY_CREATE_FAILED path=[{}] error={}",
-                            lib_root.display(),
-                            e
-                        ),
-                        "",
-                    );
-                } else {
-                    match scenario {
-                        "empty" => {
-                            // No archives - empty state
-                        }
-                        "populated" => {
-                            create_mock_archives(&lib_root, true, logger.as_ref());
-                        }
-                        "error" => {
-                            create_mock_archives(&lib_root, false, logger.as_ref());
-                        }
-                        "loading" => {
-                            create_mock_archives(&lib_root, true, logger.as_ref());
-                        }
-                        _ => {
-                            create_mock_archives(&lib_root, true, logger.as_ref());
-                        }
-                        "error" => {
-                            create_mock_archives(&lib_root, false, logger.as_ref());
-                        }
-                        "loading" => {
-                            create_mock_archives(&lib_root, true, logger.as_ref());
-                        }
-                        _ => {
-                            create_mock_archives(&lib_root, true, logger.as_ref());
-                        }
+                // Clean sandbox to ensure clean state for each scenario
+                let _ = std::fs::remove_dir_all(&lib_root);
+                let _ = std::fs::create_dir_all(&lib_root);
+
+                match scenario {
+                    "empty" => {
+                        // No archives - empty state
+                    }
+                    "populated" => {
+                        create_mock_archives(&lib_root, true, logger.as_ref());
+                    }
+                    "error" => {
+                        create_mock_archives(&lib_root, false, logger.as_ref());
+                    }
+                    "loading" => {
+                        create_mock_archives(&lib_root, true, logger.as_ref());
+                    }
+                    _ => {
+                        create_mock_archives(&lib_root, true, logger.as_ref());
                     }
                 }
             }
