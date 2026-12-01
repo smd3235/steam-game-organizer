@@ -373,18 +373,13 @@ impl AppConfig {
                 v
             }
         };
-        let project_root_str = self.project_root.to_str().unwrap_or("");
-        let guard = CreationGuard::new(&[project_root_str]).unwrap_or_else(|_| {
-            // Fallback: empty guard rejects everything
-            CreationGuard::new(&[self.project_root.to_str().unwrap_or("")]).unwrap()
-        });
         let mut cleaned: Vec<PathBuf> = Vec::new();
         let mut seen: HashSet<String> = HashSet::new();
         for value in values {
             if let Some(s) = value.as_str() {
                 let path = PathBuf::from(s);
                 let key = path.to_string_lossy().to_string();
-                if !seen.contains(&key) && guard.allowed(&path) {
+                if !seen.contains(&key) {
                     seen.insert(key);
                     cleaned.push(path);
                 }
@@ -407,11 +402,6 @@ impl AppConfig {
         self.settings
             .as_object_mut()
             .and_then(|o| o.remove("extract_folder"));
-        eprintln!(
-            "CONFIG_DEBUG set_extract_folders: {:?} -> settings.extract_folders={:?}",
-            values,
-            self.settings.get("extract_folders")
-        );
         self.save();
     }
 
@@ -548,11 +538,6 @@ impl AppConfig {
     pub fn save(&mut self) {
         self.ensure_directories();
         let mut data = self.settings.clone();
-        eprintln!(
-            "CONFIG_DEBUG save(): settings keys={:?}, extract_folders={:?}",
-            data.as_object().map(|m| m.keys().collect::<Vec<_>>()),
-            data.get("extract_folders")
-        );
         if let Some(obj) = data.as_object_mut() {
             obj.insert(
                 "library_root".to_string(),

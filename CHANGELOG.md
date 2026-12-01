@@ -62,6 +62,10 @@ Each entry starts with a type prefix:
 - `src/tools/capture_screens.rs` `capture_window_copyfromscreen()`: Converts `output_path` to an absolute path before passing to PowerShell, so `$bmp.Save()` writes to the same location Rust expects regardless of PowerShell's working directory (previously used relative path, which could save to PowerShell's CWD instead).
 - `src/ui/main_window.rs` `capture_live_screenshot()`: Added background-thread file verification after capture — logs `Capture reported success but file missing at <path>` if the PNG wasn't actually written, and logs file size (`{N} bytes`) on successful capture so users can confirm screenshots are really on disk.
 
+### 2026-12-01 — fix: Extract folder reverting to default on app reopen
+
+- `src/core/config.rs` `extract_folders()`: Removed `CreationGuard` path safety check that was filtering out `library_root`/`extract_folder` paths outside the project root when reading settings.json. `E:\Game Installers` was rejected because it's outside `E:\steam-game-organizer-rust`, causing `extract_folder()` to fall back to `C:\Users\\smd32\\Downloads/Extracted`. Path safety guards (`CreationGuard`) only apply when CREATING directories, not when READING saved settings — removed the guard from `extract_folders()` so user-configured paths outside the project root are preserved.
+
 ### 2026-12-01 — fix: Settings not loading on app reopen (Save button disabled)
 
 - `src/ui/setup_view.rs` `validate_config()`: Now sets `library_root_valid` and `extract_folder_valid` flags when fields are non-empty. Previously these stayed `false` from `new()`, so `all_required_valid()` returned `false` and the Save & Finish Setup button was disabled on initial load — even though `library_root` was correctly loaded from settings.json. This made it appear that settings "weren't saving" because the UI showed them as invalid and blocked re-saving.
