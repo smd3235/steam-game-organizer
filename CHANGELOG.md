@@ -36,6 +36,13 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-12-01 — chore: Remove dead code from screenshot tool module
+
+- `src/tools/mod.rs`: Removed 16 dead module declarations that were never imported anywhere else — these were stub conversions from Python `tools/*.py` during the Rust conversion (2026-11-25) that never got wired into the application:
+  - analyze_screenshot, audit_module_splits, auto_backup, build_icon, compare_backups, dead_space_audit, install_protocol_handler, layout_audit, log_audit, ocr_test, overnight_repair, restore_backup, search_backups, tk_probe, validate_game_names, verify_archives
+- Deleted 15 orphaned source files not declared in `mod.rs` and never imported elsewhere: bundle_runtime.rs, create_shortcut.rs, diff_backups.rs, main.rs, review_backups.rs, run_tests_parallel.rs
+- Reduced compiled crate count from 38 to 22 modules
+
 ### 2026-12-01 — fix: Reorganizing game to new category cleans up empty old game folder AND empty old category folder
 
 - `src/services/organizer_service.rs`: `move_archive()` now cleans up empty directories when reorganizing a game to a new category:
