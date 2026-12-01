@@ -2664,17 +2664,17 @@ pub fn capture_intel_for_view(
         .spawn()
         .map_err(|e| format!("Failed to launch app for mock view '{}': {}", view_name, e))?;
 
-    // Wait for window to appear (poll capture_screens until it works, up to 10s)
+    // Wait for window to appear (poll capture_screens until it works, up to 5s)
     let start = SystemTime::now();
     loop {
         match capture_screens(output_dir, view_name, None) {
             Ok(_) => break,
             Err(_) => {
-                if start.elapsed().map_err(|e| format!("Time error: {}", e))?.as_secs() >= 10 {
+                if start.elapsed().map_err(|e| format!("Time error: {}", e))?.as_secs() >= 5 {
                     let _ = child.kill();
                     let _ = child.wait();
                     return Err(format!(
-                        "App window did not appear for mock view '{}' within 10s",
+                        "App window did not appear for mock view '{}' within 5s",
                         view_name
                     ));
                 }
@@ -2684,7 +2684,7 @@ pub fn capture_intel_for_view(
     }
 
     // Give egui time to render the mock view content before capturing
-    thread::sleep(std::time::Duration::from_secs(2));
+    thread::sleep(std::time::Duration::from_secs(1));
 
     // Capture screenshot
     let screenshot_path = capture_screens(output_dir, view_name, None)?;
@@ -2709,8 +2709,8 @@ pub fn capture_intel_for_view(
         words.iter().map(|w| w.confidence).sum::<f32>() / words.len() as f32
     };
 
-    let high_conf: Vec<OcrWord> = Vec::new();
-    let low_conf: Vec<OcrWord> = Vec::new();
+    let mut high_conf: Vec<OcrWord> = Vec::new();
+    let mut low_conf: Vec<OcrWord> = Vec::new();
     for w in &words {
         if w.confidence >= 80.0 {
             high_conf.push(w.clone());
@@ -2721,6 +2721,7 @@ pub fn capture_intel_for_view(
 
     // Per-region OCR intel
     let mut region_intel = Vec::with_capacity(4);
+    for region_name in ["r1c1", "r1c4", "r4c1", "r4c4"] {
         match capture_single_region_intel(&img, view_name, region_name, output_dir) {
             Ok(ri) => region_intel.push(ri),
             Err(e) => {
@@ -2835,8 +2836,8 @@ pub fn capture_intel_for_view_with_scenario(
         words.iter().map(|w| w.confidence).sum::<f32>() / words.len() as f32
     };
 
-    let high_conf: Vec<OcrWord> = Vec::new();
-    let low_conf: Vec<OcrWord> = Vec::new();
+    let mut high_conf: Vec<OcrWord> = Vec::new();
+    let mut low_conf: Vec<OcrWord> = Vec::new();
     for w in &words {
         if w.confidence >= 80.0 {
             high_conf.push(w.clone());
@@ -3923,7 +3924,7 @@ pub fn capture_and_verify(
     }
 
     // Give egui time to render the mock view content before capturing
-    thread::sleep(std::time::Duration::from_secs(3));
+    thread::sleep(std::time::Duration::from_secs(2));
 
     // Ensure view directory exists for saving screenshot
     let view_dir = ensure_view_dir(output_dir, view_name)?;
@@ -3945,8 +3946,8 @@ pub fn capture_and_verify(
     // OpenGL backend frame-flush timing where early frames may be blank.
     let mut best_img: Option<DynamicImage> = None;
     let mut best_brightness: f32 = 255.0;
-    let frame_count = 12;
-    let frame_interval = std::time::Duration::from_millis(300);
+    let frame_count = 4;
+    let frame_interval = std::time::Duration::from_millis(200);
     let _capture_start = SystemTime::now();
 
     // Pre-build the PowerShell refresh command string once (same every iteration)
