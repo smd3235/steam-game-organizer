@@ -511,6 +511,24 @@ fn calculate_captures_disk_usage() -> u64 {
 
             match capture_result {
                 Ok(_) => {
+                    // Verify the screenshot file actually exists on disk before
+                    // reporting success. capture_window_gdi/copyfromscreen can
+                    // return Ok(()) without writing (e.g. PowerShell saving to
+                    // its own working directory instead of Rust's).
+                    if !screenshot_path.exists()
+                        || screenshot_path.metadata().map_or(true, |m| m.len() == 0)
+                    {
+                        logger.log(
+                            "SCREENSHOT",
+                            &format!(
+                                "Capture reported success but file missing at {}",
+                                screenshot_path.display()
+                            ),
+                            &session_id,
+                        );
+                        return;
+                    }
+
                     let metadata = ScreenshotMetadata {
                         timestamp_secs: timestamp,
                         view: current_view.clone(),
@@ -532,9 +550,13 @@ fn calculate_captures_disk_usage() -> u64 {
                     logger.log(
                         "SCREENSHOT",
                         &format!(
-                            "Live screenshot captured for view '{}' -> {}",
+                            "Live screenshot captured for view '{}' -> {} ({} bytes)",
                             current_view,
-                            screenshot_path.display()
+                            screenshot_path.display(),
+                            screenshot_path
+                                .metadata()
+                                .map(|m| m.len())
+                                .unwrap_or(0)
                         ),
                         &session_id,
                     );

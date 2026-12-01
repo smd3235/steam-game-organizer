@@ -46,6 +46,12 @@ Each entry starts with a type prefix:
 - `src/core/config.rs`: Removed 9 orphaned `settings.*.tmp` files from `config/` left by interrupted atomic writes. Added startup cleanup in `AppConfig::new()` that scans `config/` for `settings.*.tmp` files and deletes them before the app loads settings. This prevents stale temp files from accumulating after crashes between temp-file creation and atomic rename.
 - `src/core/config.rs` `save()`: Already cleans up temp files on all error paths (serialize failure, flush failure, permission-denied exhaustion, other rename failures).
 
+### 2026-12-01 — fix: Screenshot capture now verifies file was actually written
+
+- `src/tools/capture_screens.rs` `capture_window_gdi()`: Added post-save file existence check — `img.save()` can return `Ok(())` without writing on some Windows configurations; now returns an error if the file doesn't exist or is empty after saving.
+- `src/tools/capture_screens.rs` `capture_window_copyfromscreen()`: Converts `output_path` to an absolute path before passing to PowerShell, so `$bmp.Save()` writes to the same location Rust expects regardless of PowerShell's working directory (previously used relative path, which could save to PowerShell's CWD instead).
+- `src/ui/main_window.rs` `capture_live_screenshot()`: Added background-thread file verification after capture — logs `Capture reported success but file missing at <path>` if the PNG wasn't actually written, and logs file size (`{N} bytes`) on successful capture so users can confirm screenshots are really on disk.
+
 ### 2026-12-01 — fix: Empty ascii/ and grids/ subdirectories no longer created
 
 - `src/tools/capture_screens.rs` `ensure_view_dir()`: Now creates only `{ViewName}/` — subdirectories (`ascii/`, `grids/`, `regions/`) are created lazily by the code that actually writes files into them. Previously `ensure_view_dir()` created all four directories upfront for every view, leaving empty `ascii/` and `grids/` folders behind when diagram or grid generation was skipped.

@@ -229,6 +229,17 @@ pub fn view_file_name(view_id: &str, description: &str, location: &str) -> Strin
 /// 2026-11-28: Added CopyFromScreen as primary capture method for OpenGL windows.
 /// Falls back to PrintWindow (GDI) if CopyFromScreen produces a blank result.
 pub fn capture_window_copyfromscreen(window_title: &str, output_path: &Path) -> Result<(), String> {
+    // Convert to absolute path so PowerShell's $bmp.Save() writes to the
+    // same location Rust expects, regardless of PowerShell's working directory.
+    let abs_path = if output_path.is_absolute() {
+        output_path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map_err(|e| format!("Failed to get current directory: {}", e))?
+            .join(output_path)
+    };
+    let abs_path_str = abs_path.to_string_lossy();
+
     let ps_script = format!(
         r#"Add-Type -AssemblyName System.Drawing
 $windowTitle = '{window_title}'
@@ -287,7 +298,7 @@ $bmp = New-Object System.Drawing.Bitmap($width, $height)
 $graphics = [System.Drawing.Graphics]::FromImage($bmp)
 $graphics.CopyFromScreen($left, $top, 0, 0, $bmp.Size)
 $graphics.Dispose()
-$bmp.Save('{output_path}')
+$bmp.Save('{abs_path_str}')
 $bmp.Dispose()
 # Restore window to normal topmost state (no longer always-on-top)
 $HWND_NOTOPMOST = [IntPtr]::new(-2)
@@ -295,7 +306,6 @@ $HWND_NOTOPMOST = [IntPtr]::new(-2)
 Write-Output 'Capture complete: ' + $width + 'x' + $height
 "#,
         window_title = window_title,
-        output_path = output_path.to_string_lossy()
     );
 
     let output = Command::new("powershell")
@@ -494,6 +504,15 @@ pub fn capture_window_gdi(window_title: &str, output_path: &Path) -> Result<(), 
 
     img.save(output_path)
         .map_err(|e| format!("Failed to save screenshot: {}", e))?;
+
+    // Verify the file was actually written (img.save() can return Ok(())
+    // without writing on some Windows configurations).
+    if !output_path.exists() || output_path.metadata().map_or(true, |m| m.len() == 0) {
+        return Err(format!(
+            "Screenshot file not written to {}",
+            output_path.display()
+        ));
+    }
 
     Ok(())
 }
