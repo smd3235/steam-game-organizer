@@ -129,6 +129,26 @@ pub struct Args {
     #[arg(long)]
     pub ui_layout_check: Option<String>,
 
+    /// List pending UI issues from the issue tracker
+    #[arg(long)]
+    pub ui_issue_list: bool,
+
+    /// Mark a UI issue as completed (e.g. --ui-issue-done ISSUE-0001)
+    #[arg(long)]
+    pub ui_issue_done: Option<String>,
+
+    /// Mark a UI issue as in-progress (e.g. --ui-issue-progress ISSUE-0001)
+    #[arg(long)]
+    pub ui_issue_progress: Option<String>,
+
+    /// Generate a UI issue report in markdown or HTML format (e.g. --ui-issue-report report.md)
+    #[arg(long)]
+    pub ui_issue_report: Option<String>,
+
+    /// Issue tracker directory (default: docs/screenshots/live-captures/ui_issues/)
+    #[arg(long, default_value = "docs/screenshots/live-captures/ui_issues")]
+    pub ui_issue_dir: String,
+
     /// Generate an HTML gallery page to browse all captured screenshots
     #[arg(long)]
     pub screenshot_gallery: Option<String>,

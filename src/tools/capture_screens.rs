@@ -5677,6 +5677,8 @@ pub struct UiLayoutIssue {
     pub category: String,
     pub description: String,
     pub location: (u32, u32),
+    pub view: String,
+    pub screenshot: String,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -5734,6 +5736,8 @@ pub fn analyze_ui_layout(img: &image::DynamicImage, view_name: &str) -> Vec<UiLa
                 category: "off_screen".to_string(),
                 description: format!("{} non-background pixels within {}px of TOP edge", top_count, edge_margin),
                 location: (width / 2, edge_margin / 2),
+                view: String::new(),
+                screenshot: String::new(),
             });
         }
         if bottom_count > 5 {
@@ -5742,6 +5746,8 @@ pub fn analyze_ui_layout(img: &image::DynamicImage, view_name: &str) -> Vec<UiLa
                 category: "off_screen".to_string(),
                 description: format!("{} non-background pixels within {}px of BOTTOM edge", bottom_count, edge_margin),
                 location: (width / 2, height - edge_margin / 2),
+                view: String::new(),
+                screenshot: String::new(),
             });
         }
         if left_count > 5 {
@@ -5750,6 +5756,8 @@ pub fn analyze_ui_layout(img: &image::DynamicImage, view_name: &str) -> Vec<UiLa
                 category: "off_screen".to_string(),
                 description: format!("{} non-background pixels within {}px of LEFT edge", left_count, edge_margin),
                 location: (edge_margin / 2, height / 2),
+                view: String::new(),
+                screenshot: String::new(),
             });
         }
         if right_count > 5 {
@@ -5758,6 +5766,8 @@ pub fn analyze_ui_layout(img: &image::DynamicImage, view_name: &str) -> Vec<UiLa
                 category: "off_screen".to_string(),
                 description: format!("{} non-background pixels within {}px of RIGHT edge", right_count, edge_margin),
                 location: (width - edge_margin / 2, height / 2),
+                view: String::new(),
+                screenshot: String::new(),
             });
         }
     }
@@ -5787,6 +5797,8 @@ pub fn analyze_ui_layout(img: &image::DynamicImage, view_name: &str) -> Vec<UiLa
                         category: "dead_zone".to_string(),
                         description: format!("Quadrant ({},{}) is {:.0}% dark - likely dead space", qx, qy, dark_ratio * 100.0),
                         location: (qx * zone_w + zone_w / 2, qy * zone_h + zone_h / 2),
+                        view: String::new(),
+                        screenshot: String::new(),
                     });
                 }
             }
@@ -5839,6 +5851,8 @@ pub fn analyze_ui_layout(img: &image::DynamicImage, view_name: &str) -> Vec<UiLa
             category: "alignment".to_string(),
             description: format!("{} major vertical edges detected - may indicate misaligned UI elements", major_edges.len()),
             location: (width / 2, height / 2),
+            view: String::new(),
+            screenshot: String::new(),
         });
     }
 
@@ -5875,8 +5889,8 @@ pub fn print_ui_layout_report(view_name: &str, issues: &[UiLayoutIssue]) {
 }
 
 /// Run UI layout analysis on all screenshot PNGs in a directory tree.
-pub fn run_ui_layout_check(output_dir: &Path) -> Result<(), String> {
-    let mut total_issues = 0;
+pub fn run_ui_layout_check(output_dir: &Path) -> Result<Vec<UiLayoutIssue>, String> {
+    let mut all_issues: Vec<UiLayoutIssue> = Vec::new();
     let mut views_checked = 0;
 
     for entry in walkdir::WalkDir::new(output_dir)
@@ -5905,10 +5919,14 @@ pub fn run_ui_layout_check(output_dir: &Path) -> Result<(), String> {
                 .to_string();
 
             eprintln!("[LAYOUT CHECK] {} ({})", file_name, view_name);
-            let issues = analyze_ui_layout(&img, &view_name);
-            print_ui_layout_report(&view_name, &issues);
+            let layout_issues = analyze_ui_layout(&img, &view_name);
 
-            total_issues += issues.len();
+            // Add view and screenshot info to each issue
+            for mut issue in layout_issues {
+                issue.view = view_name.clone();
+                issue.screenshot = path.to_string_lossy().to_string();
+                all_issues.push(issue);
+            }
             views_checked += 1;
         }
     }
@@ -5917,10 +5935,7 @@ pub fn run_ui_layout_check(output_dir: &Path) -> Result<(), String> {
     eprintln!("UI LAYOUT CHECK SUMMARY");
     eprintln!("════════════════════════════════════════════════════════════════════");
     eprintln!("  Views checked: {}", views_checked);
-    eprintln!("  Total issues:  {}", total_issues);
+    eprintln!("  Total issues:  {}", all_issues.len());
 
-    if total_issues > 0 {
-        std::process::exit(1);
-    }
-    Ok(())
+    Ok(all_issues)
 }

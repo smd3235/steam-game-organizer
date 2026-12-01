@@ -36,6 +36,21 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-12-01 — feat: UI Issue Tracker — pending/fix list for screenshot analysis
+
+- `src/tools/ui_issue_tracker.rs`: New module — JSON-based issue tracker for UI layout problems found during screenshot analysis.
+- `src/tools/ui_issue_tracker.rs`: `UiIssue` struct with fields: id, view, screenshot, category, severity, status, description, location, timestamps, notes.
+- `src/tools/ui_issue_tracker.rs`: `UiIssueTracker` — persists issues as JSON files in `docs/screenshots/live-captures/ui_issues/`.
+- `src/tools/ui_issue_tracker.rs`: Issue statuses: Pending, InProgress, Completed.
+- `src/tools/ui_issue_tracker.rs`: Categories: OffScreen, DeadZone, Misalignment, LowContrast, MissingText, Overlap, Spacing, Color.
+- `src/tools/ui_issue-tracker.rs`: Severity levels: Info, Warning, Error.
+- `src/tools/capture_screens.rs`: `analyze_ui_layout()` results now flow into the issue tracker via `run_ui_layout_check()`.
+- `src/tools/capture_screens.rs`: `UiLayoutIssue` struct now includes `view` and `screenshot` fields for traceability.
+- `src/core/cli_args.rs`: Added `--ui-issue-list`, `--ui-issue-done <id>`, `--ui-issue-progress <id>`, `--ui-issue-report <file>`, `--ui-issue-dir <dir>` flags.
+- `src/bin.rs`: Wired `--ui-issue-list` to print pending issues, `--ui-issue-done` to mark completed, `--ui-issue-progress` to mark in-progress, `--ui-issue-report` to generate markdown/HTML report.
+- `src/bin.rs`: `--ui-layout-check` now auto-adds detected issues to the tracker.
+- `src/bin.rs`: `--ui-layout-check` exit code is 1 if issues found, 0 if clean.
+
 ### 2026-12-01 — feat: Screenshot deletion protection — dry-run mode by default
 
 - `src/tools/capture_screens.rs`: `clean_screenshot_dir()` now accepts a `force: bool` parameter. Without `--force`, it performs a dry run — lists files that would be deleted but doesn't delete them. With `--force`, it actually deletes files.

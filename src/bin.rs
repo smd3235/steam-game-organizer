@@ -40,10 +40,11 @@ use steam_game_organizer::tools::quality_gate::quality_gate;
 use steam_game_organizer::tools::steam_match_confidence::analyze_confidence;
 use steam_game_organizer::tools::steamcmd_check::check_steamcmd;
 use steam_game_organizer::tools::system_diagnostics::run_system_diagnostics;
-use steam_game_organizer::tools::capture_screens::{capture_and_verify, optimize_pngs_in_dir, run_ui_layout_check};
+use steam_game_organizer::tools::capture_screens::{capture_and_verify, optimize_pngs_in_dir, run_ui_layout_check, Severity as CaptureSeverity};
 use steam_game_organizer::tools::screenshot_gallery::generate_gallery;
 use steam_game_organizer::tools::screenshot_to_text::{screenshot_dir_to_text, screenshot_to_text, TextRenderConfig};
 use steam_game_organizer::tools::capture_screens::generate_diff_report;
+use steam_game_organizer::tools::ui_issue_tracker::{IssueCategory, IssueStatus, Severity as UiIssueSeverity, UiIssueTracker};
 
 fn main() {
     let args = Args::parse();
@@ -242,18 +243,175 @@ fn main() {
     }
 
     // Run UI layout analysis on all screenshot PNGs under <dir>
-    // Detects off-screen elements, dead zones, misaligned edges
+    // Detects off-screen elements, dead zones, misaligned edges, and other layout issues
     if let Some(input) = &args.ui_layout_check {
         let project_root = resolve_project_root();
         let input_path = project_root.join(input);
-        if let Err(e) = run_ui_layout_check(&input_path) {
-            eprintln!(
-                "[ERROR] UI layout check failed: {}",
-                e
-            );
-            process::exit(1);
+        match run_ui_layout_check(&input_path) {
+                Ok(issues) => {
+                // Auto-add detected issues to the issue tracker
+                let issues_dir = project_root.join(&args.ui_issue_dir);
+                match UiIssueTracker::new(issues_dir.clone()) {
+                    Ok(mut tracker) => {
+                        for issue in &issues {
+                            let category = match issue.category.as_str() {
+                                "off_screen" => IssueCategory::OffScreen,
+                                "dead_zone" => IssueCategory::DeadZone,
+                                "alignment" => IssueCategory::Misalignment,
+                                _ => IssueCategory::Misalignment,
+                            };
+                        let severity = match issue.severity {
+                            CaptureSeverity::Error => UiIssueSeverity::Error,
+                            CaptureSeverity::Warning => UiIssueSeverity::Warning,
+                            CaptureSeverity::Info => UiIssueSeverity::Info,
+                        };
+                            tracker.add_issue(
+                                &issue.view,
+                                &issue.screenshot,
+                                category,
+                                severity,
+                                &issue.description,
+                                issue.location,
+                            );
+                        }
+                        eprintln!(
+                            "Auto-added {} new issues to issue tracker at {}",
+                            issues.len(),
+                            issues_dir.display()
+                        );
+                    }
+                    Err(e) => {
+                        eprintln!(
+                            "[ERROR] Failed to load issue tracker: {}",
+                            e
+                        );
+                        process::exit(1);
+                    }
+                }
+                if !issues.is_empty() {
+                    process::exit(1);
+                }
+            }
+            Err(e) => {
+                eprintln!(
+                    "[ERROR] UI layout check failed: {}",
+                    e
+                );
+                process::exit(1);
+            }
         }
         process::exit(0);
+    }
+
+    // Issue tracker management: list pending issues
+    if args.ui_issue_list {
+        let project_root = resolve_project_root();
+        let issues_dir = project_root.join(&args.ui_issue_dir);
+        match UiIssueTracker::new(issues_dir) {
+            Ok(tracker) => {
+                let issues = tracker.get_issues(Some(IssueStatus::Pending));
+                if issues.is_empty() {
+                    println!("No pending UI issues.");
+                } else {
+                    println!("Pending UI Issues:\n");
+                    for issue in &issues {
+                        println!(
+                            "  [{}] {} — {}\n    View: {} | Severity: {} | Screenshot: {}",
+                            issue.id,
+                            issue.category,
+                            issue.description,
+                            issue.view,
+                            issue.severity,
+                            issue.screenshot
+                        );
+                    }
+                    println!("\nTotal: {} pending", issues.len());
+                }
+                process::exit(0);
+            }
+            Err(e) => {
+                eprintln!("[ERROR] Failed to load issue tracker: {}", e);
+                process::exit(1);
+            }
+        }
+    }
+
+    // Mark a UI issue as completed
+    if let Some(id) = &args.ui_issue_done {
+        let project_root = resolve_project_root();
+        let issues_dir = project_root.join(&args.ui_issue_dir);
+        match UiIssueTracker::new(issues_dir) {
+            Ok(mut tracker) => {
+                match tracker.set_status(id, IssueStatus::Completed) {
+                    Ok(()) => {
+                        println!("Marked {} as completed.", id);
+                        process::exit(0);
+                    }
+                    Err(e) => {
+                        eprintln!("[ERROR] {}", e);
+                        process::exit(1);
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!("[ERROR] Failed to load issue tracker: {}", e);
+                process::exit(1);
+            }
+        }
+    }
+
+    // Mark a UI issue as in-progress
+    if let Some(id) = &args.ui_issue_progress {
+        let project_root = resolve_project_root();
+        let issues_dir = project_root.join(&args.ui_issue_dir);
+        match UiIssueTracker::new(issues_dir) {
+            Ok(mut tracker) => {
+                match tracker.set_status(id, IssueStatus::InProgress) {
+                    Ok(()) => {
+                        println!("Marked {} as in-progress.", id);
+                        process::exit(0);
+                    }
+                    Err(e) => {
+                        eprintln!("[ERROR] {}", e);
+                        process::exit(1);
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!("[ERROR] Failed to load issue tracker: {}", e);
+                process::exit(1);
+            }
+        }
+    }
+
+    // Generate UI issue report
+    if let Some(output_path) = &args.ui_issue_report {
+        let project_root = resolve_project_root();
+        let issues_dir = project_root.join(&args.ui_issue_dir);
+        match UiIssueTracker::new(issues_dir) {
+            Ok(tracker) => {
+                let is_html = output_path.ends_with(".html") || output_path.ends_with(".htm");
+                let content = if is_html {
+                    tracker.export_html()
+                } else {
+                    tracker.export_markdown()
+                };
+                match std::fs::write(output_path, &content) {
+                    Ok(()) => {
+                        println!("UI issue report written to {}.", output_path);
+                        process::exit(0);
+                    }
+                    Err(e) => {
+                        eprintln!("[ERROR] Failed to write report: {}", e);
+                        process::exit(1);
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!("[ERROR] Failed to load issue tracker: {}", e);
+                process::exit(1);
+            }
+        }
     }
 
     // Generate an HTML gallery page to browse all captured screenshots

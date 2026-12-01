@@ -33,5 +33,6 @@ pub mod steam_match_confidence;
 pub mod steamcmd_check;
 pub mod system_diagnostics;
 pub mod tk_probe;
+pub mod ui_issue_tracker; // 2026-12-01: UI issue tracker for session-based screenshot analysis
 pub mod validate_game_names;
 pub mod verify_archives;
