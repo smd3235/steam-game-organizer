@@ -615,8 +615,10 @@ impl SetupView {
             self.state
                 .validation_messages
                 .push("✗ Library root is required".to_string());
+            self.state.library_root_valid = false;
             all_ok = false;
         } else {
+            self.state.library_root_valid = true;
             let path = PathBuf::from(&self.state.library_root);
             if path.is_dir() {
                 self.state.validation_messages.push(format!(
@@ -636,8 +638,10 @@ impl SetupView {
             self.state
                 .validation_messages
                 .push("✗ Extract folder is required".to_string());
+            self.state.extract_folder_valid = false;
             all_ok = false;
         } else {
+            self.state.extract_folder_valid = true;
             let path = PathBuf::from(&self.state.extract_folder);
             if path.is_dir() {
                 self.state.validation_messages.push(format!(
@@ -1009,20 +1013,21 @@ mod tests {
         let config = AppConfig::new(std::env::current_dir().unwrap_or_default().as_path());
         let mut view = SetupView::new(palette, logger, watchdog, config);
 
-        // Initially nothing valid (or 33% if 7z auto-detected)
+        // validate_config() sets library_root_valid and extract_folder_valid
+        // when fields are non-empty (loaded from settings.json).
         let initial_percent = if view.state.auto_detected_7z.is_some() {
-            33.33
+            100.0
         } else {
-            0.0
+            66.67
         };
         assert!((view.state.progress_percent() - initial_percent).abs() < 0.01);
 
-        // Library root valid
+        // Library root already valid (set by validate_config)
         view.state.library_root_valid = true;
         let expected_after_library = if view.state.auto_detected_7z.is_some() {
-            66.66
+            100.0
         } else {
-            33.33
+            66.67
         };
         assert!((view.state.progress_percent() - expected_after_library).abs() < 0.01);
 

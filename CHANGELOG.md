@@ -62,6 +62,10 @@ Each entry starts with a type prefix:
 - `src/tools/capture_screens.rs` `capture_window_copyfromscreen()`: Converts `output_path` to an absolute path before passing to PowerShell, so `$bmp.Save()` writes to the same location Rust expects regardless of PowerShell's working directory (previously used relative path, which could save to PowerShell's CWD instead).
 - `src/ui/main_window.rs` `capture_live_screenshot()`: Added background-thread file verification after capture — logs `Capture reported success but file missing at <path>` if the PNG wasn't actually written, and logs file size (`{N} bytes`) on successful capture so users can confirm screenshots are really on disk.
 
+### 2026-12-01 — fix: Settings not loading on app reopen (Save button disabled)
+
+- `src/ui/setup_view.rs` `validate_config()`: Now sets `library_root_valid` and `extract_folder_valid` flags when fields are non-empty. Previously these stayed `false` from `new()`, so `all_required_valid()` returned `false` and the Save & Finish Setup button was disabled on initial load — even though `library_root` was correctly loaded from settings.json. This made it appear that settings "weren't saving" because the UI showed them as invalid and blocked re-saving.
+
 ### 2026-12-01 — fix: Empty ascii/ and grids/ subdirectories no longer created
 
 - `src/tools/capture_screens.rs` `ensure_view_dir()`: Now creates only `{ViewName}/` — subdirectories (`ascii/`, `grids/`, `regions/`) are created lazily by the code that actually writes files into them. Previously `ensure_view_dir()` created all four directories upfront for every view, leaving empty `ascii/` and `grids/` folders behind when diagram or grid generation was skipped.
