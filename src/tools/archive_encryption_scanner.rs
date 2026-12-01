@@ -8,7 +8,6 @@
 //! 2026-11-27: Made functional — reads ZIP local file headers to check the
 //! general purpose bit flag (bit 0 = encrypted), and RAR/7z headers for
 //! encryption indicators, without fully extracting.
-
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::Path;
@@ -28,6 +27,7 @@ pub enum ArchiveType {
     Rar,
     SevenZip,
 }
+
 /// Result of the encryption scan.
 pub struct EncryptionScanReport {
     pub encrypted_archives: Vec<EncryptedArchive>,
@@ -47,8 +47,140 @@ const RAR_SIGNATURE: &[u8; 4] = b"Rar!";
 /// 7z archive signature (7z\xBC\xAF\x27\x1C)
 const SEVEN_ZIP_SIGNATURE: &[u8; 6] = b"7z\xBC\xAF\x27\x1C";
 
+/// 7z start header IDs
+const K_PACK_INFO: u64 = 0x03;
+const K_PACK_INFO_ENCRYPTION: u64 = 0x01;
+
+/// Read a 7z variable-length integer from data at position pos.
+/// Returns (value, bytes_consumed) or None if insufficient data.
+fn read_7z_uint(data: &[u8], pos: usize) -> Option<(u64, usize)> {
+    if pos >= data.len() {
+        return None;
+    }
+    let first = data[pos];
+    // Count leading 1 bits to determine number of bytes
+    let num_bytes = if first == 0 {
+        1
+    } else {
+        let mut n = 0;
+        for i in 0..8 {
+            if (first & (0x80 >> i)) != 0 {
+                n += 1;
+            } else {
+                break;
+            }
+        }
+        n
+    };
+    if pos + num_bytes > data.len() {
+        return None;
+    }
+    let mut val: u64 = 0;
+    for i in 0..num_bytes {
+        val = (val << 8) | data[pos + i] as u64;
+    }
+    // Mask out the leading 1 bits that indicate length
+    val &= (1u64 << (num_bytes * 7)) - 1;
+    Some((val, pos + num_bytes))
+}
+
+/// Check if a 7z archive is encrypted by parsing the start header.
+/// Returns true if:
+///   - The start header can't be parsed (encrypted/garbage data), OR
+///   - kPackInfoEncryption flag is found in the start header
+fn is_7z_encrypted(data: &[u8]) -> bool {
+    if data.len() < 32 {
+        return false;
+    }
+
+    // Read start header offset (bytes 20-27, 64-bit LE)
+    let start_header_offset = u64::from_le_bytes([
+        data[20], data[21], data[22], data[23],
+        data[24], data[25], data[26], data[27],
+    ]);
+    // Read start header size (bytes 12-19, 64-bit LE)
+    let start_header_size = u64::from_le_bytes([
+        data[12], data[13], data[14], data[15],
+        data[16], data[17], data[18], data[19],
+    ]) as usize;
+
+    let sh_start = start_header_offset as usize;
+    let sh_end = sh_start + start_header_size;
+    if sh_end > data.len() {
+        // Not enough data to read start header - assume encrypted
+        return true;
+    }
+
+    let sh_data = &data[sh_start..sh_end];
+    let mut pos = 0;
+
+    // Parse start header: sequence of (id, size, data) triplets
+    // If we can't parse the first ID as a valid 7z header ID,
+    // the start header is encrypted.
+    let (first_id, first_id_len) = match read_7z_uint(sh_data, pos) {
+        Some((id, len)) => (id, len),
+        None => return true, // Can't parse = encrypted
+    };
+    pos += first_id_len;
+
+    // Known 7z start header IDs
+    const K_HEADER: u64 = 0x01;
+    const K_PACK_INFO: u64 = 0x03;
+    const K_UNPACK_INFO: u64 = 0x04;
+    const K_SUB_INFO: u64 = 0x05;
+    const K_SIZE: u64 = 0x06;
+    const K_CRC: u64 = 0x07;
+    const K_END: u64 = 0x09;
+    const K_EMPTY_FILE: u64 = 0x0B;
+    const K_END_SUB_INFO: u64 = 0x0C;
+    const K_DIGEST: u64 = 0x0D;
+    const K_STREAM_INFO: u64 = 0x14;
+
+    let known_ids = [
+        K_HEADER, K_PACK_INFO, K_UNPACK_INFO, K_SUB_INFO,
+        K_SIZE, K_CRC, K_END, K_EMPTY_FILE, K_END_SUB_INFO,
+        K_DIGEST, K_STREAM_INFO,
+    ];
+
+    // If the first ID is not a known 7z header ID, the start header
+    // is encrypted (garbage data)
+    if !known_ids.contains(&first_id) {
+        return true;
+    }
+
+    // Read size
+    let (size, size_len) = match read_7z_uint(sh_data, pos) {
+        Some((size, len)) => (size, len),
+        None => return true,
+    };
+    pos += size_len;
+
+    // Look for kPackInfoEncryption inside pack info
+    if first_id == K_PACK_INFO {
+        let pack_info_data = &sh_data[pos..pos.min(pos + size as usize)];
+        let mut pp = 0;
+        while pp < pack_info_data.len() {
+            let (sub_id, sub_id_len) = match read_7z_uint(pack_info_data, pp) {
+                Some((id, len)) => (id, len),
+                None => break,
+            };
+            pp += sub_id_len;
+            let (sub_size, sub_size_len) = match read_7z_uint(pack_info_data, pp) {
+                Some((size, len)) => (size, len),
+                None => break,
+            };
+            pp += sub_size_len;
+            if sub_id == K_PACK_INFO_ENCRYPTION {
+                return true;
+            }
+            pp += sub_size as usize;
+        }
+    }
+
+    false
+}
+
 /// Scan the library for encrypted archives.
-/// Reads archive headers without fully extracting.
 pub fn scan_encryption(library_dir: &Path) -> Result<EncryptionScanReport, String> {
     if !library_dir.exists() {
         return Err(format!(
@@ -100,13 +232,13 @@ pub fn scan_encryption(library_dir: &Path) -> Result<EncryptionScanReport, Strin
         };
         let size_bytes = metadata.len();
 
-        // Read the first 64 bytes to check for encryption
+        // Read enough header to check encryption (64KB should cover start header)
         let file = match std::fs::File::open(path) {
             Ok(f) => f,
             Err(_) => continue,
         };
         let mut reader = std::io::BufReader::new(file);
-        let mut header = [0u8; 64];
+        let mut header = [0u8; 65536];
         let bytes_read = match reader.read(&mut header) {
             Ok(n) => n,
             Err(_) => continue,
@@ -143,8 +275,13 @@ pub fn scan_encryption(library_dir: &Path) -> Result<EncryptionScanReport, Strin
                 false // RAR encryption detection requires full header parsing
             }
             ArchiveType::SevenZip => {
-                // 7z: encryption is in the header, requires full parsing
-                false // Simplified detection
+                // 7z: encryption is determined by parsing the start header
+                // for kPackInfoEncryption flag
+                if bytes_read >= 32 {
+                    is_7z_encrypted(&header[..bytes_read])
+                } else {
+                    false
+                }
             }
         };
 

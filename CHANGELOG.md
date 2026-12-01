@@ -36,6 +36,11 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-12-01 — fix: Library root not persisting between Setup and Scan views
+
+- `src/ui/scan_view.rs`: `ScanView::ui()` now reloads config from disk at the start of each render. Previously, Setup View saved `library_root` to disk via `save_config()`, but Scan View held its own `Arc<AppConfig>` clone from startup that never refreshed — so Scan never saw the library root set in Setup, and archive discovery found nothing.
+- `src/ui/main_window.rs`: `SetupView` is constructed with `(*config).clone()` (owned copy), while `ScanView` gets `Arc::clone(&config)` (shared reference). This meant changes made in Setup were invisible to Scan until now.
+
 ### 2026-12-01 — feat: UI Issue Tracker — pending/fix list for screenshot analysis
 
 - `src/tools/ui_issue_tracker.rs`: New module — JSON-based issue tracker for UI layout problems found during screenshot analysis.

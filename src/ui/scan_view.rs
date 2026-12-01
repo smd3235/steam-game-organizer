@@ -114,6 +114,14 @@ impl ScanView {
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        // Reload config from disk so we pick up changes made in Setup view.
+        // Setup writes library_root to disk via save_config(), but ScanView has its
+        // own Arc<AppConfig> clone from startup that may be stale.
+        let reloaded = AppConfig::new(&self.config.project_root);
+        if reloaded.library_root.is_some() {
+            self.config = Arc::new(reloaded);
+        }
+
         // Handle scan request from button click (done here to avoid borrow issues in closures)
         if self.state.should_scan {
             self.state.should_scan = false;
