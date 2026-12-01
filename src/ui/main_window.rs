@@ -34,7 +34,11 @@ use crate::ui::theme::{
 };
 use egui::RichText;
 use serde::{Deserialize, Serialize};
-use crate::tools::capture_screens::{capture_window_copyfromscreen, capture_window_gdi};
+use crate::tools::capture_screens::{
+    capture_window_copyfromscreen, capture_window_gdi, detect_offscreen_text, filter_by_confidence,
+    ocr_image_consensus, verify_settings_ocr_match, OcrWord,
+};
+use image::GenericImageView;
 
 const NAV_ITEMS: &[(&str, &str, &str)] = &[
     ("scan", "🔍", "Scan"),
@@ -494,6 +498,7 @@ fn calculate_captures_disk_usage() -> u64 {
         let shared_archive_count = self.shared_archives.len();
         let logger = Arc::clone(&self.logger);
         let safe_view_clone = safe_view.clone();
+        let library_root = self.config.library_root.as_ref().map(|p| p.to_string_lossy().to_string());
 
         // Run capture on a background thread so even a hanging capture cannot freeze the UI.
         std::thread::spawn(move || {
@@ -524,10 +529,70 @@ fn calculate_captures_disk_usage() -> u64 {
                                 "Capture reported success but file missing at {}",
                                 screenshot_path.display()
                             ),
+                        &session_id,
+                    );
+
+                    // ── OCR Analysis ──
+                    // Run multi-PSM consensus OCR on the saved PNG so every capture
+                    // actually provides value: settings verification + offscreen text
+                    // detection + saved OCR text for future comparison.
+                    let ocr_result = ocr_image_consensus(&screenshot_path, 60.0, 2);
+                    if let Ok((ocr_text, ocr_words, _per_psm)) = ocr_result {
+                        // Save OCR text alongside the PNG for future baseline comparison.
+                        let ocr_text_path = session_dir_clone.join(format!(
+                            "{} - OCR - {}.txt",
+                            safe_view_clone, timestamp
+                        ));
+                        let _ = std::fs::write(&ocr_text_path, &ocr_text);
+
+                        // Confidence gate: flag low-confidence words for review.
+                        let (high_conf, low_conf, conf_stats) =
+                            filter_by_confidence(&ocr_words, 80.0);
+                        logger.log(
+                            "OCR",
+                            &format!(
+                                "OCR complete for view '{}': {} words total, {} high-confidence, {} low-confidence",
+                                current_view,
+                                ocr_words.len(),
+                                high_conf.len(),
+                                low_conf.len()
+                            ),
                             &session_id,
                         );
-                        return;
+                        logger.log("OCR", &conf_stats, &session_id);
+
+                        // Verify library_root appears in OCR text (settings actually visible on screen).
+                        if let Some(lib_root) = &library_root {
+                            let (settings_match, settings_msg) =
+                                verify_settings_ocr_match(&ocr_text, lib_root);
+                            if settings_match {
+                                logger.log("OCR", &settings_msg, &session_id);
+                            } else {
+                                logger.log("OCR", &settings_msg, &session_id);
+                            }
+                        }
+
+                        // Detect offscreen/clipped text automatically.
+                        let (img_w, img_h) = image::open(&screenshot_path)
+                            .map(|img| img.dimensions())
+                            .unwrap_or((0, 0));
+                        if img_w > 0 && img_h > 0 {
+                            let (has_offscreen, _, offscreen_msg) =
+                                detect_offscreen_text(&ocr_words, img_w, img_h);
+                            if has_offscreen {
+                                logger.log("OCR", &offscreen_msg, &session_id);
+                            } else {
+                                logger.log("OCR", &offscreen_msg, &session_id);
+                            }
+                        }
+                    } else if let Err(e) = ocr_result {
+                        logger.log(
+                            "OCR",
+                            &format!("OCR failed for view '{}': {}", current_view, e),
+                            &session_id,
+                        );
                     }
+                }
 
                     let metadata = ScreenshotMetadata {
                         timestamp_secs: timestamp,

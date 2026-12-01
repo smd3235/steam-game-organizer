@@ -46,6 +46,16 @@ Each entry starts with a type prefix:
 - `src/core/config.rs`: Removed 9 orphaned `settings.*.tmp` files from `config/` left by interrupted atomic writes. Added startup cleanup in `AppConfig::new()` that scans `config/` for `settings.*.tmp` files and deletes them before the app loads settings. This prevents stale temp files from accumulating after crashes between temp-file creation and atomic rename.
 - `src/core/config.rs` `save()`: Already cleans up temp files on all error paths (serialize failure, flush failure, permission-denied exhaustion, other rename failures).
 
+### 2026-12-01 — feat: Automatic OCR analysis on every screenshot capture
+
+- `src/ui/main_window.rs` `capture_live_screenshot()`: Every screenshot capture now runs automatic OCR analysis in the background thread after the PNG is verified on disk:
+  - Multi-PSM consensus OCR (`ocr_image_consensus`) runs on the saved PNG
+  - OCR text is saved as `*-OCR-<timestamp>.txt` alongside the PNG for future baseline comparison
+  - Confidence gating (`filter_by_confidence`) flags low-confidence words (<80%) for review
+  - `verify_settings_ocr_match()` checks that `library_root` appears in the OCR text — confirms settings are actually saved and visible on screen
+  - `detect_offscreen_text()` automatically flags words clipped past screen edges
+  - All results logged with file size, word counts, settings match status, and offscreen warnings
+
 ### 2026-12-01 — fix: Screenshot capture now verifies file was actually written
 
 - `src/tools/capture_screens.rs` `capture_window_gdi()`: Added post-save file existence check — `img.save()` can return `Ok(())` without writing on some Windows configurations; now returns an error if the file doesn't exist or is empty after saving.
