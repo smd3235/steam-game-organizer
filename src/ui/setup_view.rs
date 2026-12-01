@@ -119,7 +119,7 @@ impl SetupView {
         let developer_mode = config.developer_mode;
         let auto_detected_7z = ExtractService::find_tool().0;
 
-        SetupView {
+        let mut view = SetupView {
             state: SetupViewState {
                 library_root,
                 extract_folder,
@@ -146,7 +146,11 @@ impl SetupView {
             logger,
             watchdog,
             config,
-        }
+        };
+        // Validate pre-filled values so the UI shows correct validity on initial load
+        // (e.g. library_root already set from settings.json should show as valid).
+        view.validate_config();
+        view
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui) {
@@ -901,10 +905,10 @@ mod tests {
         // Verify initial state is clean — all buttons start inactive
         assert!(!view.state.should_validate);
         assert!(!view.state.should_save);
-        assert!(view.state.validation_messages.is_empty());
+        // validate_config() runs in new() so status reflects validation result
         assert_eq!(
             view.state.status,
-            "Setup wizard — configure your Steam Game Organizer"
+            "Configuration valid — ready to save"
         );
     }
 
