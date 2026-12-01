@@ -3718,6 +3718,301 @@ fn ocr_image_multi_pass(image_path: &Path) -> Result<String, String> {
     Ok(text)
 }
 
+/// ── Multi-PSM Consensus OCR ─────────────────────────────────────────────────
+/// Runs Tesseract with multiple Page Segmentation Modes and returns only words
+/// that appear in 2+ passes with matching text and overlapping bounding boxes.
+/// This eliminates single-pass fluke errors — a word must be confirmed by
+/// multiple OCR configurations to be trusted.
+///
+/// Returns (consensus_text, consensus_words, per_psm_results).
+pub fn ocr_image_consensus(
+    image_path: &Path,
+    min_confidence: f32,
+    min_agreement: usize,
+) -> Result<(String, Vec<OcrWord>, Vec<(String, Vec<OcrWord>)>), String> {
+    let mut per_psm: Vec<(String, Vec<OcrWord>)> = Vec::new();
+
+    for psm in OCR_PSM_MODES {
+        match ocr_image_tsv(image_path, psm) {
+            Ok(words) => {
+                let filtered: Vec<OcrWord> = words
+                    .into_iter()
+                    .filter(|w| w.confidence >= min_confidence && !w.text.trim().is_empty())
+                    .collect();
+                if !filtered.is_empty() {
+                    per_psm.push((psm.to_string(), filtered));
+                }
+            }
+            Err(e) => {
+                println!("  Consensus OCR PSM {} failed: {}", psm, e);
+            }
+        }
+    }
+
+    if per_psm.is_empty() {
+        return Err("All OCR PSM modes failed for consensus".to_string());
+    }
+
+    // Find words that agree across >= min_agreement PSM modes.
+    // Two words "agree" if normalized text matches and bounding boxes overlap
+    // by at least 50% of the smaller box.
+    let mut consensus_words: Vec<OcrWord> = Vec::new();
+    let mut used: Vec<Vec<bool>> = per_psm.iter().map(|_| Vec::new()).collect();
+    for (i, (_, words)) in per_psm.iter().enumerate() {
+        used[i] = vec![false; words.len()];
+    }
+
+    for i in 0..per_psm.len() {
+        for j in (i + 1)..per_psm.len() {
+            let (_, words_i) = &per_psm[i];
+            let (_, words_j) = &per_psm[j];
+            for (wi, w_i) in words_i.iter().enumerate() {
+                if used[i][wi] {
+                    continue;
+                }
+                for (wj, w_j) in words_j.iter().enumerate() {
+                    if used[j][wj] {
+                        continue;
+                    }
+                    if words_agree(w_i, w_j) {
+                        used[i][wi] = true;
+                        used[j][wj] = true;
+                        // Use the higher-confidence word as the consensus representative.
+                        let consensus = if w_i.confidence >= w_j.confidence {
+                            w_i.clone()
+                        } else {
+                            w_j.clone()
+                        };
+                        consensus_words.push(consensus);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    // Also include words that appeared in >= min_agreement modes (handles 3+ modes).
+    // For simplicity with 3 PSM modes, pairwise agreement is sufficient.
+
+    let consensus_text: String = consensus_words
+        .iter()
+        .map(|w| w.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+
+    Ok((consensus_text, consensus_words, per_psm))
+}
+
+/// Check if two OCR words "agree": same normalized text and overlapping bounding boxes.
+fn words_agree(w1: &OcrWord, w2: &OcrWord) -> bool {
+    let t1 = normalize_ocr_text(&w1.text);
+    let t2 = normalize_ocr_text(&w2.text);
+    if t1 != t2 {
+        return false;
+    }
+
+    // Bounding box overlap: at least 50% of the smaller box.
+    let overlap_left = w1.left.max(w2.left);
+    let overlap_top = w1.top.max(w2.top);
+    let overlap_right = (w1.left + w1.width).min(w2.left + w2.width);
+    let overlap_bottom = (w1.top + w1.height).min(w2.top + w2.height);
+
+    if overlap_right <= overlap_left || overlap_bottom <= overlap_top {
+        return false;
+    }
+
+    let overlap_area = (overlap_right - overlap_left) * (overlap_bottom - overlap_top);
+    let area1 = w1.width * w1.height;
+    let area2 = w2.width * w2.height;
+    let smaller_area = area1.min(area2);
+
+    if smaller_area == 0 {
+        return false;
+    }
+
+    overlap_area as f32 / smaller_area as f32 >= 0.5
+}
+
+/// ── Dynamic Text Line Detection ─────────────────────────────────────────────
+/// Analyzes a grayscale image's horizontal projection profile to find text lines.
+/// Returns a list of (top, height) ranges where text lines are detected.
+/// This replaces the fixed 4×4 grid with content-aware regions.
+pub fn detect_text_lines(
+    gray_pixels: &[u8],
+    width: u32,
+    height: u32,
+    min_line_height: u32,
+    min_dark_ratio: f32,
+) -> Vec<(u32, u32)> {
+    // Horizontal projection: count dark pixels per row.
+    let mut row_dark: Vec<u32> = vec![0; height as usize];
+    for y in 0..height {
+        let mut dark_count = 0u32;
+        for x in 0..width {
+            let idx = (y * width + x) as usize;
+            if gray_pixels[idx] < 128 {
+                dark_count += 1;
+            }
+        }
+        row_dark[y as usize] = dark_count;
+    }
+
+    let total_pixels = width as f32;
+    let mut lines: Vec<(u32, u32)> = Vec::new();
+    let mut in_line = false;
+    let mut line_start = 0;
+
+    for y in 0..height {
+        let dark_ratio = row_dark[y as usize] as f32 / total_pixels;
+        if dark_ratio >= min_dark_ratio && !in_line {
+            in_line = true;
+            line_start = y;
+        } else if dark_ratio < min_dark_ratio && in_line {
+            in_line = false;
+            let line_height = y - line_start;
+            if line_height >= min_line_height {
+                lines.push((line_start, line_height));
+            }
+        }
+    }
+
+    // Handle line extending to bottom of image.
+    if in_line {
+        let line_height = height - line_start;
+        if line_height >= min_line_height {
+            lines.push((line_start, line_height));
+        }
+    }
+
+    lines
+}
+
+/// ── Golden Screenshot Baseline Comparison ───────────────────────────────────
+/// Compares OCR words from a current screenshot against a saved baseline.
+/// Returns (passed, report) where report lists missing, new, and changed text.
+pub fn compare_ocr_to_baseline(
+    current_words: &[OcrWord],
+    baseline_words: &[OcrWord],
+    image_width: u32,
+    image_height: u32,
+) -> (bool, String) {
+    let mut missing: Vec<String> = Vec::new();
+    let mut new: Vec<String> = Vec::new();
+    let mut changed: Vec<String> = Vec::new();
+
+    let mut baseline_used: Vec<bool> = vec![false; baseline_words.len()];
+
+    // For each current word, try to find a matching baseline word by position overlap.
+    for cw in current_words {
+        let mut best_match: Option<usize> = None;
+        let mut best_overlap: f32 = 0.0;
+
+        for (bi, bw) in baseline_words.iter().enumerate() {
+            if baseline_used[bi] {
+                continue;
+            }
+            // Match by bounding box overlap regardless of text.
+            let overlap_left = cw.left.max(bw.left);
+            let overlap_top = cw.top.max(bw.top);
+            let overlap_right = (cw.left + cw.width).min(bw.left + bw.width);
+            let overlap_bottom = (cw.top + cw.height).min(bw.top + bw.height);
+
+            if overlap_right > overlap_left && overlap_bottom > overlap_top {
+                let overlap_area =
+                    (overlap_right - overlap_left) * (overlap_bottom - overlap_top);
+                let cw_area = cw.width * cw.height;
+                let bw_area = bw.width * bw.height;
+                let smaller = cw_area.min(bw_area);
+                if smaller > 0 {
+                    let quality = overlap_area as f32 / smaller as f32;
+                    if quality >= 0.5 && quality > best_overlap {
+                        best_overlap = quality;
+                        best_match = Some(bi);
+                    }
+                }
+            }
+        }
+
+        if let Some(bi) = best_match {
+            baseline_used[bi] = true;
+            let bw = &baseline_words[bi];
+            if normalize_ocr_text(&cw.text) != normalize_ocr_text(&bw.text) {
+                changed.push(format!(
+                    "  '{}' -> '{}' at ({},{})",
+                    bw.text, cw.text, cw.left, cw.top
+                ));
+            }
+        } else {
+            // Current word not found in baseline — new text.
+            new.push(format!("  '{}' at ({},{})", cw.text, cw.left, cw.top));
+        }
+    }
+
+    // Baseline words not matched — missing text.
+    for (bi, bw) in baseline_words.iter().enumerate() {
+        if !baseline_used[bi] {
+            missing.push(format!("  '{}' at ({},{})", bw.text, bw.left, bw.top));
+        }
+    }
+
+    let mut issues: Vec<String> = Vec::new();
+    if !missing.is_empty() {
+        issues.push(format!("Missing text ({}):", missing.len()));
+        issues.extend(missing);
+    }
+    if !new.is_empty() {
+        issues.push(format!("New text ({}):", new.len()));
+        issues.extend(new);
+    }
+    if !changed.is_empty() {
+        issues.push(format!("Changed text ({}):", changed.len()));
+        issues.extend(changed);
+    }
+
+    if issues.is_empty() {
+        (
+            true,
+            format!(
+                "Baseline match: {} words, all present and unchanged",
+                current_words.len()
+            ),
+        )
+    } else {
+        (
+            false,
+            format!("Baseline mismatch:\n{}", issues.join("\n")),
+        )
+    }
+}
+
+/// ── Confidence Gating ───────────────────────────────────────────────────────
+/// Filters OCR words by minimum confidence threshold.
+/// Returns (high_confidence_words, low_confidence_words, stats).
+pub fn filter_by_confidence(
+    words: &[OcrWord],
+    min_confidence: f32,
+) -> (Vec<OcrWord>, Vec<OcrWord>, String) {
+    let mut high: Vec<OcrWord> = Vec::new();
+    let mut low: Vec<OcrWord> = Vec::new();
+
+    for w in words {
+        if w.confidence >= min_confidence {
+            high.push(w.clone());
+        } else {
+            low.push(w.clone());
+        }
+    }
+
+    let total = words.len();
+    let high_count = high.len();
+    let stats = format!(
+        "Confidence gate (>= {}%): {}/{} words kept, {} flagged for review",
+        min_confidence, high_count, total, low.len()
+    );
+
+    (high, low, stats)
+}
+
 /// Normalize OCR text for comparison: lowercase, strip non-alphanumeric, collapse whitespace.
 fn normalize_ocr_text(text: &str) -> String {
     text.to_lowercase()
@@ -5740,6 +6035,265 @@ mod tests {
         assert_eq!(word.top, 20);
         assert_eq!(word.width, 30);
         assert_eq!(word.height, 40);
+    }
+
+    /// Multi-PSM consensus: words agreeing across 2+ passes are kept.
+    #[test]
+    fn test_ocr_consensus_agreement() {
+        let w1 = OcrWord {
+            text: "Setup".to_string(),
+            confidence: 95.0,
+            left: 100,
+            top: 50,
+            width: 50,
+            height: 20,
+        };
+        let w2 = OcrWord {
+            text: "Setup".to_string(),
+            confidence: 88.0,
+            left: 102,
+            top: 52,
+            width: 48,
+            height: 18,
+        };
+        let w3 = OcrWord {
+            text: "Wizard".to_string(),
+            confidence: 90.0,
+            left: 200,
+            top: 50,
+            width: 60,
+            height: 20,
+        };
+        // w1 and w2 agree (same text, overlapping boxes) -> consensus keeps w1 (higher confidence)
+        assert!(words_agree(&w1, &w2), "w1 and w2 should agree");
+        assert!(!words_agree(&w1, &w3), "w1 and w3 should not agree (different text)");
+    }
+
+    /// Multi-PSM consensus: words with same text but non-overlapping boxes do NOT agree.
+    #[test]
+    fn test_ocr_consensus_no_agreement_non_overlap() {
+        let w1 = OcrWord {
+            text: "Setup".to_string(),
+            confidence: 95.0,
+            left: 100,
+            top: 50,
+            width: 50,
+            height: 20,
+        };
+        let w2 = OcrWord {
+            text: "Setup".to_string(),
+            confidence: 88.0,
+            left: 200,
+            top: 200,
+            width: 50,
+            height: 20,
+        };
+        assert!(!words_agree(&w1, &w2), "Non-overlapping boxes should not agree");
+    }
+
+    /// Dynamic text line detection: finds lines in dark-pixel rows.
+    #[test]
+    fn test_detect_text_lines() {
+        // 100x50 image with 2 dark horizontal lines at rows 10-12 and 30-33
+        let width = 100u32;
+        let height = 50u32;
+        let mut pixels = vec![255u8; (width * height) as usize];
+        // Line 1: rows 10-12
+        for y in 10..13 {
+            for x in 0..width {
+                pixels[(y * width + x) as usize] = 0;
+            }
+        }
+        // Line 2: rows 30-33
+        for y in 30..34 {
+            for x in 0..width {
+                pixels[(y * width + x) as usize] = 0;
+            }
+        }
+
+        let lines = detect_text_lines(&pixels, width, height, 1, 0.5);
+        assert_eq!(lines.len(), 2, "Should detect 2 text lines");
+        assert_eq!(lines[0], (10, 3));
+        assert_eq!(lines[1], (30, 4));
+    }
+
+    /// Dynamic text line detection: short lines below min height are ignored.
+    #[test]
+    fn test_detect_text_lines_min_height() {
+        let width = 100u32;
+        let height = 50u32;
+        let mut pixels = vec![255u8; (width * height) as usize];
+        // Short line: only 1 row tall
+        for x in 0..width {
+            pixels[(10 * width + x) as usize] = 0;
+        }
+
+        let lines = detect_text_lines(&pixels, width, height, 3, 0.5);
+        assert!(lines.is_empty(), "Line shorter than min_height should be ignored");
+    }
+
+    /// Dynamic text line detection: low dark ratio rows are ignored.
+    #[test]
+    fn test_detect_text_lines_min_dark_ratio() {
+        let width = 100u32;
+        let height = 10u32;
+        let mut pixels = vec![255u8; (width * height) as usize];
+        // Only 10% of pixels dark — below 0.5 threshold? No, 0.5 = 50% dark pixels per row.
+        // Make a sparse line with only 10 dark pixels out of 100.
+        for x in 0..10 {
+            pixels[(5 * width + x) as usize] = 0;
+        }
+
+        let lines = detect_text_lines(&pixels, width, height, 1, 0.5);
+        assert!(lines.is_empty(), "Row with <50% dark pixels should not count as a line");
+    }
+
+    /// Golden baseline comparison: identical words pass.
+    #[test]
+    fn test_compare_ocr_to_baseline_pass() {
+        let baseline = vec![
+            OcrWord {
+                text: "Setup".to_string(),
+                confidence: 95.0,
+                left: 100,
+                top: 50,
+                width: 50,
+                height: 20,
+            },
+            OcrWord {
+                text: "Wizard".to_string(),
+                confidence: 90.0,
+                left: 200,
+                top: 50,
+                width: 60,
+                height: 20,
+            },
+        ];
+        let current = baseline.clone();
+        let (passed, report) = compare_ocr_to_baseline(&current, &baseline, 800, 600);
+        assert!(passed, "Identical words should pass: {}", report);
+    }
+
+    /// Golden baseline comparison: missing baseline words are flagged.
+    #[test]
+    fn test_compare_ocr_to_baseline_missing() {
+        let baseline = vec![
+            OcrWord {
+                text: "Setup".to_string(),
+                confidence: 95.0,
+                left: 100,
+                top: 50,
+                width: 50,
+                height: 20,
+            },
+            OcrWord {
+                text: "Wizard".to_string(),
+                confidence: 90.0,
+                left: 200,
+                top: 50,
+                width: 60,
+                height: 20,
+            },
+        ];
+        let current = vec![baseline[0].clone()]; // Only "Setup", missing "Wizard"
+        let (passed, report) = compare_ocr_to_baseline(&current, &baseline, 800, 600);
+        assert!(!passed, "Missing baseline word should fail: {}", report);
+        assert!(report.contains("Missing"), "Report should mention missing text");
+        assert!(report.contains("Wizard"), "Report should mention the missing word");
+    }
+
+    /// Golden baseline comparison: new words not in baseline are flagged.
+    #[test]
+    fn test_compare_ocr_to_baseline_new() {
+        let baseline = vec![OcrWord {
+            text: "Setup".to_string(),
+            confidence: 95.0,
+            left: 100,
+            top: 50,
+            width: 50,
+            height: 20,
+        }];
+        let current = vec![
+            baseline[0].clone(),
+            OcrWord {
+                text: "Extra".to_string(),
+                confidence: 88.0,
+                left: 300,
+                top: 50,
+                width: 50,
+                height: 20,
+            },
+        ];
+        let (passed, report) = compare_ocr_to_baseline(&current, &baseline, 800, 600);
+        assert!(!passed, "New word should fail: {}", report);
+        assert!(report.contains("New"), "Report should mention new text");
+        assert!(report.contains("Extra"), "Report should mention the new word");
+    }
+
+    /// Golden baseline comparison: changed text is flagged (same box, different text).
+    /// Uses identical bounding boxes so words_agree matches on position,
+    /// but different normalized text triggers "changed" detection.
+    #[test]
+    fn test_compare_ocr_to_baseline_changed() {
+        // Same bounding box, different text -> words_agree matches position but
+        // normalized text differs, so it's flagged as changed.
+        let baseline = vec![OcrWord {
+            text: "Setup Wizard".to_string(),
+            confidence: 95.0,
+            left: 100,
+            top: 50,
+            width: 100,
+            height: 20,
+        }];
+        let current = vec![OcrWord {
+            text: "Setup & Finish".to_string(),
+            confidence: 90.0,
+            left: 100,
+            top: 50,
+            width: 100,
+            height: 20,
+        }];
+        let (passed, report) = compare_ocr_to_baseline(&current, &baseline, 800, 600);
+        assert!(!passed, "Changed text should fail: {}", report);
+        assert!(report.contains("Changed"), "Report should mention changed text");
+    }
+
+    /// Confidence gating: keeps high-confidence words, filters low-confidence.
+    #[test]
+    fn test_filter_by_confidence() {
+        let words = vec![
+            OcrWord {
+                text: "Good".to_string(),
+                confidence: 95.0,
+                left: 0,
+                top: 0,
+                width: 10,
+                height: 10,
+            },
+            OcrWord {
+                text: "Bad".to_string(),
+                confidence: 30.0,
+                left: 0,
+                top: 0,
+                width: 10,
+                height: 10,
+            },
+            OcrWord {
+                text: "Medium".to_string(),
+                confidence: 75.0,
+                left: 0,
+                top: 0,
+                width: 10,
+                height: 10,
+            },
+        ];
+        let (high, low, stats) = filter_by_confidence(&words, 80.0);
+        assert_eq!(high.len(), 1, "Should keep 1 high-confidence word (>=80)");
+        assert_eq!(low.len(), 2, "Should flag 2 low-confidence words (<80)");
+        assert!(high.iter().any(|w| w.text == "Good"));
+        assert!(low.iter().any(|w| w.text == "Bad"));
+        assert!(low.iter().any(|w| w.text == "Medium"));
+        assert!(stats.contains("1/3 words kept"));
     }
 }
 

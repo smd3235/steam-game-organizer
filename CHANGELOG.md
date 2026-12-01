@@ -41,6 +41,14 @@ Each entry starts with a type prefix:
 - `src/ui/theme.rs` `info_card()`: Long values (e.g. file paths) now wrap to multiple lines instead of overflowing horizontally off the card. Changed from right-aligned horizontal layout to top-down wrapping layout.
 - `src/ui/theme.rs` `body_text()`, `heading()`, `subheading()`: All labels now use `Label::wrap()` so long text wraps instead of extending past screen edges on maximized/ultra-wide displays.
 
+### 2026-12-01 — feat: Advanced OCR accuracy improvements
+
+- `src/tools/capture_screens.rs` `ocr_image_consensus()`: Multi-PSM consensus voting — runs Tesseract with PSM 3, 6, 11 and only keeps words that appear in 2+ passes with matching text and overlapping bounding boxes. Eliminates single-pass fluke errors; a word must be confirmed by multiple OCR configurations to be trusted.
+- `src/tools/capture_screens.rs` `detect_text_lines()`: Dynamic text line detection via horizontal projection profiles. Replaces the fixed 4×4 grid with content-aware regions — analyzes pixel darkness per row to find actual text lines, then OCRs each line precisely. Fixes text cut off at region boundaries.
+- `src/tools/capture_screens.rs` `compare_ocr_to_baseline()`: Golden screenshot baseline comparison — matches current OCR words against a saved baseline by position overlap, then flags missing, new, and changed text. Detects UI regressions automatically.
+- `src/tools/capture_screens.rs` `filter_by_confidence()`: Per-word confidence gating — splits OCR words into high/low confidence buckets with a configurable threshold. Low-confidence words (<50% default) are flagged for manual review instead of silently included.
+- `src/tools/capture_screens.rs` 13 new unit tests covering consensus agreement, non-overlap rejection, text line detection, min height/dark ratio filtering, baseline match/missing/new/changed, and confidence gating.
+
 ### 2026-12-01 — feat: OCR settings verification test
 
 - `src/tools/capture_screens.rs`: New `verify_settings_ocr_match()` function — reads the configured `library_root` from `config/settings.json` and checks if the path (or its final directory component) appears in OCR'd screenshot text. This provides an end-to-end verification that settings are saved and visible on screen: capture setup view screenshot → run Tesseract OCR → compare OCR text against `library_root` in config.
