@@ -523,36 +523,49 @@ pub fn constrained_content(
     ui.add_space(left_margin);
 }
 
-/// An info card showing a key-value pair.
+/// An info card showing a key-value pair. Long values wrap to avoid overflow.
 pub fn info_card(ui: &mut egui::Ui, palette: &Palette, key: &str, value: &str) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(key).color(palette.text_secondary).small());
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(RichText::new(value).color(palette.text).strong());
+        ui.add_space(SPACING);
+        ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+            let label = egui::Label::new(RichText::new(value).color(palette.text).strong()).wrap();
+            ui.add(label);
         });
     });
+    ui.add_space(SPACING / 2.0);
 }
 
-/// A heading text.
+/// A heading text — wraps to prevent overflow.
 pub fn heading(ui: &mut egui::Ui, palette: &Palette, text: &str) {
-    ui.label(RichText::new(text).color(palette.text).strong().size(18.0));
+    let label = egui::Label::new(
+        RichText::new(text)
+            .color(palette.text)
+            .strong()
+            .size(18.0),
+    )
+    .wrap();
+    ui.add(label);
     ui.add_space(SPACING);
 }
 
-/// A subheading text.
+/// A subheading text — wraps to prevent overflow.
 pub fn subheading(ui: &mut egui::Ui, palette: &Palette, text: &str) {
-    ui.label(
+    let label = egui::Label::new(
         RichText::new(text)
             .color(palette.text_secondary)
             .strong()
             .size(16.0),
-    );
+    )
+    .wrap();
+    ui.add(label);
     ui.add_space(SPACING);
 }
 
-/// Body text.
+/// Body text — wraps to prevent overflow.
 pub fn body_text(ui: &mut egui::Ui, palette: &Palette, text: &str) {
-    ui.label(RichText::new(text).color(palette.text).size(14.0));
+    let label = egui::Label::new(RichText::new(text).color(palette.text).size(14.0)).wrap();
+    ui.add(label);
     ui.add_space(SPACING);
 }
 

@@ -36,6 +36,11 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-12-01 — fix: Text overflow off-screen in UI screenshots
+
+- `src/ui/theme.rs` `info_card()`: Long values (e.g. file paths) now wrap to multiple lines instead of overflowing horizontally off the card. Changed from right-aligned horizontal layout to top-down wrapping layout.
+- `src/ui/theme.rs` `body_text()`, `heading()`, `subheading()`: All labels now use `Label::wrap()` so long text wraps instead of extending past screen edges on maximized/ultra-wide displays.
+
 ### 2026-12-01 — feat: OCR settings verification test
 
 - `src/tools/capture_screens.rs`: New `verify_settings_ocr_match()` function — reads the configured `library_root` from `config/settings.json` and checks if the path (or its final directory component) appears in OCR'd screenshot text. This provides an end-to-end verification that settings are saved and visible on screen: capture setup view screenshot → run Tesseract OCR → compare OCR text against `library_root` in config.
