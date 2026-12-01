@@ -2063,22 +2063,14 @@ fn quadrant_recommendation(view_name: &str, quadrant: &str) -> String {
     }
 }
 
-/// Ensure the per-view output directory and subdirectories exist.
-/// Creates: {ViewName}/, {ViewName}/ascii/, {ViewName}/grids/, {ViewName}/regions/
+/// Ensure the per-view output directory exists.
+/// Creates only {ViewName}/ — subdirectories (ascii/, grids/, regions/)
+/// are created lazily by the code that actually writes files into them,
+/// avoiding orphaned empty directories.
 pub fn ensure_view_dir(output_dir: &Path, view_id: &str) -> Result<PathBuf, String> {
     let dir = view_output_dir(output_dir, view_id);
     std::fs::create_dir_all(&dir)
         .map_err(|e| format!("failed to create view directory {}: {}", dir.display(), e))?;
-    // Create subdirectories for organized file placement
-    let ascii_dir = view_ascii_dir(output_dir, view_id);
-    std::fs::create_dir_all(&ascii_dir)
-        .map_err(|e| format!("failed to create ascii directory {}: {}", ascii_dir.display(), e))?;
-    let grid_dir = view_grid_dir(output_dir, view_id);
-    std::fs::create_dir_all(&grid_dir)
-        .map_err(|e| format!("failed to create grids directory {}: {}", grid_dir.display(), e))?;
-    let region_dir = view_region_dir(output_dir, view_id);
-    std::fs::create_dir_all(&region_dir)
-        .map_err(|e| format!("failed to create regions directory {}: {}", region_dir.display(), e))?;
     Ok(dir)
 }
 
@@ -4694,6 +4686,10 @@ pub fn capture_and_verify(
             "Quad",
             &format!("{}-{}", name.to_uppercase(), quad_desc.replace(' ', "-")),
         ));
+        // Create grids/ lazily before writing so empty dirs aren't left behind.
+        if let Some(parent) = quadrant_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
         save_png_compressed(&quadrant_dynamic, &quadrant_path).unwrap_or(());
 
         quadrant_images.push(quadrant_dynamic);

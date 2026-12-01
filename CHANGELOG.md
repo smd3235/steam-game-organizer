@@ -41,6 +41,11 @@ Each entry starts with a type prefix:
 - `src/ui/theme.rs` `info_card()`: Long values (e.g. file paths) now wrap to multiple lines instead of overflowing horizontally off the card. Changed from right-aligned horizontal layout to top-down wrapping layout.
 - `src/ui/theme.rs` `body_text()`, `heading()`, `subheading()`: All labels now use `Label::wrap()` so long text wraps instead of extending past screen edges on maximized/ultra-wide displays.
 
+### 2026-12-01 — fix: Empty ascii/ and grids/ subdirectories no longer created
+
+- `src/tools/capture_screens.rs` `ensure_view_dir()`: Now creates only `{ViewName}/` — subdirectories (`ascii/`, `grids/`, `regions/`) are created lazily by the code that actually writes files into them. Previously `ensure_view_dir()` created all four directories upfront for every view, leaving empty `ascii/` and `grids/` folders behind when diagram or grid generation was skipped.
+- `src/tools/capture_screens.rs` grid quadrant write: Added lazy `create_dir_all()` before writing quadrant PNGs so `grids/` exists when needed but isn't created otherwise.
+
 ### 2026-12-01 — feat: Advanced OCR accuracy improvements
 
 - `src/tools/capture_screens.rs` `ocr_image_consensus()`: Multi-PSM consensus voting — runs Tesseract with PSM 3, 6, 11 and only keeps words that appear in 2+ passes with matching text and overlapping bounding boxes. Eliminates single-pass fluke errors; a word must be confirmed by multiple OCR configurations to be trusted.
