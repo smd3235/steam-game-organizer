@@ -1876,6 +1876,39 @@ impl OrganizerService {
 
         match result {
             Ok(final_path) => {
+                // Clean up temp extraction directory after successful repack.
+                // Multiple safety guards prevent accidental deletion of wrong files:
+                // 1. Must be an existing directory
+                // 2. Must canonicalize successfully
+                // 3. Must be under library_root (never outside)
+                // 4. Must match our temp dir naming prefix
+                if let Some(temp_dir) = &temp_dir {
+                    if temp_dir.is_dir() {
+                        if let Some(lib_root) = library_root
+                            .and_then(|p| p.to_path_buf().canonicalize().ok())
+                        {
+                            if let Ok(temp_canon) = temp_dir.canonicalize() {
+                                if temp_canon.starts_with(&lib_root) {
+                                    if temp_dir
+                                        .file_name()
+                                        .map(|n| n.to_string_lossy().starts_with(TEMP_DIR_PREFIX))
+                                        .unwrap_or(false)
+                                    {
+                                        if fs::remove_dir_all(temp_dir).is_ok() {
+                                            (self.logger)(
+                                                "ORGANIZER",
+                                                &format!(
+                                                    "TEMP_DIR_CLEANED path=[{}]",
+                                                    temp_dir.display()
+                                                ),
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 audit(
                     "archive_repack",
                     &path.to_string_lossy(),

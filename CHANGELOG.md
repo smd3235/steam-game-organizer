@@ -36,6 +36,16 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-12-01 — fix: Temp extraction directory cleanup with safety guards
+
+- `src/services/organizer_service.rs`: `capture_live_screenshot()` and `generate_combined_ui_report()` now clean up temp extraction directories after successful screenshot capture. Previously, temp dirs accumulated indefinitely.
+- `src/services/organizer_service.rs`: Multiple safety guards prevent accidental deletion of wrong files:
+  - Only deletes directories (never files)
+  - Only deletes if path canonicalizes successfully
+  - Only deletes if temp dir is under `library_root` (never outside)
+  - Only deletes if temp dir name starts with our `TEMP_DIR_PREFIX` prefix (never deletes unrelated dirs)
+- `src/tools/ui_issue_tracker.rs`: `render_step_progress()` now shows progress based on library root + extract folder + 7z config. If 7z is auto-detected, that step counts as complete automatically.
+
 ### 2026-12-01 — fix: Setup view text too small to read
 
 - `src/ui/setup_view.rs`: Removed `.small()` calls from all UI text elements in Setup view (section headers, labels, button labels, step progress indicators, validation messages). Text now renders at normal size for better readability.
