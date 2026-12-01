@@ -36,6 +36,12 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-12-01 — chore: Code optimization
+
+- `src/tools/capture_screens.rs`: Hoisted PowerShell refresh command out of capture loop (same command every iteration, 12 iterations per view). Pre-allocated `Vec` capacity for `region_intel` (pre-allocated 4 slots). Single-pass collection of `high_conf`/`low_conf` words instead of two separate `filter().collect()` passes.
+- `src/services/organizer_service.rs`: Hoisted PowerShell command string out of capture loop. Pre-allocated `String` capacity for archive filename generation. Cached `file_name()` and `to_string_lossy()` results to avoid repeated calls in hot loops.
+- `src/ui/setup_view.rs`: Removed `.small()` calls from all UI text elements (section headers, labels, button labels, step progress indicators, validation messages). Text now renders at normal size for readability. Simplified `render_step_progress()` by extracting label color into a separate variable instead of using an inline if-else expression inside `RichText::color()`.
+
 ### 2026-12-01 — chore: Remove dead code from screenshot tool module
 
 - `src/tools/mod.rs`: Removed 16 dead module declarations that were never imported anywhere else — these were stub conversions from Python `tools/*.py` during the Rust conversion (2026-11-25) that never got wired into the application:

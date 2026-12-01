@@ -418,6 +418,53 @@ All screenshots and analysis reports are saved to `docs/screenshots/{ViewName}/`
 
 ---
 
+## 🎯 UI Issue Tracker
+
+The app includes an issue tracker for UI design review findings. Every issue found by `--ui-layout-check` is automatically recorded with severity, location, and screenshot reference.
+
+### CLI Flags
+
+| Flag | Purpose |
+|------|---------|
+| `--ui-layout-check <dir>` | Analyze all screenshots under `<dir>` for layout issues and auto-add them to the issue tracker |
+| `--ui-issue-list` | List all pending UI issues with file, line, severity, and description |
+| `--ui-issue-done <id>` | Mark issue `<id>` as completed (e.g., `--ui-issue-done ISSUE-0001`) |
+| `--ui-issue-progress <id>` | Mark issue `<id>` as in-progress |
+| `--ui-issue-report <file>` | Generate a markdown (`.md`) or HTML (`.html`) report of all issues |
+| `--ui-issue-dir <dir>` | Custom issue tracker directory (default: `docs/screenshots/live-captures/ui_issues/`)
+
+### Auto-Capture
+
+The app can auto-capture screenshots at regular intervals during a session:
+
+- **GUI checkbox**: Check "Auto-capture" in the UI toolbar to enable/disable
+- **Interval slider**: Set capture interval from 1–300 seconds (default 10s)
+- **Max captures**: Limit total captures per session (0 = unlimited)
+- **Auto-cleanup**: Old sessions (default 30 days) are automatically cleaned up
+- **Disk quota**: Capture stops if screenshot folder exceeds max disk MB (default 500 MB)
+
+### Example Workflow
+
+```powershell
+# 1. Capture all views and analyze UI
+.\target\release\steam-game-organizer.exe --capture-all --out docs/screenshots
+
+# 2. Run UI layout analysis (auto-adds issues to tracker)
+.\target\release\steam-game-organizer.exe --ui-layout-check docs/screenshots
+
+# 3. Review pending issues
+.\target\release\steam-game-organizer.exe --ui-issue-list
+
+# 4. Generate HTML report for visual review
+.\target\release\steam-game-organizer.exe --ui-issue-report ui-report.html
+.\target\release\steam-game-organizer.exe --ui-issue-report ui-report.html --screenshot-out ui-report.html
+
+# 5. Fix issues in code, then mark them done
+.\target\release\steam-game-organizer.exe --ui-issue-done ISSUE-0001
+```
+
+---
+
 ## 🔧 Troubleshooting
 
 | Symptom | Likely cause | Fix |
