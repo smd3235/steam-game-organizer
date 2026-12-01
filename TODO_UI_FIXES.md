@@ -121,6 +121,8 @@ Every UI improvement idea lives here. Each idea has:
 | L-102 | RTL language layout preview | Hard | Test Arabic/Hebrew right-to-left layout |
 | L-103 | Zoom level testing | Medium | Test UI at 125%, 150%, 200% system scaling |
 | L-104 | Responsive breakpoint tester | Medium | Test UI at 360px, 768px, 1024px, 1440px, 1920px, 2560px widths |
+| L-105 | Scan view blank despite finding archives | Easy | `src/ui/scan_view.rs` — archives found (341) but UI shows blank; nested card() + ScrollArea may cause rendering issue |
+| L-106 | Bottom half of UI screens empty | Hard | Most views use only top 50% of screen; bottom 1/2 completely empty — utilize full vertical space on all views (scan, review, organize, artwork, done, setup) |
 
 ### Testing (8 items)
 
@@ -191,12 +193,12 @@ Every UI improvement idea lives here. Each idea has:
 | Category | Implemented | In Progress | Idea Backlog | Total |
 |----------|-------------|-------------|--------------|-------|
 | Accessibility | 8 | 0 | 5 | 11 |
-| Layout | 2 | 0 | 4 | 5 |
+| Layout | 2 | 0 | 6 | 8 |
 | Performance | 0 | 0 | 0 | 0 |
 | Testing | 9 | 0 | 8 | 17 |
 | Tooling | 3 | 0 | 12 | 15 |
 | UX | 8 | 0 | 3 | 11 |
-| **Total** | **30** | **0** | **32** | **58** |
+| **Total** | **30** | **0** | **34** | **60** |
 
 ---
 
@@ -204,10 +206,10 @@ Every UI improvement idea lives here. Each idea has:
 
 | Difficulty | Implemented | In Progress | Idea Backlog | Total |
 |------------|-------------|-------------|--------------|-------|
-| Easy | 15 | 0 | 2 | 17 |
+| Easy | 15 | 0 | 4 | 19 |
 | Medium | 11 | 0 | 17 | 28 |
 | Hard | 4 | 0 | 10 | 14 |
-| **Total** | **30** | **0** | **28** | **58** |
+| **Total** | **30** | **0** | **30** | **60** |
 
 ---
 
