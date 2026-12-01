@@ -3853,6 +3853,47 @@ pub fn verify_live_text(ocr_text: &str, view_name: &str) -> (Vec<String>, Vec<St
     (found, missing)
 }
 
+/// Verify that the configured library_root path appears in OCR text.
+/// Used to confirm settings are actually saved and visible on screen.
+/// Reads the library_root path from config/settings.json and checks if
+/// the path (or its final directory component) appears in the OCR output.
+/// Returns (match_found, message).
+pub fn verify_settings_ocr_match(ocr_text: &str, library_root: &str) -> (bool, String) {
+    let normalized_ocr = normalize_ocr_text(ocr_text);
+
+    // Extract the final path component (e.g. "Game Installers" from "E:\Game Installers")
+    let path = PathBuf::from(library_root);
+    let final_component = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(library_root);
+
+    let final_component_normalized = normalize_ocr_text(final_component);
+
+    // Also check for the full path (with backslashes normalized)
+    let full_path_normalized = normalize_ocr_text(library_root);
+
+    if normalized_ocr.contains(&final_component_normalized)
+        || normalized_ocr.contains(&full_path_normalized)
+    {
+        (
+            true,
+            format!(
+                "Settings OCR match: library_root '{}' found in screenshot",
+                library_root
+            ),
+        )
+    } else {
+        (
+            false,
+            format!(
+                "Settings OCR mismatch: library_root '{}' NOT found in screenshot OCR text",
+                library_root
+            ),
+        )
+    }
+}
+
 /// Capture a screenshot and crop into regions, OCR each region separately.
 /// Multi-region OCR catches text that full-window OCR misses (small buttons, footer status).
 pub fn capture_and_ocr_regions(
@@ -5246,6 +5287,39 @@ mod tests {
         let (found, missing) = verify_live_text(ocr_text, "done");
         assert!(found.is_empty(), "No live text should be found in unrelated OCR output");
         assert!(!missing.is_empty(), "Expected live text should be missing");
+    }
+
+    /// Settings OCR match finds library_root path in OCR text.
+    #[test]
+    fn test_verify_settings_ocr_match_found() {
+        let ocr_text = "Setup Wizard - Library Root: E:\\Game Installers - Extract Folder: E:\\Game Installers - Save & Finish Setup";
+        let (matched, msg) = verify_settings_ocr_match(ocr_text, "E:\\Game Installers");
+        assert!(matched, "Settings OCR should match: {}", msg);
+    }
+
+    /// Settings OCR match finds library_root final path component in OCR text.
+    #[test]
+    fn test_verify_settings_ocr_match_final_component() {
+        let ocr_text = "Configuration preview - Library root: Game Installers";
+        let (matched, msg) = verify_settings_ocr_match(ocr_text, "E:\\Game Installers");
+        assert!(matched, "Settings OCR should match final component: {}", msg);
+    }
+
+    /// Settings OCR match reports mismatch when library_root not in OCR text.
+    #[test]
+    fn test_verify_settings_ocr_match_missing() {
+        let ocr_text = "Setup Wizard - Library Root: C:\\Other\\Path - Save & Finish Setup";
+        let (matched, msg) = verify_settings_ocr_match(ocr_text, "E:\\Game Installers");
+        assert!(!matched, "Settings OCR should not match: {}", msg);
+        assert!(msg.contains("NOT found"));
+    }
+
+    /// Settings OCR match handles empty OCR text.
+    #[test]
+    fn test_verify_settings_ocr_match_empty_ocr() {
+        let ocr_text = "";
+        let (matched, msg) = verify_settings_ocr_match(ocr_text, "E:\\Game Installers");
+        assert!(!matched, "Empty OCR should not match: {}", msg);
     }
 
     /// verify_ocr_regions returns results for every defined region.

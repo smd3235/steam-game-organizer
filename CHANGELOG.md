@@ -36,6 +36,12 @@ Each entry starts with a type prefix:
 ---
 ## Unreleased
 
+### 2026-12-01 — feat: OCR settings verification test
+
+- `src/tools/capture_screens.rs`: New `verify_settings_ocr_match()` function — reads the configured `library_root` from `config/settings.json` and checks if the path (or its final directory component) appears in OCR'd screenshot text. This provides an end-to-end verification that settings are saved and visible on screen: capture setup view screenshot → run Tesseract OCR → compare OCR text against `library_root` in config.
+- `src/tools/capture_screens.rs`: 4 new unit tests for `verify_settings_ocr_match()` covering match found, final path component match, mismatch, and empty OCR text.
+- Use via CLI: `steam-game-organizer.exe --verify-ui` (captures all views, runs OCR, verifies settings match).
+
 ### 2026-12-01 — fix: Library root not persisting between Setup and Scan views
 
 - `src/ui/setup_view.rs`: Added `config_changed` flag to `SetupViewState`, set after `self.config.save()` in `save_config()`. Moved the "Configuration saved successfully" log message to after `config.save()` so it only fires when the config is actually persisted.
