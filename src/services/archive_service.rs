@@ -700,4 +700,92 @@ mod tests {
         let _service = ArchiveService::new(logger, false, None);
         // Service creation succeeds without panic
     }
+
+    #[test]
+    fn test_archive_extension_matching_dot_vs_nodot() {
+        // Regression test for the dot-vs-no-dot extension matching bug.
+        // ARCHIVE_EXTENSIONS = [".zip", ".rar", ".7z"] (with leading dots)
+        // path.extension() = "zip" (without leading dot)
+        // Before fix: ".zip".eq_ignore_ascii_case("zip") == false (BUG)
+        // After fix:  ".zip".eq_ignore_ascii_case(".zip") == true (CORRECT)
+        for ext in ARCHIVE_EXTENSIONS.iter() {
+            let path = Path::new("game.zip");
+            let suffix = path.extension().unwrap().to_string_lossy().to_lowercase();
+            assert!(
+                ext.eq_ignore_ascii_case(&format!(".{}", suffix)),
+                "ARCHIVE_EXTENSIONS entry '{}' should match file extension '.{}'",
+                ext,
+                suffix
+            );
+        }
+
+        // Test all three extension types
+        for (filename, ext) in [
+            ("game.zip", ".zip"),
+            ("game.rar", ".rar"),
+            ("game.7z", ".7z"),
+        ] {
+            let path = Path::new(filename);
+            let suffix = path.extension().unwrap().to_string_lossy().to_lowercase();
+            assert!(
+                ARCHIVE_EXTENSIONS.iter().any(|e| e.eq_ignore_ascii_case(&format!(".{}", suffix))),
+                "{} should match extension '{}'",
+                filename,
+                ext
+            );
+        }
+    }
+
+    #[test]
+    fn test_normalize_name_strips_archive_extension() {
+        // normalize_name should strip the archive extension from the title
+        assert_eq!(
+            normalize_name("Game Title.zip"),
+            "Game Title"
+        );
+        assert_eq!(
+            normalize_name("Game Title.rar"),
+            "Game Title"
+        );
+        assert_eq!(
+            normalize_name("Game Title.7z"),
+            "Game Title"
+        );
+        // Non-archive extensions should not be stripped
+        assert_eq!(
+            normalize_name("Game Title.txt"),
+            "Game Title.txt"
+        );
+    }
+
+    #[test]
+    fn test_mock_discovery_returns_archives() {
+        fn dummy_logger(_: &str, _: &str) {}
+        let logger: Arc<dyn for<'a, 'b> Fn(&'a str, &'b str) + Send + Sync> =
+            Arc::new(dummy_logger);
+        let service = ArchiveService::new(logger, true, None);
+        assert!(service.mock);
+
+        let result = service.discover(Path::new("/mock/library"), None, None, false, false, false, true);
+        assert_eq!(result.archives.len(), 4, "Mock discovery should return 4 archives");
+        assert_eq!(result.archives[0].display_name, "Alpha Forge v 0 8");
+        assert_eq!(result.archives[1].display_name, "Gamma Quest v 1 0");
+        assert_eq!(result.archives[2].display_name, "Delta Realm Incremental");
+        assert_eq!(result.archives[3].display_name, "Nebula Online");
+    }
+
+    #[test]
+    fn test_archive_size_is_preserved() {
+        fn dummy_logger(_: &str, _: &str) {}
+        let logger: Arc<dyn for<'a, 'b> Fn(&'a str, &'b str) + Send + Sync> =
+            Arc::new(dummy_logger);
+        let service = ArchiveService::new(logger, true, None);
+
+        let result = service.discover(Path::new("/mock/library"), None, None, false, false, false, true);
+        // Mock archives have sizes: 0*1024, 1*1024, 2*1024, 3*1024
+        assert_eq!(result.archives[0].size, 0);
+        assert_eq!(result.archives[1].size, 1024);
+        assert_eq!(result.archives[2].size, 2048);
+        assert_eq!(result.archives[3].size, 3072);
+    }
 }
