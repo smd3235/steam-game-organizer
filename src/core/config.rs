@@ -526,7 +526,7 @@ impl AppConfig {
     /// Strip the Windows extended-length path prefix (`\\?\`) from a path.
     /// `canonicalize()` on Windows returns paths with this prefix, which
     /// looks broken to users and can cause issues with some tools.
-    fn strip_extended_prefix(path: &Path) -> PathBuf {
+    pub(crate) fn strip_extended_prefix(path: &Path) -> PathBuf {
         let s = path.to_string_lossy();
         if s.starts_with("\\\\?\\") {
             PathBuf::from(&s[4..])
@@ -714,5 +714,88 @@ mod tests {
     fn test_convert_archives_default_true() {
         let config = AppConfig::new(std::env::temp_dir().as_path());
         assert!(config.convert_archives());
+    }
+
+    #[test]
+    fn test_settings_save_and_load_roundtrip() {
+        // Regression test: settings saved via save() must be preserved when
+        // loading via load(). This catches the bug where library_root was
+        // reverted when directory didn't exist yet.
+        let project_root = std::env::temp_dir().as_path();
+        let mut config = AppConfig::new(project_root);
+
+        config.library_root = Some(PathBuf::from("E:\\Game Installers"));
+        config.developer_mode = true;
+        config.theme_mode = "Light".to_string();
+
+        // Simulate save: settings.json contains library_root
+        config.settings = serde_json::json!({
+            "library_root": "E:\\Game Installers",
+            "developer_mode": true,
+            "theme_mode": "Light"
+        });
+
+        // Simulate load: read settings from JSON
+        let data = serde_json::json!({
+            "library_root": "E:\\Game Installers",
+            "developer_mode": true,
+            "theme_mode": "Light"
+        });
+        config.settings = data.clone();
+
+        // Call load() to populate in-memory fields from settings
+        config.load();
+
+        assert_eq!(
+            config.library_root.as_ref().unwrap().to_string_lossy(),
+            "E:\\Game Installers",
+            "library_root should be loaded from settings"
+        );
+        assert!(
+            config.developer_mode,
+            "developer_mode should be loaded from settings"
+        );
+        assert_eq!(
+            config.theme_mode,
+            "Light",
+            "theme_mode should be loaded from settings"
+        );
+    }
+
+    #[test]
+    fn test_library_root_respects_nonexistent_directory() {
+        // Regression test: _resolve_library() should respect user-configured
+        // library_root even if directory doesn't exist yet. Previously
+        // _resolve_library() fell back to project_root when dir didn't exist.
+        let project_root = std::env::temp_dir().as_path();
+        let config = AppConfig::new(project_root);
+
+        let result = config._resolve_library("E:\\Nonexistent\\Library\\Root");
+        assert_eq!(
+            result.to_string_lossy(),
+            "E:\\Nonexistent\\Library\\Root",
+            "library_root should be respected even if directory doesn't exist"
+        );
+    }
+
+    #[test]
+    fn test_extract_folders_read_from_settings() {
+        // Regression test: extract_folders() should read from settings.json
+        // without applying CreationGuard path filtering (which blocked paths
+        // outside project root).
+        let project_root = std::env::temp_dir().as_path();
+        let mut config = AppConfig::new(project_root);
+
+        config.settings = serde_json::json!({
+            "extract_folders": ["E:\\Game Installers\\Extracted"]
+        });
+
+        let folders = config.extract_folders();
+        assert_eq!(folders.len(), 1);
+        assert_eq!(
+            folders[0].to_string_lossy(),
+            "E:\\Game Installers\\Extracted",
+            "extract_folders should read from settings without CreationGuard filtering"
+        );
     }
 }

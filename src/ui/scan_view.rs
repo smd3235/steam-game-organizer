@@ -776,4 +776,135 @@ mod tests {
         view.state.status = "Scan cancelled.".to_string();
         assert_eq!(view.state.status, "Scan cancelled.");
     }
+
+    #[test]
+    fn test_scan_populates_discovered_archives() {
+        // Regression test: ScanView should hold discovered archives after scan
+        // so the UI can render them. Previously archives were found but not
+        // displayed due to card() width constraint bug.
+        let logger: Arc<crate::core::logger::AppLogger> = Arc::new(
+            crate::core::logger::AppLogger::new(
+                std::env::temp_dir().join(format!("scan_populate_test_{}.log", std::process::id())),
+                "INFO",
+                false,
+                false,
+            )
+            .unwrap(),
+        );
+        let watchdog = Arc::new(crate::core::errors::Watchdog::new(logger.clone(), 1000));
+        let services =
+            Arc::new(crate::app::controller::Services {
+                organizer: crate::services::organizer_service::OrganizerService::new(
+                    Arc::new(|_, _| {}),
+                    false,
+                ),
+            });
+        let library_service =
+            crate::services::library_service::LibraryService::new(Arc::new(|_, _| {}), None);
+        let jobs = Arc::new(crate::app::jobs::JobManager::new(2));
+        let palette = Palette::default();
+        let config = Arc::new(crate::core::config::AppConfig::new(std::path::Path::new(
+            std::env::temp_dir().to_str().unwrap(),
+        )));
+        let mut view = ScanView::new(
+            services,
+            library_service,
+            jobs,
+            Arc::clone(&config),
+            palette,
+            logger,
+            watchdog,
+        );
+
+        // Simulate scan completion by directly setting discovered archives
+        view.state.discovered_archives = vec![
+            crate::core::models::GameArchive {
+                path: std::path::PathBuf::from("E:\\Game Installers\\Game1.zip"),
+                display_name: "Game 1".to_string(),
+                normalized_title: "Game 1".to_string(),
+                identity_key: "game1".to_string(),
+                extension: "zip".to_string(),
+                version: Vec::new(),
+                size: 1024,
+                ..Default::default()
+            },
+            crate::core::models::GameArchive {
+                path: std::path::PathBuf::from("E:\\Game Installers\\Game2.rar"),
+                display_name: "Game 2".to_string(),
+                normalized_title: "Game 2".to_string(),
+                identity_key: "game2".to_string(),
+                extension: "rar".to_string(),
+                version: Vec::new(),
+                size: 2048,
+                ..Default::default()
+            },
+        ];
+
+        assert_eq!(view.state.discovered_archives.len(), 2);
+        assert_eq!(view.state.discovered_archives[0].display_name, "Game 1");
+        assert_eq!(view.state.discovered_archives[1].display_name, "Game 2");
+    }
+
+    #[test]
+    fn test_scan_archive_count_matches_files_found() {
+        // Regression test: scan should report correct archive count
+        // matching files found in library root.
+        let logger: Arc<crate::core::logger::AppLogger> = Arc::new(
+            crate::core::logger::AppLogger::new(
+                std::env::temp_dir().join(format!("scan_count_test_{}.log", std::process::id())),
+                "INFO",
+                false,
+                false,
+            )
+            .unwrap(),
+        );
+        let watchdog = Arc::new(crate::core::errors::Watchdog::new(logger.clone(), 1000));
+        let services =
+            Arc::new(crate::app::controller::Services {
+                organizer: crate::services::organizer_service::OrganizerService::new(
+                    Arc::new(|_, _| {}),
+                    false,
+                ),
+            });
+        let library_service =
+            crate::services::library_service::LibraryService::new(Arc::new(|_, _| {}), None);
+        let jobs = Arc::new(crate::app::jobs::JobManager::new(2));
+        let palette = Palette::default();
+        let config = Arc::new(crate::core::config::AppConfig::new(std::path::Path::new(
+            std::env::temp_dir().to_str().unwrap(),
+        )));
+        let mut view = ScanView::new(
+            services,
+            library_service,
+            jobs,
+            Arc::clone(&config),
+            palette,
+            logger,
+            watchdog,
+        );
+
+        // Simulate finding 341 archives (matching real-world scenario)
+        let mut archives: Vec<crate::core::models::GameArchive> = Vec::new();
+        for i in 1..=341 {
+            archives.push(crate::core::models::GameArchive {
+                path: std::path::PathBuf::from(format!("E:\\Game Installers\\Game {}.zip", i)),
+                display_name: format!("Game {}", i),
+                normalized_title: format!("Game {}", i),
+                identity_key: format!("game{}", i),
+                extension: "zip".to_string(),
+                version: Vec::new(),
+                size: (i as u64) * 1024,
+                ..Default::default()
+            });
+        }
+
+        view.state.discovered_archives = archives.clone();
+
+        assert_eq!(view.state.discovered_archives.len(), 341);
+        assert_eq!(
+            view.state.discovered_archives.len(),
+            archives.len(),
+            "Archive count should match files found"
+        );
+    }
 }

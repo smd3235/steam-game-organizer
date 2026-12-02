@@ -788,4 +788,81 @@ mod tests {
         assert_eq!(result.archives[2].size, 2048);
         assert_eq!(result.archives[3].size, 3072);
     }
+
+    #[test]
+    fn test_discover_real_archives_in_temp_dir() {
+        // Integration test: real directory discovery with actual archive files.
+        // This catches the dot-vs-no-dot extension matching bug end-to-end.
+        use std::fs;
+
+        fn dummy_logger(_: &str, _: &str) {}
+        let logger: Arc<dyn for<'a, 'b> Fn(&'a str, &'b str) + Send + Sync> =
+            Arc::new(dummy_logger);
+        let service = ArchiveService::new(logger, false, None);
+
+        let temp_dir = std::env::temp_dir().join(format!("archive_test_{}", std::process::id()));
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        // Create archive files with various extensions
+        for name in ["game1.zip", "game2.rar", "game3.7z", "game4.ZIP", "game5.RAR"] {
+            fs::write(temp_dir.join(name), b"PK\x03\x04").unwrap();
+        }
+        // Create a non-archive file that should be ignored
+        fs::write(temp_dir.join("not_archive.txt"), b"not an archive").unwrap();
+        fs::write(temp_dir.join("no_extension"), b"no ext").unwrap();
+
+        let result = service.discover(&temp_dir, None, None, false, false, false, true);
+
+        // Should find exactly 5 archives (case-insensitive matching)
+        assert_eq!(
+            result.archives.len(),
+            5,
+            "Should find 5 archives (zip/rar/7z, case-insensitive), got {}",
+            result.archives.len()
+        );
+
+        // Clean up
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_discover_nested_archives() {
+        // Test discovery finds archives in subdirectories too.
+        use std::fs;
+
+        fn dummy_logger(_: &str, _: &str) {}
+        let logger: Arc<dyn for<'a, 'b> Fn(&'a str, &'b str) + Send + Sync> =
+            Arc::new(dummy_logger);
+        let service = ArchiveService::new(logger, false, None);
+
+        let temp_dir = std::env::temp_dir().join(format!("archive_nested_test_{}", std::process::id()));
+        fs::create_dir_all(temp_dir.join("subdir")).unwrap();
+        fs::create_dir_all(temp_dir.join("subdir/deep")).unwrap();
+
+        fs::write(temp_dir.join("root.zip"), b"PK\x03\x04").unwrap();
+        fs::write(temp_dir.join("subdir/nested.rar"), b"Rar!\x01\x00").unwrap();
+        fs::write(temp_dir.join("subdir/deep/deep.7z"), b"7z\xBC\xAF\x27\x1C").unwrap();
+
+        let result = service.discover(&temp_dir, None, None, false, false, false, true);
+        assert_eq!(
+            result.archives.len(),
+            3,
+            "Should find 3 archives across nested directories, got {}",
+            result.archives.len()
+        );
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_discover_returns_empty_for_nonexistent_dir() {
+        fn dummy_logger(_: &str, _: &str) {}
+        let logger: Arc<dyn for<'a, 'b> Fn(&'a str, &'b str) + Send + Sync> =
+            Arc::new(dummy_logger);
+        let service = ArchiveService::new(logger, false, None);
+
+        let result = service.discover(Path::new("/nonexistent/path/that/does/not/exist"), None, None, false, false, false, true);
+        assert_eq!(result.archives.len(), 0, "Nonexistent directory should yield 0 archives");
+        assert!(!result.errors.is_empty(), "Should report error for nonexistent directory");
+    }
 }
