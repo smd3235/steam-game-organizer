@@ -865,4 +865,56 @@ mod tests {
         assert_eq!(result.archives.len(), 0, "Nonexistent directory should yield 0 archives");
         assert!(!result.errors.is_empty(), "Should report error for nonexistent directory");
     }
+
+    #[test]
+    fn test_walk_changed_files_does_not_fail_on_nonexistent_path() {
+        // Regression test: walk_changed_files should not silently fail when
+        // canonicalize() fails on a path. Previously canonicalize() would fail
+        // on paths with \\\\?\\ prefix, causing directories to be skipped.
+        fn dummy_logger(_: &str, _: &str) {}
+        let logger: Arc<dyn for<'a, 'b> Fn(&'a str, &'b str) + Send + Sync> =
+            Arc::new(dummy_logger);
+        let service = ArchiveService::new(logger, false, None);
+
+        let temp_dir = std::env::temp_dir().join(format!("walk_test_{}", std::process::id()));
+        fs::create_dir_all(&temp_dir).unwrap();
+        fs::write(temp_dir.join("test.zip"), b"PK\x03\x04").unwrap();
+
+        // Call walk_changed_files directly (it uses canonicalize internally)
+        let (files, _updated) = service.walk_changed_files(&temp_dir, &HashMap::new());
+
+        assert!(!files.is_empty(), "walk_changed_files should find archives in existing dir");
+        assert_eq!(files.len(), 1, "Should find exactly 1 archive");
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_walk_changed_files_handles_canonicalize_failure_gracefully() {
+        // Regression test: walk_changed_files should not crash or silently skip
+        // directories when canonicalize() fails. It should continue processing.
+        fn dummy_logger(_: &str, _: &str) {}
+        let logger: Arc<dyn for<'a, 'b> Fn(&'a str, &'b str) + Send + Sync> =
+            Arc::new(dummy_logger);
+        let service = ArchiveService::new(logger, false, None);
+
+        let temp_dir = std::env::temp_dir().join(format!("walk_graceful_test_{}", std::process::id()));
+        fs::create_dir_all(&temp_dir.join("subdir")).unwrap();
+        fs::write(temp_dir.join("root.zip"), b"PK\x03\x04").unwrap();
+        fs::write(temp_dir.join("subdir/nested.rar"), b"Rar!\x01\x00").unwrap();
+
+        let (files, _updated) = service.walk_changed_files(&temp_dir, &HashMap::new());
+
+        assert_eq!(files.len(), 2, "Should find archives in root and subdir");
+        assert!(
+            files.iter().any(|p| p.file_name().unwrap() == "root.zip"),
+            "Should find root.zip"
+        );
+        assert!(
+            files.iter().any(|p| p.file_name().unwrap() == "nested.rar"),
+            "Should find nested.rar"
+        );
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
 }

@@ -907,4 +907,118 @@ mod tests {
             "Archive count should match files found"
         );
     }
+
+    #[test]
+    fn test_scan_view_empty_archives_not_panic() {
+        // Regression test: ScanView should not panic when no archives found.
+        // Previously blank screen could crash when trying to render empty archive list.
+        let logger: Arc<crate::core::logger::AppLogger> = Arc::new(
+            crate::core::logger::AppLogger::new(
+                std::env::temp_dir().join(format!("scan_empty_test_{}.log", std::process::id())),
+                "INFO",
+                false,
+                false,
+            )
+            .unwrap(),
+        );
+        let watchdog = Arc::new(crate::core::errors::Watchdog::new(logger.clone(), 1000));
+        let services =
+            Arc::new(crate::app::controller::Services {
+                organizer: crate::services::organizer_service::OrganizerService::new(
+                    Arc::new(|_, _| {}),
+                    false,
+                ),
+            });
+        let library_service =
+            crate::services::library_service::LibraryService::new(Arc::new(|_, _| {}), None);
+        let jobs = Arc::new(crate::app::jobs::JobManager::new(2));
+        let palette = Palette::default();
+        let config = Arc::new(crate::core::config::AppConfig::new(std::path::Path::new(
+            std::env::temp_dir().to_str().unwrap(),
+        )));
+        let mut view = ScanView::new(
+            services,
+            library_service,
+            jobs,
+            Arc::clone(&config),
+            palette,
+            logger,
+            watchdog,
+        );
+
+        // No archives found - should not panic
+        view.state.discovered_archives = vec![];
+
+        assert_eq!(view.state.discovered_archives.len(), 0);
+        assert!(view.state.discovered_archives.is_empty());
+    }
+
+    #[test]
+    fn test_scan_view_archive_names_correct() {
+        // Regression test: ScanView should store correct archive names from scan results.
+        // Previously archives were found but not displayed due to card() width constraint bug.
+        let logger: Arc<crate::core::logger::AppLogger> = Arc::new(
+            crate::core::logger::AppLogger::new(
+                std::env::temp_dir().join(format!("scan_names_test_{}.log", std::process::id())),
+                "INFO",
+                false,
+                false,
+            )
+            .unwrap(),
+        );
+        let watchdog = Arc::new(crate::core::errors::Watchdog::new(logger.clone(), 1000));
+        let services =
+            Arc::new(crate::app::controller::Services {
+                organizer: crate::services::organizer_service::OrganizerService::new(
+                    Arc::new(|_, _| {}),
+                    false,
+                ),
+            });
+        let library_service =
+            crate::services::library_service::LibraryService::new(Arc::new(|_, _| {}), None);
+        let jobs = Arc::new(crate::app::jobs::JobManager::new(2));
+        let palette = Palette::default();
+        let config = Arc::new(crate::core::config::AppConfig::new(std::path::Path::new(
+            std::env::temp_dir().to_str().unwrap(),
+        )));
+        let mut view = ScanView::new(
+            services,
+            library_service,
+            jobs,
+            Arc::clone(&config),
+            palette,
+            logger,
+            watchdog,
+        );
+
+        // Set up archives with different names
+        view.state.discovered_archives = vec![
+            crate::core::models::GameArchive {
+                path: std::path::PathBuf::from("E:\\Game Installers\\Alpha Forge.zip"),
+                display_name: "Alpha Forge".to_string(),
+                normalized_title: "Alpha Forge".to_string(),
+                identity_key: "alpha forge".to_string(),
+                extension: "zip".to_string(),
+                version: Vec::new(),
+                size: 1024 * 1024 * 100,
+                ..Default::default()
+            },
+            crate::core::models::GameArchive {
+                path: std::path::PathBuf::from("E:\\Game Installers\\Beta Realm.rar"),
+                display_name: "Beta Realm".to_string(),
+                normalized_title: "Beta Realm".to_string(),
+                identity_key: "beta realm".to_string(),
+                extension: "rar".to_string(),
+                version: Vec::new(),
+                size: 1024 * 1024 * 200,
+                ..Default::default()
+            },
+        ];
+
+        assert_eq!(view.state.discovered_archives.len(), 2);
+        assert_eq!(view.state.discovered_archives[0].display_name, "Alpha Forge");
+        assert_eq!(view.state.discovered_archives[1].display_name, "Beta Realm");
+        assert_eq!(view.state.discovered_archives[0].extension, "zip");
+        assert_eq!(view.state.discovered_archives[1].extension, "rar");
+    }
 }

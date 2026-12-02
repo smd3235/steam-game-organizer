@@ -1169,4 +1169,91 @@ mod tests {
             "Should not have error message for nonexistent dir"
         );
     }
+
+    #[test]
+    fn test_setup_save_config_syncs_all_fields() {
+        // Regression test: SetupView.save_config() should persist settings
+        // to AppConfig so they survive app restart.
+        let palette = Palette::default();
+        let logger: Arc<crate::core::logger::AppLogger> = Arc::new(
+            crate::core::logger::AppLogger::new(
+                std::env::temp_dir().join(format!("setup_save_test_{}.log", std::process::id())),
+                "INFO",
+                false,
+                false,
+            )
+            .unwrap(),
+        );
+        let watchdog = Arc::new(crate::core::errors::Watchdog::new(logger.clone(), 1000));
+        let config = AppConfig::new(std::env::current_dir().unwrap_or_default().as_path());
+        let mut view = SetupView::new(palette, logger, watchdog, config);
+
+        setup_view.state.library_root = "E:\\Game Installers".to_string();
+        setup_view.state.extract_folder = "E:\\Extracted".to_string();
+        setup_view.state.seven_zip_path = "C:\\7-Zip\\7z.exe".to_string();
+        setup_view.state.developer_mode = true;
+
+        // save_config() should persist all settings to config
+        setup_view.save_config();
+
+        let config = view.config;
+        assert_eq!(
+            config.library_root.as_ref().unwrap().to_string_lossy(),
+            "E:\\Game Installers",
+            "library_root should be persisted to config"
+        );
+        assert_eq!(
+            config.extract_folder().to_string_lossy(),
+            "E:\\Extracted",
+            "extract_folder should be persisted to config"
+        );
+        assert_eq!(
+            config.settings.get("seven_zip_path").unwrap().as_str().unwrap(),
+            "C:\\7-Zip\\7z.exe",
+            "seven_zip_path should be persisted to config"
+        );
+        assert!(
+            config.developer_mode,
+            "developer_mode should be persisted to config"
+        );
+    }
+
+    #[test]
+    fn test_setup_validate_config_sets_flags() {
+        // Regression test: validate_config() should set library_root_valid and
+        // extract_folder_valid when fields are non-empty. Previously these stayed
+        // false, disabling the Save button on initial load.
+        let palette = Palette::default();
+        let logger: Arc<crate::core::logger::AppLogger> = Arc::new(
+            crate::core::logger::AppLogger::new(
+                std::env::temp_dir().join(format!("setup_validate_test_{}.log", std::process::id())),
+                "INFO",
+                false,
+                false,
+            )
+            .unwrap(),
+        );
+        let watchdog = Arc::new(crate::core::errors::Watchdog::new(logger.clone(), 1000));
+        let config = AppConfig::new(std::env::current_dir().unwrap_or_default().as_path());
+        let mut view = SetupView::new(palette, logger, watchdog, config);
+
+        // Initially not valid
+        assert!(!view.state.library_root_valid);
+        assert!(!view.state.extract_folder_valid);
+
+        // Set fields and validate
+        view.state.library_root = "E:\\Game Installers".to_string();
+        view.state.extract_folder = "E:\\Game Installers".to_string();
+        view.validate_config();
+
+        // Now valid
+        assert!(
+            view.state.library_root_valid,
+            "library_root_valid should be true when set"
+        );
+        assert!(
+            view.state.extract_folder_valid,
+            "extract_folder_valid should be true when set"
+        );
+    }
 }

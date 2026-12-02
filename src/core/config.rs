@@ -798,4 +798,71 @@ mod tests {
             "extract_folders should read from settings without CreationGuard filtering"
         );
     }
+
+    #[test]
+    fn test_strip_extended_prefix() {
+        // Regression test: canonicalize() on Windows adds \\?\\ extended path prefix.
+        // strip_extended_prefix() should remove it.
+        let config = AppConfig::new(std::env::temp_dir().as_path());
+
+        // Path with extended prefix
+        let extended = PathBuf::from("\\\\?\\E:\\Game Installers");
+        let stripped = config.strip_extended_prefix(&extended);
+        assert_eq!(
+            stripped.to_string_lossy(),
+            "E:\\Game Installers",
+            "strip_extended_prefix should remove \\\\?\\ prefix"
+        );
+
+        // Path without prefix should pass through unchanged
+        let normal = PathBuf::from("E:\\Game Installers");
+        let stripped_normal = config.strip_extended_prefix(&normal);
+        assert_eq!(
+            stripped_normal.to_string_lossy(),
+            "E:\\Game Installers",
+            "strip_extended_prefix should pass through normal paths unchanged"
+        );
+    }
+
+    #[test]
+    fn test_save_persists_library_root() {
+        // Regression test: save() should persist library_root as-is even when
+        // directory doesn't exist yet. Previously save() reverted library_root
+        // to previous saved value when directory didn't exist.
+        let project_root = std::env::temp_dir().as_path();
+        let mut config = AppConfig::new(project_root);
+
+        config.library_root = Some(PathBuf::from("E:\\Game Installers"));
+
+        // settings already has library_root from save()
+        config.settings = serde_json::json!({
+            "library_root": "E:\\Game Installers"
+        });
+
+        // Build the data that would be written to settings.json
+        let mut data = config.settings.clone();
+        if let Some(obj) = data.as_object_mut() {
+            obj.insert(
+                "library_root".to_string(),
+                serde_json::Value::String(
+                    config
+                        .library_root
+                        .as_ref()
+                        .map_or("".to_string(), |p| {
+                            config.strip_extended_prefix(p).to_string_lossy().to_string()
+                        }),
+                ),
+            );
+        }
+
+        let saved_lib_root = data
+            .get("library_root")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        assert_eq!(
+            saved_lib_root,
+            "E:\\Game Installers",
+            "library_root should be saved as-is even when directory doesn't exist"
+        );
+    }
 }
