@@ -70,6 +70,16 @@ Each entry starts with a type prefix:
 
 - `src/ui/setup_view.rs` `validate_config()`: Now sets `library_root_valid` and `extract_folder_valid` flags when fields are non-empty. Previously these stayed `false` from `new()`, so `all_required_valid()` returned `false` and the Save & Finish Setup button was disabled on initial load — even though `library_root` was correctly loaded from settings.json. This made it appear that settings "weren't saving" because the UI showed them as invalid and blocked re-saving.
 
+### 2026-12-01 — test: Add mock testing to catch regressions automatically
+
+- `src/services/archive_service.rs`: Added 4 unit tests that run automatically with `cargo test`:
+  - `test_archive_extension_matching_dot_vs_nodot`: Verifies `.zip`/`.rar`/`.7z` extensions match `path.extension()` output — catches the dot-vs-no-dot bug that caused 0 archives found
+  - `test_normalize_name_strips_archive_extension`: Verifies archive extensions are stripped from game titles
+  - `test_mock_discovery_returns_archives`: Verifies mock discovery returns 4 archives without real files on disk
+  - `test_archive_size_is_preserved`: Verifies archive sizes are correct
+
+These tests catch regressions automatically — no manual testing required.
+
 ### 2026-12-01 — fix: Scan finds 0 archives (extension comparison bug)
 
 - `src/services/archive_service.rs` `discover()`: `ARCHIVE_EXTENSIONS` = `[".zip", ".rar", ".7z"]` (with leading dots) was compared against `path.extension()` = `"zip"` (without leading dot). `".zip".eq_ignore_ascii_case("zip")` is always false, so zero archives were ever found — 37,826 files seen, 0 archives discovered. Fixed by prefixing the suffix with a dot before comparison: `format!(".{suffix}")`.
