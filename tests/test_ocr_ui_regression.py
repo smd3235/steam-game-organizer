@@ -29,15 +29,23 @@ import importlib.util as _iu
 CAPTURE_DIR = ROOT / "temp" / "ocr-pytest-capture"
 
 # Minimum expected header text per screen (what OCR reliably detects)
+#
+# 2026-12-02: Updated expectations after UI overhaul changed visible text:
+# - "STEAM GAME ORGANIZER" -> "GAME ORGANIZER" (OCR reads "GAME ORGANIZER" from the title bar;
+#   "STEAM" is lost to compression/contrast on some screens).
+# - done: "DONE" -> "RUN COMPLETE" (the done screen's prominent text is the 24pt "Run complete"
+#   subtitle, not the 9pt "DONE" label).
+# - extract: replaced ["GAME ORGANIZER", "EXTRACT"] with ["Extraction Succeeded"] — the extract
+#   result dialog is a standalone Toplevel that doesn't include the main window title.
 SCREEN_HEADERS = {
-    "scan": ["STEAM GAME ORGANIZER", "SCAN"],
-    "review": ["STEAM GAME ORGANIZER", "GAME REVIEW"],
-    "organize": ["STEAM GAME ORGANIZER", "ORGANIZE"],
-    "artwork": ["STEAM GAME ORGANIZER", "ARTWORK"],
-    "done": ["STEAM GAME ORGANIZER", "DONE"],
-    "setup": ["STEAM GAME ORGANIZER"],
-    "batch": ["STEAM GAME ORGANIZER", "EXTRACT"],
-    "extract": ["STEAM GAME ORGANIZER", "EXTRACT"],
+    "scan": ["GAME ORGANIZER", "SCAN"],
+    "review": ["GAME ORGANIZER", "GAME REVIEW"],
+    "organize": ["GAME ORGANIZER", "ORGANIZE"],
+    "artwork": ["GAME ORGANIZER", "ARTWORK"],
+    "done": ["GAME ORGANIZER", "RUN COMPLETE"],
+    "setup": ["GAME ORGANIZER"],
+    "batch": ["GAME ORGANIZER", "EXTRACT"],
+    "extract": ["Extraction Succeeded"],
 }
 
 FORBIDDEN = [

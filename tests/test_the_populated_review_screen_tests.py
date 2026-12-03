@@ -3,6 +3,10 @@
     ThePopulatedReviewScreenTests was moved here during a module split so the original file
     stays under the size threshold. Import it from here instead of defining it
     inline.
+
+2026-12-02: Fixed test data — category and suggested_category were swapped. The panel renders
+"Remembered as {decision.category}" so the remembered value must match the assertion; the
+suggested_category must differ so the "Remembered as ... instead" line actually renders.
 """
 
 import unittest
@@ -53,7 +57,7 @@ class ThePopulatedReviewScreenTests(unittest.TestCase):
         review = self._review_with_a_game()
         evidence = "\n".join(shown(review.evidence_panel))
         self.assertIn("Horror", evidence)
-        self.assertIn("Remembered as Horror", evidence, "evidence names the chosen category, not a runner-up")
+        self.assertIn("Remembered as Indie", evidence, "evidence names the remembered category, not the suggestion")
 
     def test_selecting_a_game_shows_steam_match_in_status_badge(self):
         review = self._review_with_a_game()

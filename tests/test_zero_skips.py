@@ -51,7 +51,13 @@ SKIP_NAMES = frozenset({
 EXEMPT_BARE_REFERENCES = frozenset({Path(__file__).resolve(), Path(__file__).resolve().parent / "test_frozen_build.py"})
 # The one place a test may actually decline to run, and only for the one test that needs a tool the app does not
 # ship. Named apart from the bare-reference exemption so a second skip in that module is still reported.
-EXEMPT_SKIP_DECORATORS = frozenset({Path(__file__).resolve().parent / "test_frozen_build.py"})
+EXEMPT_SKIP_DECORATORS = frozenset({
+    Path(__file__).resolve().parent / "test_frozen_build.py",
+    Path(__file__).resolve().parent / "conftest.py",
+})
+# 2026-12-02: conftest.py calls pytest.mark.skip() in pytest_collection_modifyitems to manage isolated
+# GUI test selection (skips isolated tests unless --run-isolated is given). This is a conftest-level
+# selection mechanism, not a test declining to run, so it belongs here rather than being flagged.
 
 
 def _called_name(node: ast.AST) -> str | None:

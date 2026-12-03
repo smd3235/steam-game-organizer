@@ -54,7 +54,10 @@ class ExtractProgressDialog(ctk.CTkToplevel):
         self._file_label = CTkLabel(outer, text="Starting...", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9))
         self._file_label.pack(anchor="w", padx=24, pady=(10, 4))
 
-        self._bar = CTkProgressBar(outer, mode="determinate", maximum=100)
+        self._bar = CTkProgressBar(outer, mode="determinate")
+        # 2026-12-02: removed maximum=100 — CTkProgressBar (customtkinter 6.0.0) does not accept
+        # "maximum" as a constructor kwarg; it raised ValueError and crashed ExtractProgressDialog.
+        # CTkProgressBar uses set(0-1) for the value, so maximum is not needed.
         self._bar.pack(fill="x", padx=24, pady=(0, 8))
         self._bar.set(0)
 

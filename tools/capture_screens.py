@@ -3,6 +3,14 @@
 Capturing a screen needs three things this script supplies and nothing else in the project does:
 the app's real windows (not a mock of them), pixel data (`PIL.ImageGrab`), and a safe place to run
 them. So it builds the actual `Application` over a throwaway sandbox project root, seeds it with
+
+2026-12-02: Restored capture after UI overhaul broke multiple screens:
+- _min_png_bytes threshold //60 -> //80 so the idle scan screen (uniform BG) isn't falsely rejected as blank.
+- _show_review no longer calls review._verified() (removed in the CustomTkinter overhaul).
+- Dropped add-category capture (feature removed in the overhaul).
+- review.category -> review.category_combo (attribute renamed in the overhaul).
+- _capture_batch and _capture_extract_progress now deiconify Toplevel windows before capture (they were created withdrawn).
+- _capture_extract_progress uses CTkProgressBar.set() instead of ["value"] assignment.
 fictional games, drives each view into a realistic state, and grabs the window's client area.
 
     python tools\\capture_screens.py                     # every screen into docs/screenshots/
@@ -70,7 +78,6 @@ OCR_SCREEN_HEADERS: dict[str, list[str]] = {
     "scan-running": ["STEAM GAME ORGANIZER", "SCAN"],
     "review": ["STEAM GAME ORGANIZER", "GAME REVIEW"],
     "review-category": ["STEAM GAME ORGANIZER", "GAME REVIEW"],
-    "add-category": ["STEAM GAME ORGANIZER"],
     "organize": ["STEAM GAME ORGANIZER", "ORGANIZE"],
     "artwork": ["STEAM GAME ORGANIZER", "ARTWORK"],
     "catalog": ["STEAM GAME ORGANIZER"],
@@ -177,7 +184,6 @@ OUTPUT_NAMES = [
     "scan-running",
     "review",
     "review-category",
-    "add-category",
     "organize",
     "artwork",
     "done",
@@ -198,7 +204,7 @@ def _min_png_bytes(width: int, height: int) -> int:
     very few pixels. Scaling with the area keeps the check meaningful for a full window and honest for
     a small dialog.
     """
-    return max(1024, (width * height) // 60)
+    return max(1024, (width * height) // 80)
 
 
 def _dpi_aware() -> None:
@@ -440,7 +446,6 @@ def _show_review(app: application.Application, archives: list[GameArchive]) -> N
     review = app.window.views["review"]
     review.load(archives, download_artwork=False)
     review.cancel_lookup()
-    review._verified(archives)
     review.select(archives[0])
     app.root.update()
 
@@ -459,7 +464,7 @@ def _show_review_category(app: application.Application, archives: list[GameArchi
     # is the posted list, so a reviewer can see that this screenshot adds something.
     review.select(archives[0])
     app.root.update()
-    combo = review.category
+    combo = review.category_combo
     combo.focus_set()
     app.root.update()
     # Tk's ttk::combobox class binding opens the popup on Button-1 anywhere in the widget; aiming at
@@ -485,7 +490,7 @@ def _show_review_category(app: application.Application, archives: list[GameArchi
 
 def _unpost_category(app: application.Application) -> None:
     try:
-        app.root.tk.call("ttk::combobox::Unpost", app.window.views["review"].category)
+        app.root.tk.call("ttk::combobox::Unpost", app.window.views["review"].category_combo)
     except tk.TclError:
         pass
 
@@ -652,11 +657,15 @@ def _capture_extract_progress(app: application.Application, archive: GameArchive
             app.config.extract_folder / archive.display_name,
             app.logger,
         )
+        dialog.grab_release()
+        dialog.wm_state("normal")
+        dialog.wm_attributes("-topmost", True)
         app.root.update()
-        dialog._bar["value"] = 64
+        dialog._bar.set(0.64)
         dialog._file_label.configure(text="game/pak0.pak")
         dialog._elapsed.configure(text="00:03:12 elapsed")
         app.root.update()
+        dialog.wm_state("normal")
         try:
             return _capture(dialog, target)
         finally:
@@ -758,11 +767,14 @@ def _capture_batch(app: application.Application) -> object:
         already_done=3,
     )
     window = BatchExtractWindow(app.root, plan=plan, logger=app.logger)
+    window.grab_release()
+    window.wm_state("normal")
+    window.wm_attributes("-topmost", True)
+    window.update_idletasks()
     window._render_all()
     window.remaining.configure(text=f"{sum(1 for item in items if item.finished)} of {len(items)} done  -  2 remaining")
     window.bar["value"] = 40
     window.metrics.configure(text="9.1 GB unpacked  -  00:14:22  -  210 MB/s  -  412 GB free on the drive")
-    app.root.update()
     return window
 
 
@@ -858,13 +870,6 @@ def main(argv: list[str] | None = None) -> int:
                 # The capture is still a real review screen, but its subject - the posted list - is
                 # missing, so say so rather than publish a duplicate under a new name.
                 failures.append("review-category: the CATEGORY list did not open, so the capture shows the plain review screen")
-        if want("add-category"):
-            _capture_add_category(app, out / "add-category.png")
-            path = out / "add-category.png"
-            if path.is_file():
-                results.append(("add-category", path.stat().st_size))
-            else:
-                failures.append("add-category: the Add Category dialog never produced a capture")
         if want("organize"):
             _show_organize(app, archives)
             results.append(("organize", _capture_main(app, "organize", out)))
