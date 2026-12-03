@@ -10,11 +10,13 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+import pytest
 import tkinter
 from ui.artwork_view import ArtworkView
 from utils.desktop import open_folder
 
 
+@pytest.mark.isolated
 class TestOpenFolderIsNotLinuxOnly(unittest.TestCase):
     """Both "open this folder" buttons were wired to xdg-open and nothing else.
 

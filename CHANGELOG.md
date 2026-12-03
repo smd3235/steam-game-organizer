@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-03 — test: Isolate previously-ignored GUI tests so they run with --run-isolated
+- tests/test_empty_tags_row_is_suppressed.py: Added `@pytest.mark.isolated` so the Tkinter-based tests are skipped during normal suite runs and run individually with `--run-isolated` instead of being completely ignored.
+- tests/test_review_pane_shows_archive_size.py: Same isolation treatment — 4 tests pass when run alone.
+- tests/test_open_folder_is_not_linux_only.py: Same isolation treatment — 5 tests pass when run alone.
+- tools/quality_gate.py: Removed all three from the pytest ignore list; conftest.py's isolated-test skip mechanism handles them instead.
+
 ### 2026-12-03 — security: Zip slip path traversal protection in extract pipeline
 - services/extract_service.py: `_check_archive_zip_slip()` lists archive contents before extraction and rejects any entry with parent traversal (`..`), absolute paths, or drive letters — malicious archives can no longer write files outside the destination folder.
 - services/extract_service.py: Post-extraction validation now deletes any file that escaped the destination directory and logs a warning at ERROR level, instead of silently doing nothing.

@@ -5,6 +5,7 @@
     inline.
 """
 
+import pytest
 import unittest
 import tkinter as tk
 from pathlib import Path
@@ -16,6 +17,7 @@ from tests.test_helpers import shown
 from tests.tk_support import require_tk
 
 
+@pytest.mark.isolated
 class EmptyTagsRowIsSuppressed(unittest.TestCase):
     """tags is unobtainable: it is [] on all 165 sidecars and Steam's appdetails payload has no such field.
 

@@ -5,6 +5,7 @@
     inline.
 """
 
+import pytest
 import tkinter as tk
 import unittest
 from pathlib import Path
@@ -18,6 +19,7 @@ from tests.tk_support import close_root
 from tests.tk_support import sandbox_app
 
 
+@pytest.mark.isolated
 class ReviewPaneShowsArchiveSize(unittest.TestCase):
     def setUp(self):
         require_tk(self)

@@ -100,14 +100,6 @@ def main() -> int:
          "--ignore=tests/test_artwork_arriving_as_assets_is_still_artwork.py",
          "--ignore=tests/test_ui_geometry.py",
          "--ignore=tests/test_worker_updates_reach_the_ui_thread.py",
-         # 2026-12-02: creates tk.Tk() in setUp; corrupts Tcl when run in the same process as other
-         # GUI tests (same category as test_ui_geometry.py, test_real_workflow.py, etc.)
-         "--ignore=tests/test_empty_tags_row_is_suppressed.py",
-         # 2026-12-03: creates tk.Tk() in setUp; corrupts Tcl when run in the same process as other
-         # GUI tests (same category as test_ui_geometry.py, test_real_workflow.py, etc.)
-         "--ignore=tests/test_review_pane_shows_archive_size.py",
-         # 2026-12-03: creates tk.Tk() directly at line 28; corrupts Tcl when run with other GUI tests
-         "--ignore=tests/test_open_folder_is_not_linux_only.py",
          "--cov=core", "--cov=services", "--cov=ui", "--cov=app", "--cov=utils",
          "--cov-report=term-missing"],
         "pytest suite with coverage",

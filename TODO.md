@@ -95,6 +95,7 @@ All timestamps are YYYY-MM-DD. "Added" = when the item was created, "WIP" = when
 - [x!] Primary button consistency — `btn-play`, `btn-open-extracted`, `btn-reextract` now green like `btn-extract` — Added: 2026-12-03, Completed: 2026-12-03
 - [x!] Zip slip path traversal vulnerability — pre-extraction validation rejects entries with `..`/absolute/drive letter paths (`services/extract_service.py`) — Added: 2026-12-03, Completed: 2026-12-03
 - [x!] Zip slip post-extraction cleanup — deletes escaped files and logs warning instead of silent `pass` (`services/extract_service.py`) — Added: 2026-12-03, Completed: 2026-12-03
+- [x!] GUI test isolation — `test_empty_tags_row_is_suppressed.py`, `test_review_pane_shows_archive_size.py`, `test_open_folder_is_not_linux_only.py` now use `@pytest.mark.isolated` and run with `--run-isolated` instead of being completely ignored — Added: 2026-12-03, Completed: 2026-12-03
 
 ### Features ported from Rust conversion
 - [x!] CRITICAL log level + op timing (`core/logger.py`) — Added: 2026-12-02, Completed: 2026-12-03
