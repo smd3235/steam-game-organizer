@@ -171,11 +171,12 @@ def batch_button(category, count, total_bytes, label, title, scope=""):
     if total_bytes:
         detail += f", {human_size(total_bytes)}"
     shown = scope or category
+    count_badge = f'<span class="btn-count">{count}</span>' if count > 1 else ""
     return (
         f'<a class="btn btn-batch" href="{batch_uri(category)}" data-batch="{batch_uri(category)}" '
         f'data-batch-count="{count}" data-batch-size="{int(total_bytes or 0)}" '
         f'data-batch-name="{escape(shown)}" data-batch-confirm="{escape(title)} ({escape(detail)})">'
-        f"{label} {count}</a>"
+        f"{label} {count_badge}</a>"
     )
 
 
@@ -185,8 +186,9 @@ def remaining_button(count, label, title) -> str:
         return ""
     detail = f"{count} game{'' if count == 1 else 's'}"
     shown = "the remaining games"
+    count_badge = f'<span class="btn-count">{count}</span>' if count > 1 else ""
     return (
         f'<a class="btn btn-batch" href="{remaining_uri()}" data-batch="{remaining_uri()}" '
         f'data-batch-count="{count}" data-batch-size="0" data-batch-name="{escape(shown)}" '
-        f'data-batch-confirm="{escape(title)} ({escape(detail)})">{label} {count}</a>'
+        f'data-batch-confirm="{escape(title)} ({escape(detail)})">{label} {count_badge}</a>'
     )

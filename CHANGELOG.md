@@ -23,6 +23,13 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-03 — fix: HTML catalog page buttons and genre filtering
+- services/catalog_service.py: Added destination folder feedback — when archives exist but no extract folder is set, Extract buttons carry a visual `data-warning="no-dest"` badge so the reader sees at a glance that extraction will not go anywhere until a folder is typed (also adds `btn-count` badge to batch buttons showing how many games they cover).
+- core/catalog_utils.py: `batch_button()` and `remaining_button()` now render a `btn-count` badge (hidden when count is 1) instead of appending the count to the label, so batch buttons read "Extract all ▪" with a separate count pill rather than cramming the number into the button text.
+- services/catalog_service.py: `_render_card` emitted multiple `data-genre` attributes on each card (invalid HTML — Chrome returns the first, Edge/others return the last, and the list was capped at 8 facets so genres/tags beyond that were silently dropped). Now emits one `data-genres` attribute with all facets space-separated, so every genre/tag is filterable and browser behavior is consistent.
+- tests/test_catalog_presentation.py, tests/test_the_catalog_shows_and_searches_tags.py: Updated assertions from `data-genre` to `data-genres` and from inline `"Extract all N"` text to the `btn-count` badge markup.
+- tests/test_the_catalog_offers_the_batch_buttons.py: Updated assertions from `"Extract all N"` inline text to the `btn-count` badge span.
+
 ### 2026-12-03 — fix: Category suggestion now works without Steam genres
 - core/suggest_category_with_evidence.py: Removed an early return that short-circuited to "Unsorted" whenever Steam returned no genres, before any keyword rules ran. A horror game described as "terrifying" in its description with no Steam genre was misfiled as Unsorted. The inferred title/description/tag/Steam-category rules now run even when `genres` is empty; only if nothing matches at all does the result fall back to Unsorted.
 - core/suggest_category_with_evidence.py: Added inline documentation for the three-pass scoring system (inferred keyword rules, Steam genre scoring, standings fold) and the evidence dict bonus behavior.

@@ -905,7 +905,13 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
             text = str(value).strip()
             if text and text not in facets:
                 facets.append(text)
-        genre_attrs = "".join(f' data-genre="{escape(facet)}"' for facet in facets[:8])
+        # One facet attribute carries genres and tags together, space-separated, so a single
+        # chip in the rail filters either and the two kinds of chip cannot disagree about what
+        # they match. Multiple data-genre attributes are invalid HTML — browsers disagree on
+        # which one getAttribute returns (first in Chrome/Edge, last elsewhere) — so all
+        # facets ride together on one attribute. No cap: every genre/tag the game has stays
+        # filterable instead of being silently dropped after eight.
+        genre_attrs = f' data-genres="{escape(" ".join(facets))}"'
         extract_link = extract_uri(game)
         folder_uri = open_folder_uri(game)
         # The library-relative folder and the archive name ride along on both path buttons, so the page can
@@ -1082,7 +1088,7 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
     var q=(search.value||'').toLowerCase(), shown=0;
     cards.forEach(function(card){
       var hay=card.getAttribute('data-search')||'';
-      var genres=card.getAttribute('data-genre')||'';
+      var genres=card.getAttribute('data-genres')||'';
       var hit=(!q||hay.indexOf(q)!==-1)&&(!state.genre||genres.toLowerCase().indexOf(state.genre.toLowerCase())!==-1)
             &&(!state.noart||card.getAttribute('data-art')==='0')
             &&(!state.unextracted||card.getAttribute('data-unpacked')!=='1')
@@ -1204,6 +1210,28 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
   function applyLinks(){
     var dest=(destBox.value||'').trim(); root=typedRoot();
     var buttons=document.querySelectorAll('.btn-extract');
+    var hasDest=!!dest;
+    var hasArchives=buttons.length>0;
+    // Destination folder feedback: when there are extractable archives but no destination
+    // is set, every Extract button carries a data-warning attribute and a visual badge so
+    // the reader sees at a glance that extraction will not go anywhere until a folder is typed.
+    var warningEl=document.getElementById('dest-warning');
+    if(hasArchives && !hasDest){
+      if(!warningEl){
+        warningEl=document.createElement('span');
+        warningEl.id='dest-warning';
+        warningEl.className='stat stat-good';
+        warningEl.title='Set an extract destination below so Extract buttons know where to unpack';
+        document.getElementById('extract-dest').parentNode.parentNode.appendChild(warningEl);
+      }
+      warningEl.innerHTML='<span class="stat-value">?</span><span class="stat-label">No extract folder set</span>';
+      warningEl.className='stat stat-filter';
+      warningEl.setAttribute('aria-pressed','true');
+      buttons.forEach(function(btn){btn.setAttribute('data-warning','no-dest');});
+    } else if(warningEl){
+      warningEl.remove();
+      buttons.forEach(function(btn){btn.removeAttribute('data-warning');});
+    }
     for(var i=0;i<buttons.length;i++){
       // Always rebuilt from the pristine data-extract, so typing in either box cannot accumulate parameters,
       // and the source follows the typed game folder rather than the machine that wrote this page. An empty
@@ -1923,6 +1951,15 @@ main{padding:26px 0 72px;min-width:0;}
 .category-facts{color:#e7eefa;font-size:.95rem;background:rgba(6,10,18,.55);border:1px solid rgba(255,255,255,.16);padding:5px 14px;border-radius:999px;display:inline-block;backdrop-filter:blur(6px);font-weight:600;}
 .dot{opacity:.5;}
 .category-actions{display:flex;gap:8px;align-items:center;flex-shrink:0;}
+/* Destination folder not set: Extract buttons carry a subtle warning so the reader sees
+   at a glance that extraction will not go anywhere until a folder is typed into the box. */
+.btn-extract[data-warning="no-dest"]{border-color:var(--warn);color:var(--warn);}
+.btn-extract[data-warning="no-dest"]:hover{background:rgba(255,192,120,.15);border-color:var(--warn);}
+#dest-warning.stat-filter{border-color:var(--warn);color:var(--warn);background:rgba(255,192,120,.12);}
+#dest-warning.stat-filter.is-active{border-color:var(--warn);box-shadow:0 0 0 1px var(--warn),0 12px 28px rgba(255,192,120,.22);}
+.btn-batch .btn-count{display:inline-block;min-width:16px;height:16px;border-radius:8px;background:rgba(255,255,255,.2);color:#eaf2ff;font-size:.62rem;font-weight:700;text-align:center;line-height:16px;margin-left:6px;}
+.btn-batch:hover .btn-count{background:var(--accent-ink);color:var(--accent-ink);}
+
 /* The batch buttons sit on the category banner, which is a photograph behind them, so they carry their own
    background and border rather than inheriting the panel look the card buttons use. Sized and weighted like the
    Top button beside them so the two do not read as belonging to different interfaces. */

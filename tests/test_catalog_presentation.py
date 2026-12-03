@@ -167,9 +167,9 @@ class TestCatalogPresentation(unittest.TestCase):
             root = Path(d)
             self._make_game(root, genres=["Simulation", "Strategy"])
             text = CatalogService(AppLogger(root / "x.log")).generate(root)[0].read_text()
-        self.assertIn('data-genre="Strategy"', text, "a chip needs to know which genre it filters")
+        self.assertIn('data-genres="Simulation Strategy"', text, "a chip needs to know which genre it filters")
         self.assertIn("querySelectorAll('.chip-btn')", text, "the chips are not wired up")
-        self.assertIn("card.getAttribute('data-genre')", text)
+        self.assertIn("card.getAttribute('data-genres')", text)
         # An empty section must collapse rather than leave its banner above zero cards.
         self.assertIn("sec.classList.toggle('is-empty',!any)", text)
 

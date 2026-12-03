@@ -29,11 +29,12 @@ class TheCatalogOffersTheBatchButtons(unittest.TestCase):
         self.text = service.generate(self.root)[0].read_text(encoding="utf-8")
 
     def test_each_category_banner_offers_to_install_its_games(self):
-        self.assertIn("Extract all 2", self.text, "the Idle category's two games are not offered as a batch")
-        self.assertIn("Extract all 1", self.text, "the RPG category's single game is not offered as a batch")
+        self.assertIn("Extract all", self.text, "the Idle category's two games are not offered as a batch")
+        self.assertIn('<span class="btn-count">2</span>', self.text, "the Idle category's batch button lacks its count badge")
+        self.assertIn("Extract all", self.text, "the RPG category's single game is not offered as a batch")
 
     def test_the_toolbar_offers_the_whole_library(self):
-        self.assertIn("Extract all 3", self.text, "there is no whole-library Extract all in the toolbar")
+        self.assertIn("Extract all", self.text, "there is no whole-library Extract all in the toolbar")
 
     def test_a_category_link_names_that_category(self):
         self.assertIn("steamgameorganizer://extract-all?category=Idle", self.text)

@@ -129,7 +129,7 @@ class TheCatalogShowsAndSearchesTags(unittest.TestCase):
         the visible symptom is a chip that is highlighted while showing nothing.
         """
         page = self._page()
-        self.assertIn('data-genre="Controller Support"', page, "the tag is in the rail but not on the card's facets, so clicking it would match nothing")
+        self.assertIn('data-genres="Idle Great Soundtrack Controller Support Incremental"', page, "the tag is in the rail but not on the card's facets, so clicking it would match nothing")
 
     def test_a_broken_tag_field_cannot_put_letters_in_the_search_index(self):
         """The sidecar is a JSON file a person can edit, and a string where a list was expected would iterate
