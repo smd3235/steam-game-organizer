@@ -138,10 +138,6 @@ class ExtractService:
             found = shutil.which(name)
             if found:
                 return found, None
-        for name in ("7z", "7za"):
-            found = shutil.which(name)
-            if found:
-                return found, None
         for candidate in ExtractService._windows_candidates(("7-Zip", "7z.exe")):
             return candidate, None
         return None, ("no 7z/7za on PATH, no default 7-Zip install, and no 7z.exe bundled beside the app")

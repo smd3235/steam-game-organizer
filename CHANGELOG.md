@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-03 — fix: Remove duplicate 7z lookup loop in extract_service.py
+- services/extract_service.py: find_tool() had two identical loops checking shutil.which("7z")/"7za" back to back; the second was unreachable dead code (copy-paste error). Removed it so the function falls through to the Windows install-folder candidates and the final "not found" reason correctly.
+
 ### 2026-12-03 — feat: Port useful Rust conversion features back to Python
 - core/logger.py: Added CRITICAL log level, op_start()/op_end() operation timing with elapsed_ms, log() convenience method, log_error() for structured errors; enhanced install_excepthook() with thread name, location (file:line), and full traceback at CRITICAL level (ported from Rust core/logger.rs).
 - tools/crash_recovery.py: New tool — scans library dir for .tmp/.partial/.journal/.lock leftovers from crashed operations and removes them (ported from Rust src/tools/crash_recovery.rs).
