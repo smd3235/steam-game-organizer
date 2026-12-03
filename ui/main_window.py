@@ -144,7 +144,7 @@ class MainWindow:
         self.body.grid(row=2, column=0, sticky="nsew")
         self.body.columnconfigure(0, weight=1)
         self.body.rowconfigure(0, weight=1)
-        self.views["scan"] = ScanView(self.body, self.scan, self.choose, self.cancel_run, on_scan_artwork=self.scan_new_artwork, scan_summary=self.config.load_scan_summary())
+        self.views["scan"] = ScanView(self.body, self.scan, self.choose, self.cancel_run, on_scan_artwork=self.scan_new_artwork, scan_summary=self.config.load_scan_summary(), on_continue=lambda: self.show("review"))
         self.views["scan"].set_library(self.config.library_root)
         self.views["scan"].load_api(self.config.settings.get("steamgriddb_api_key", ""))
         # The checkbox has to show the saved value on open, not default to on every launch - otherwise

@@ -23,6 +23,10 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-03 — fix: Scan screen now shows Continue button after scan completes
+- ui/scan_view.py: Added a "Continue to Review" button that appears after `set_result()` is called at scan completion. Previously the scan finished with no way to proceed — verification ran in the background and `verification_done()` eventually called `show("review")`, but if it took time (or completed immediately) there was no button to click. The button is hidden during a scan (`begin_scan()`) and shown when the scan completes (`set_result()`), wired to `MainWindow.show("review")`.
+- ui/main_window.py: Passed `on_continue=lambda: self.show("review")` to `ScanView` constructor.
+
 ### 2026-12-03 — fix: Tooltip ghost windows and archive discovery missing games
 - ui/theme.py: Tooltip used `ctk.CTkToplevel(bg=ACCENT_HI)` but CustomTkinter rejects `bg` (raises ValueError: ['bg'] are not supported arguments). Every mouse-over on a button with a tooltip created a ghost window and flooded the log with CALLBACK_ERROR tracebacks. Changed to `fg_color=ACCENT_HI`.
 - services/archive_service.py: `_walk_changed_files()` skipped an entire subtree when a directory's mtime matched the cache. Adding a new archive to an existing subdirectory does not change the root directory's mtime, so discovery found 0 archives (`files_seen=0`). Now unchanged directories still have their subdirectories checked for mtime changes, so new archives in subdirectories are found.

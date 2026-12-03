@@ -48,12 +48,13 @@ SCAN_STAGE_SPAN = {"extracting": (0.0, 0.25), "compressing": (0.25, 0.92), "veri
 
 
 class ScanView(ctk.CTkFrame):
-    def __init__(self, parent, on_scan, on_choose=None, on_cancel=None, on_scan_artwork=None, scan_summary=None):
+    def __init__(self, parent, on_scan, on_choose=None, on_cancel=None, on_scan_artwork=None, scan_summary=None, on_continue=None):
         super().__init__(parent, fg_color=BG)
         self.on_scan = on_scan
         self.on_choose = on_choose
         self.on_cancel = on_cancel
         self.on_scan_artwork = on_scan_artwork
+        self.on_continue = on_continue
         self.api_var = tk.StringVar(value="")
         self.api_status = None
         self.mode_var = ctk.StringVar(value="New Only")
@@ -162,6 +163,14 @@ class ScanView(ctk.CTkFrame):
                                     fg_color=RED, hover_color="#c0392b", text_color="white",
                                     font=("TkDefaultFont", 9, "bold"), height=30)
         self.cancel_btn.pack(side="left")
+        # Continue button: appears after scan completes so the user can proceed to Review
+        # even while verification runs in the background.
+        self.continue_btn = CTkButton(self._run_controls, text="Continue to Review",
+                                      command=self._continue_to_review,
+                                      fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color=TEXT,
+                                      font=("TkDefaultFont", 9, "bold"), height=30)
+        self.continue_btn.pack(side="left", padx=(10, 0))
+        self.continue_btn.pack_forget()
         self.api_status = CTkLabel(body, text="API key not set", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 8))
         self.api_status.grid(row=5, column=0, columnspan=2, sticky="ew", padx=14, pady=(0, 6))
 
@@ -200,6 +209,8 @@ class ScanView(ctk.CTkFrame):
         self._stop_event = None
         self._stop_event = threading.Event()
         self.active_job = None
+        # Hide the Continue button while a scan is running; it reappears when set_result() is called.
+        self.continue_btn.pack_forget()
 
     def scanning(self):
         return self._scan_state == "scanning"
@@ -250,6 +261,11 @@ class ScanView(ctk.CTkFrame):
         if self._stop_event:
             self._stop_event.set()
         self.status.configure(text="Cancel requested — stopping safely…")
+
+    def _continue_to_review(self):
+        """User pressed Continue to Review after scan completed. Advance to the review screen."""
+        if self.on_continue is not None:
+            self.on_continue()
 
     def accept_archive(self, archive):
         pass
@@ -385,3 +401,8 @@ class ScanView(ctk.CTkFrame):
             self.progress.set(1.0)
         except tk.TclError:
             pass
+        # Show the Continue button so the user can proceed to Review even while verification runs.
+        if self.on_continue is not None:
+            self._run_controls.grid()
+            self.continue_btn.pack(side="left", padx=(10, 0))
+            self.cancel_btn.pack_forget()
