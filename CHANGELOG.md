@@ -23,6 +23,17 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-03 — feat: Port useful Rust conversion features back to Python
+- core/logger.py: Added CRITICAL log level, op_start()/op_end() operation timing with elapsed_ms, log() convenience method, log_error() for structured errors; enhanced install_excepthook() with thread name, location (file:line), and full traceback at CRITICAL level (ported from Rust core/logger.rs).
+- tools/crash_recovery.py: New tool — scans library dir for .tmp/.partial/.journal/.lock leftovers from crashed operations and removes them (ported from Rust src/tools/crash_recovery.rs).
+- tools/system_diagnostics.py: New tool — one-command health check aggregating 7-Zip availability, crash recovery, and dependency audit (ported from Rust src/tools/system_diagnostics.rs).
+- tools/screenshot_to_text.py: New tool — renders PNG screenshots as Unicode braille cells with ANSI truecolor, plus ASCII mode, layout grid, and heatmap (ported from Rust src/tools/screenshot_to_text.rs).
+- tools/duplicate_detector.py: New tool — finds duplicate archives by normalized name + file size (ported from Rust src/tools/duplicate_detector.rs).
+- tools/library_health_scan.py: New tool — scans archives and reports matched/unidentified/oversized health metrics (ported from Rust src/tools/library_health_scan.rs).
+- tools/steam_match_confidence.py: New tool — categorizes Steam match confidence as High/Medium/Low/None based on AppID in filename (ported from Rust src/tools/steam_match_confidence.rs).
+- tools/archive_encryption_scanner.py: New tool — detects encrypted ZIP archives via general purpose bit flag (ported from Rust src/tools/archive_encryption_scanner.rs).
+- tools/ui_issue_tracker.py: New tool — JSON-based UI issue tracking with severity/status/location, persisted to docs/screenshots/live-captures/ui_issues/ (ported from Rust src/tools/ui_issue_tracker.rs).
+
 ### 2026-12-02 — fix: Restore app functionality after UI overhaul regressions
 - tools/capture_screens.py: Lowered _min_png_bytes threshold from //60 to //80 so the idle scan screen (uniform BG, empty activity feed) captures successfully instead of failing as "blank panel".
 - tools/capture_screens.py: Removed call to review._verified() which no longer exists on the rebuilt ReviewView; removed add-category screen capture (feature removed in overhaul); fixed review.category → review.category_combo (two references); fixed batch-extract and extract-progress Toplevel viewability (deiconify/wm_state before capture); fixed extract-progress progress bar (CTkProgressBar.set() instead of ["value"]).
