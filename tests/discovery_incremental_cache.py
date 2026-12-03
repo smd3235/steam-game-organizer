@@ -46,11 +46,15 @@ class DiscoveryIncrementalCache(unittest.TestCase):
             files1, cache1 = service._walk_changed_files(library, {})
             self.assertEqual(len(files1), 2)
             # Same cache, nothing changed: all directory mtimes match, no files returned.
-            # updated only contains the root entry (the only directory actually visited).
+            # updated contains every directory visited (root + subdirectories), not just root,
+            # because unchanged directories still have their subdirectories checked.
             files2, cache2 = service._walk_changed_files(library, cache1)
             self.assertEqual(files2, [])
             root_key = str(library.resolve())
-            self.assertEqual(cache2, {root_key: cache1[root_key]})
+            self.assertIn(root_key, cache2)
+            self.assertEqual(cache2[root_key], cache1[root_key])
+            # Every subdirectory walked also gets a cache entry.
+            self.assertEqual(len(cache2), len(cache1))
 
     def test_walk_changed_files_returns_new_category_only(self):
         with TemporaryDirectory() as d:
@@ -102,7 +106,8 @@ class DiscoveryIncrementalCache(unittest.TestCase):
             # so the next scan with any root-level change re-walks everything beneath root.
             archives2 = service.discover(library, use_cache=True).archives
             self.assertEqual(archives2, [])
-            # Adding a new top-level category changes root's mtime, so everything beneath root is re-walked
+            # Adding a new top-level category changes root's mtime, so root is re-walked.
+            # Action and RPG match the cache and are skipped; Simulation is new and its files are returned.
             time.sleep(0.01)
             sim = library / "Simulation"
             sim.mkdir()
@@ -110,4 +115,4 @@ class DiscoveryIncrementalCache(unittest.TestCase):
             (sim / "Game B" / "Game B.zip").write_bytes(b"PK\x03\x04" + b"0" * 64)
             archives3 = service.discover(library, use_cache=True).archives
             names3 = sorted(a.path.name for a in archives3)
-            self.assertEqual(names3, ["Game A.zip", "Game B.zip", "Game C.zip"])
+            self.assertEqual(names3, ["Game B.zip"])

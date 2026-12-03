@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-03 — fix: Tooltip ghost windows and archive discovery missing games
+- ui/theme.py: Tooltip used `ctk.CTkToplevel(bg=ACCENT_HI)` but CustomTkinter rejects `bg` (raises ValueError: ['bg'] are not supported arguments). Every mouse-over on a button with a tooltip created a ghost window and flooded the log with CALLBACK_ERROR tracebacks. Changed to `fg_color=ACCENT_HI`.
+- services/archive_service.py: `_walk_changed_files()` skipped an entire subtree when a directory's mtime matched the cache. Adding a new archive to an existing subdirectory does not change the root directory's mtime, so discovery found 0 archives (`files_seen=0`). Now unchanged directories still have their subdirectories checked for mtime changes, so new archives in subdirectories are found.
+- tests/discovery_incremental_cache.py: Updated two tests to match correct incremental discovery behavior — unchanged directories skip their own files but still descend into subdirectories; a root-level change only re-reports archives in directories whose mtimes changed.
+
 ### 2026-12-03 — fix: Remove duplicate 7z lookup loop in extract_service.py
 - services/extract_service.py: find_tool() had two identical loops checking shutil.which("7z")/"7za" back to back; the second was unreachable dead code (copy-paste error). Removed it so the function falls through to the Windows install-folder candidates and the final "not found" reason correctly.
 - services/archive_service.py: _remove_zip_password_external() initialized temp_zip_path = None but never assigned it (the temp path went into temp_zip instead), so the finally block could never clean up a leftover temp zip if an exception occurred between temp-zip creation and the os.replace that installs it. Temp zip files from a crashed conversion were left behind on disk. Assigned temp_zip_path = temp_zip so the finally cleanup runs.

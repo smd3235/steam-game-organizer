@@ -361,7 +361,7 @@ class Tooltip:
         if self.tip is not None:
             return
         try:
-            self.tip = ctk.CTkToplevel(bg=ACCENT_HI)
+            self.tip = ctk.CTkToplevel(fg_color=ACCENT_HI)
             self.tip.withdraw()
             self.tip.overrideredirect(True)
             self.tip.configure(fg_color=ACCENT_HI)

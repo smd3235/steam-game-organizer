@@ -124,19 +124,29 @@ class ArchiveService:
             except OSError:
                 continue
 
-            cache_key = str(resolved)
-            cached_mtime = dir_mtimes_cache.get(cache_key)
-            if cached_mtime is not None and cached_mtime == dir_stat.st_mtime_ns:
-                # Directory unchanged: every file under it is as it was at the last scan.
-                updated[cache_key] = dir_stat.st_mtime_ns
-                continue
-
-            updated[cache_key] = dir_stat.st_mtime_ns
-
             try:
                 entries = sorted(current.iterdir())
             except OSError:
                 continue
+
+            cache_key = str(resolved)
+            cached_mtime = dir_mtimes_cache.get(cache_key)
+            if cached_mtime is not None and cached_mtime == dir_stat.st_mtime_ns:
+                # Directory unchanged: skip its own files, but still descend into
+                # subdirectories to check their mtimes. A file added to a subdirectory
+                # does not change this directory's mtime, so skipping the whole subtree
+                # would silently drop new archives.
+                updated[cache_key] = dir_stat.st_mtime_ns
+                for entry in entries:
+                    try:
+                        if entry.is_dir():
+                            stack.append(entry)
+                    except OSError:
+                        continue
+                continue
+
+            updated[cache_key] = dir_stat.st_mtime_ns
+
             for entry in entries:
                 try:
                     if entry.is_dir():
