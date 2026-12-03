@@ -179,11 +179,14 @@ On a first run with no settings, `_needs_setup` detects a missing `settings.json
 
 ---
 
+---
+
 ## 🖥️ Commands
 
 | Command | Purpose | Code |
 |---------|---------|------|
-| `runtime\python.exe -m pytest tests/ -q -p no:xdist --ignore=tests/test_frozen_build.py --ignore=tests/test_lifecycle.py --ignore=tests/test_artwork_render.py --ignore=tests/test_displayed_data.py --ignore=tests/test_category_evidence_panel_tests.py --ignore=tests/test_review_context_panels.py --ignore=tests/test_render_integrity.py --ignore=tests/test_real_workflow.py --ignore=tests/test_artwork_arriving_as_assets_is_still_artwork.py --ignore=tests/test_ui_geometry.py --ignore=tests/test_worker_updates_reach_the_ui_thread.py --cov=core --cov=services --cov=ui --cov=app --cov=utils` | Tests — expect `OK` with no new skips | [`tests/`](tests/) |
+| `runtime\python.exe -m pytest tests/ -q -p no:xdist --ignore=tests/test_frozen_build.py --ignore=tests/test_lifecycle.py --ignore=tests/test_artwork_render.py --ignore=tests/test_displayed_data.py --ignore=tests/test_category_evidence_panel_tests.py --ignore=tests/test_review_context_panels.py --ignore=tests/test_render_integrity.py --ignore=tests/test_real_workflow.py --ignore=tests/test_artwork_arriving_as_assets_is_still_artwork.py --ignore=tests/test_ui_geometry.py --ignore=tests/test_worker_updates_reach_the_ui_thread.py --ignore=tests/test_workflow_smoke.py --ignore=tests/test_empty_tags_row_is_suppressed.py --ignore=tests/test_review_pane_shows_archive_size.py --ignore=tests/test_open_folder_is_not_linux_only.py --cov=core --cov=services --cov=ui --cov=app --cov=utils` | Tests — expect `OK` with no new skips | [`tests/`](tests/) |
+| `runtime\python.exe -m pytest tests/test_empty_tags_row_is_suppressed.py tests/test_review_pane_shows_archive_size.py tests/test_open_folder_is_not_linux_only.py --run-isolated` | Isolated GUI tests (run each file alone with `--run-isolated`) | [`tests/test_empty_tags_row_is_suppressed.py`](tests/test_empty_tags_row_is_suppressed.py) [`tests/test_review_pane_shows_archive_size.py`](tests/test_review_pane_shows_archive_size.py) [`tests/test_open_folder_is_not_linux_only.py`](tests/test_open_folder_is_not_linux_only.py) |
 | `ruff check .` | Lint | [`ruff.toml`](ruff.toml) |
 | `python tools\build_frozen.py` | Rebuild frozen exe — see [**ARCHITECTURE.md → Frozen build**](ARCHITECTURE.md#-frozen-build) for the build pipeline and why it's mandatory | [`tools/build_frozen.py`](tools/build_frozen.py) |
 | `runtime\python.exe tools\quality_gate.py` | Combined quality gate: ruff → bandit → pip-audit → vulture → mypy → pytest → OCR tests | [`tools/quality_gate.py`](tools/quality_gate.py) |
@@ -192,6 +195,14 @@ On a first run with no settings, `_needs_setup` detects a missing `settings.json
 | `runtime\python.exe tools\layout_audit.py` | Layout audit (clipping, off-window widgets, sibling overlap) | [`tools/layout_audit.py`](tools/layout_audit.py) |
 | `runtime\python.exe tools\analyze_screenshot.py <shot.png>` | Contrast audit (after theme changes) | [`tools/analyze_screenshot.py`](tools/analyze_screenshot.py) |
 | `runtime\python.exe tools\capture_screens.py --ocr` | Capture one PNG per screen into `docs/screenshots/` for the README gallery; `--ocr` OCR-verifies each screen immediately | [`tools/capture_screens.py`](tools/capture_screens.py) |
+| `runtime\python.exe tools\crash_recovery.py <library_dir>` | Scan library for `.tmp`, `.partial`, `.journal`, `.lock` leftovers from crashed operations and remove them | [`tools/crash_recovery.py`](tools/crash_recovery.py) |
+| `runtime\python.exe tools\system_diagnostics.py [<library_dir>]` | One-command health check aggregating 7-Zip availability, crash recovery, dependency audit | [`tools/system_diagnostics.py`](tools/system_diagnostics.py) |
+| `runtime\python.exe tools\screenshot_to_text.py <file|dir>` | Render PNG screenshots as Unicode braille cells with ANSI truecolor, plus ASCII mode, layout grid, heatmap | [`tools/screenshot_to_text.py`](tools/screenshot_to_text.py) |
+| `runtime\python.exe tools\duplicate_detector.py <library_dir>` | Find duplicate archives by normalized name + file size | [`tools/duplicate_detector.py`](tools/duplicate_detector.py) |
+| `runtime\python.exe tools\library_health_scan.py <library_dir>` | Scan archives and report matched/unidentified/oversized health metrics | [`tools/library_health_scan.py`](tools/library_health_scan.py) |
+| `runtime\python.exe tools\steam_match_confidence.py <library_dir>` | Categorize Steam match confidence: High/Medium/Low/None | [`tools/steam_match_confidence.py`](tools/steam_match_confidence.py) |
+| `runtime\python.exe tools\archive_encryption_scanner.py <library_dir>` | Detect encrypted/password-protected ZIP archives | [`tools/archive_encryption_scanner.py`](tools/archive_encryption_scanner.py) |
+| `runtime\python.exe tools\ui_issue_tracker.py <command>` | JSON-based UI issue tracking (off-screen, dead zones, misalignment, etc.) | [`tools/ui_issue_tracker.py`](tools/ui_issue_tracker.py) |
 
 ---
 

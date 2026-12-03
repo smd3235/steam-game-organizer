@@ -151,7 +151,8 @@ The exe is moved into the bundle folder (not beside it) to restore the source-ch
 | [`core/library_summary.py`](core/library_summary.py) | `LibrarySummary` frozen dataclass — pure-data index of what the library already looks like (categories, genre placement, developer precedent, archive sizes, total games), built from the catalog walk so screens can ask placement questions without re-walking. No I/O, no logging, no service state. | `built_at > 0` means indexed; `categories_for_genres()` and `precedent_for()` answer placement questions from retained data only |
 | [`core/naming_utils.py`](core/naming_utils.py) | Pure naming and folder helpers extracted from `OrganizerService`: `safe_name()`, `release_label()`, `game_name()`, `asset_prefix()`, `modified_at()`, `path_promotion_key()`, `promotion_key()`, `unique_dir()`. Sanitize Windows filenames, parse Steam release dates, build game folder names, compute promotion sort keys, and find non-colliding directory names. No service state, no logging. | `safe_name()` returns "Unnamed Game" for forbidden-only input; `unique_dir()` appends `(n)` on collision; `modified_at()` returns 0 on stat failure |
 | [`core/uri_actions.py`](core/uri_actions.py) | Parses `steamgameorganizer://` URIs into `ExtractRequest` objects (or refuses them). Owns `SCHEME` and `SYSTEM_PATHS`. Also handles `setup`, `refresh-catalog`, `open-folder`, and `open-extracted`. | Every field treated as hostile input — source must resolve inside the configured library root, must exist with an archive extension, destination must not sit inside a system folder or the library itself |
-| [`core/logger.py`](core/logger.py) | `AppLogger` — timestamped, component-tagged logging; thread-locked; failed writes are swallowed so logging never kills the run. `install_excepthook()` routes uncaught exceptions through the logger. | One timestamped log file per launch under `logs/`; rotates by size (5 MB, keeping `.1` and `.2` rolled files); last 10 rotated logs kept |
+| [`core/logger.py`](core/logger.py) | `AppLogger` — timestamped, component-tagged logging; thread-locked; failed writes are swallowed so logging never kills the run. `install_excepthook()` routes uncaught exceptions through the logger. `op_start()`/`op_end()` track operation timing with `elapsed_ms`; `log_error()` logs structured error objects; `CRITICAL` level available. | One timestamped log file per launch under `logs/`; rotates by size (5 MB, keeping `.1` and `.2` rolled files); last 10 rotated logs kept |
+| [`core/suggest_category_with_evidence.py`](core/suggest_category_with_evidence.py) | Suggests a Steam category for an archive using a three-pass scoring system: (1) inferred keyword rules from title/description/tags score `priority` + 3 per match; (2) Steam genres start at 50 minus index with genre-specific bonuses; (3) standings fold keeps each category's best score. Evidence dict adds +18 when genre keywords appear in title/description. Falls back to "Unsorted" only when nothing matches. | Chosen category is never overwritten by suggestion; only differs are shown as "Remembered as X instead" |
 | [`core/state.py`](core/state.py) | `StateStore` — thread-safe in-memory app state with deepcopy. | `get()` returns a deep copy so callers can rearrange without touching concurrent state |
 | [`core/exceptions.py`](core/exceptions.py) | `OrganizerError`, `CancellationError`. | `CancellationError` propagates through all worker layers without being swallowed |
 
@@ -232,8 +233,15 @@ Development and installation scripts, not part of the application:
 | [`tools/auto_backup.py`](tools/auto_backup.py) · [`tools/compare_backups.py`](tools/compare_backups.py) · [`tools/create_shortcut.py`](tools/create_shortcut.py) · [`tools/restore_backup.py`](tools/restore_backup.py) · [`tools/review_backups.py`](tools/review_backups.py) · [`tools/run_tests_parallel.py`](tools/run_tests_parallel.py) | Backup management, shortcuts, parallel test runner. |
 | [`tools/quality_gate.py`](tools/quality_gate.py) | Combined verification: ruff → bandit → pip-audit → vulture → mypy → pytest → OCR tests. Runs every check in one pass. |
 | [`tools/ocr_test.py`](tools/ocr_test.py) | Captures all app screens via `capture_screens.py`, runs Tesseract OCR with multiple PSM modes on each image, verifies expected UI text, detects Python error dialogs / traceback windows via `pywinauto`, and analyzes UI layout via `OpenCV`. |
-| [`tools/log_audit.py`](tools/log_audit.py) | Scans `logs/` for Python tracebacks, repeated warnings, artwork failures, Steam lookup errors, and other anomalies. Supports `--since`, `--level`, and `--report json`. |
-| [`tools/capture_screens.py`](tools/capture_screens.py) | Builds the real windows over a temp library and writes one PNG per screen into `docs/screenshots/` for the README gallery. Supports `--ocr` to OCR-verify each screen immediately after capturing. Atomic writes, blank-capture refusal, needs an interactive desktop. |
+| [`tools/log_audit.py`](tools/log_audit.py) | Scans `logs/` for Python tracebacks, repeated warnings, artwork failures, Steam lookup errors, and other anomalies. Supports `--since`, `--level`, `--report json`. |
+| [`tools/crash_recovery.py`](tools/crash_recovery.py) | Scans library for `.tmp`, `.partial`, `.journal`, `.lock` leftovers from crashed operations and removes them; reports space reclaimed. |
+| [`tools/system_diagnostics.py`](tools/system_diagnostics.py) | One-command health check aggregating 7-Zip availability, crash recovery, dependency audit. |
+| [`tools/screenshot_to_text.py`](tools/screenshot_to_text.py) | Renders PNG screenshots as Unicode braille cells with ANSI truecolor, plus ASCII mode, layout grid, element-density heatmap — terminal-based visual review when images can't be viewed directly. |
+| [`tools/duplicate_detector.py`](tools/duplicate_detector.py) | Finds duplicate archives by normalized name + file size (case-insensitive); reports largest duplicates first. |
+| [`tools/library_health_scan.py`](tools/library_health_scan.py) | Scans archives and reports matched/unidentified/oversized (>50 GB) health metrics. |
+| [`tools/steam_match_confidence.py`](tools/steam_match_confidence.py) | Categorizes Steam match confidence as High (AppID in filename), Medium (identified name), Low (weak match), None (no match); lists archives needing manual review. |
+| [`tools/archive_encryption_scanner.py`](tools/archive_encryption_scanner.py) | Detects encrypted/password-protected ZIP archives via general-purpose bit flag. |
+| [`tools/ui_issue_tracker.py`](tools/ui_issue_tracker.py) | JSON-based UI issue tracking (off-screen, dead zones, misalignment, low contrast, missing text, overlap, spacing, colour). Persists issues to `docs/screenshots/live-captures/ui_issues/` with severity/status/location. |
 
 ---
 
@@ -421,5 +429,27 @@ Never `except CancellationError: pass` — it must propagate so the run stops cl
 | Subtitle stripping | `Game Name - Subtitle` → `Game Name` |
 | Leading article | `"The "`, `"A "`, `"An "` stripped for Steam search |
 | `"X, The" → "The X"` | Steam Store index order preserved |
+
+Identity keys are used to group multi-archive games (part1.zip + part2.zip → one `identity_key`) so accepting one accepts all.
+
+---
+
+## 🏷️ Category scoring rules (`core/suggest_category_with_evidence.py`)
+
+Three passes determine the suggested category; highest score wins:
+
+| Pass | Basis | Scoring |
+|------|-------|---------|
+| **Inferred keyword rules** | `title`, `description`, `tags` | Each category in `inferred` maps to keyword phrases. Matching text scores `priority` (default 82) + 3 bonus points per matching phrase. Tag/Steam-category matches score 38 and set `basis="tag"`. A category matching both text and tags keeps its higher text score. |
+| **Steam genre scoring** | `genres` list | Each genre starts at 50 minus its index (earlier genres score higher). Genre-specific bonuses: +30 automation, +25 horror, +22 specificity terms (rogue, shooter, etc.), +18 if genre keywords also appear in title/description. "Indie" and "Casual" are penalized −30. `IGNORED_AUTO_CATEGORIES` (indie, early access, free to play, multiplayer, etc.) are skipped entirely. |
+| **Standings fold** | All scored categories | Each category keeps only its best score. `best` = highest-scoring category; `runners_up` = next three by score descending then name ascending; `considered` = categories with score > 0. |
+
+Evidence dict gives genre keywords an extra +18 when they appear in title/description text (used in the genre scoring pass).
+
+If nothing scores, returns `("Unsorted", UNSORTED_EVIDENCE)` with `basis="fallback"`.
+
+**Remembered-vs-suggested distinction:** The panel renders `Remembered as {decision.category}` — the remembered value is `decision.category`, not `suggested_category`. When they differ, the evidence line reads `Remembered as X instead`, clearly distinguishing what the user chose from what was suggested.
+
+---
 
 Identity keys are used to group multi-archive games (part1.zip + part2.zip → one `identity_key`) so accepting one accepts all.

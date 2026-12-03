@@ -23,6 +23,15 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-03 — docs: Sync ARCHITECTURE.md, project_overview.md, README.md with new tools and category system
+- ARCHITECTURE.md: Added `crash_recovery`, `system_diagnostics`, `screenshot_to_text`, `duplicate_detector`, `library_health_scan`, `steam_match_confidence`, `archive_encryption_scanner`, `ui_issue_tracker` to the tools table. Added category scoring rules section documenting the three-pass scoring system. Added `core/suggest_category_with_evidence.py` to core module table with evidence basis rules.
+- project_overview.md: Added category scoring rules section. Added all new `tools/` scripts to the commands table.
+- README.md: Added 10 new `tools/` scripts to the tools inventory table.
+
+### 2026-12-03 — test: Add edge-case tests for canonical_category and suggest_category_with_evidence
+- tests/test_canonical_category_edge_cases.py: Case-insensitive alias matching, unknown-string case preservation, whitespace normalization.
+- tests/test_category_scoring_edge_cases.py: No-genres falls through to keyword rules, ignored categories skipped, tie-breaking, specificity bonus, unsorted fallback evidence constant.
+
 ### 2026-12-03 — perf: Much faster frozen-exe builds
 - tools/build_frozen.py: Stop deleting the entire `dist/` tree on every build — now only removes the bundle folder, so PyInstaller's build cache persists and subsequent builds reuse cached module analysis.
 - tools/build_frozen.py: Removed the automatic backup step that ran the full test suite (including `test_frozen_build.py` which itself runs PyInstaller) and created a 7z archive on every build. Backups are a separate operational task — run `tools/auto_backup.py` when needed.
