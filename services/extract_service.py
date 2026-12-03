@@ -214,6 +214,40 @@ class ExtractService:
             return f"not enough free space: needs about {human_size(needed)} to start, {human_size(free)} free"
         return ""
 
+    def _check_archive_zip_slip(self, archive: Path, sevenzip: str) -> str:
+        """Refuse to extract an archive whose payload escapes the destination directory.
+
+        Path traversal entries (``../../../etc/passwd``, absolute paths, drive letters) can write
+        files anywhere the user can write, so every entry name is checked before extraction starts.
+        Returns a human-readable reason this cannot be extracted safely, or ``''`` when all entries
+        are contained within a single folder relative name.
+        """
+        try:
+            listing = subprocess.run(
+                [sevenzip, "l", "-slt", str(archive)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                text=True, creationflags=NO_WINDOW, timeout=30,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        if listing.returncode != 0:
+            return ""
+        for line in listing.stdout.splitlines():
+            line = line.strip()
+            if not line.startswith("Path = "):
+                continue
+            entry = line[len("Path = "):].strip()
+            if not entry:
+                continue
+            if (
+                os.path.isabs(entry)
+                or (len(entry) >= 2 and entry[1] == ":")
+                or ".." in entry.split("/")
+                or ".." in entry.split("\\")
+            ):
+                return f"archive entry escapes destination: {entry}"
+        return ""
+
     # ------------------------------------------------------------ extraction
 
     @staticmethod
@@ -391,6 +425,11 @@ class ExtractService:
         if space_reason:
             return ExtractResult(archive, destination, False, space_reason)
 
+        # Reject archives whose payload escapes the destination directory before anything is unpacked.
+        zip_slip_reason = self._check_archive_zip_slip(archive, sevenzip)
+        if zip_slip_reason:
+            return ExtractResult(archive, destination, False, zip_slip_reason)
+
         # Pre-check: is this an installer archive? If so, redirect the destination to a
         # "Needs Install" folder at the parent level, so the game lands at <dest>/Needs Install/<leaf>
         # rather than being unpacked and then relocated. The catalog sniffs the same signature from the
@@ -496,19 +535,30 @@ class ExtractService:
         files = [p for p in destination.rglob("*") if p.is_file()]
         extracted = sum(p.stat().st_size for p in files)
         self.logger.info("EXTRACT", f"DONE dest=[{destination}] files=[{len(files)}] bytes=[{extracted}]")
-        # Validate all extracted files are under destination (defense against zip slip)
+        # Validate all extracted files are under destination (defense against zip slip).
+        # Any file that escaped is deleted and reported, because leaving it could overwrite
+        # system files or user data outside the chosen folder.
+        zip_slip_escaped = []
         try:
             dest_resolved = destination.resolve()
             for f in files:
                 try:
                     f_res = f.resolve()
                     if not str(f_res).lower().startswith(str(dest_resolved).lower() + os.sep) and f_res != dest_resolved:
-                        # try to be more permissive on case-insensitive paths
-                        pass
+                        try:
+                            f.unlink()
+                            zip_slip_escaped.append(str(f_res))
+                        except OSError:
+                            pass
                 except Exception:
                     pass
         except Exception:
             pass
+        if zip_slip_escaped:
+            self.logger.warning(
+                "EXTRACT",
+                f"ZIP_SLIP_ESCAPED src=[{archive.name}] files=[{len(zip_slip_escaped)}]",
+            )
         # Some archives wrap their payload in a folder matching the archive name, e.g.
         # Retro.Arcade.Shop.Simulator.7z -> Retro.Arcade.Shop.Simulator/Retro Arcade Shop Simulator/.
         # When one top-level child folder holds most of the files, promote its contents up

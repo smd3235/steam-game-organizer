@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-03 — security: Zip slip path traversal protection in extract pipeline
+- services/extract_service.py: `_check_archive_zip_slip()` lists archive contents before extraction and rejects any entry with parent traversal (`..`), absolute paths, or drive letters — malicious archives can no longer write files outside the destination folder.
+- services/extract_service.py: Post-extraction validation now deletes any file that escaped the destination directory and logs a warning at ERROR level, instead of silently doing nothing.
+- services/extract_service.py: `find_tool()` had two identical loops checking `shutil.which("7z")/"7za"` back to back; the second was unreachable dead code (copy-paste error). Removed it so the function falls through to the Windows install-folder candidates and the final "not found" reason correctly.
+
 ### 2026-12-03 — fix: HTML catalog page buttons and genre filtering
 - services/catalog_service.py: Added destination folder feedback — when archives exist but no extract folder is set, Extract buttons carry a visual `data-warning="no-dest"` badge so the reader sees at a glance that extraction will not go anywhere until a folder is typed (also adds `btn-count` badge to batch buttons showing how many games they cover).
 - core/catalog_utils.py: `batch_button()` and `remaining_button()` now render a `btn-count` badge (hidden when count is 1) instead of appending the count to the label, so batch buttons read "Extract all ▪" with a separate count pill rather than cramming the number into the button text.

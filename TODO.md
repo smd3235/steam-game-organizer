@@ -93,6 +93,8 @@ All timestamps are YYYY-MM-DD. "Added" = when the item was created, "WIP" = when
 - [x!] Document `suggest_category_with_evidence` scoring rules — Added: 2026-12-03, Completed: 2026-12-03
 - [x!] Setup link fallback visible immediately (`services/catalog_service.py`) — Added: 2026-12-03, Completed: 2026-12-03
 - [x!] Primary button consistency — `btn-play`, `btn-open-extracted`, `btn-reextract` now green like `btn-extract` — Added: 2026-12-03, Completed: 2026-12-03
+- [x!] Zip slip path traversal vulnerability — pre-extraction validation rejects entries with `..`/absolute/drive letter paths (`services/extract_service.py`) — Added: 2026-12-03, Completed: 2026-12-03
+- [x!] Zip slip post-extraction cleanup — deletes escaped files and logs warning instead of silent `pass` (`services/extract_service.py`) — Added: 2026-12-03, Completed: 2026-12-03
 
 ### Features ported from Rust conversion
 - [x!] CRITICAL log level + op timing (`core/logger.py`) — Added: 2026-12-02, Completed: 2026-12-03
