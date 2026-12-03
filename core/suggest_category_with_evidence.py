@@ -3,6 +3,34 @@
     suggest_category_with_evidence was moved here during a module split so the original file
     stays under the size threshold. Import it from here instead of defining it
     inline.
+
+Scoring system (three passes, highest score wins):
+
+1. Inferred keyword rules (lines 69-143)
+   Each category in `inferred` maps to keyword phrases. If any phrase appears in
+   title/description text, the category scores its `priority` value (default 82)
+   plus 3 bonus points per matching phrase. Text matches set basis="description";
+   tag/Steam-category matches score 38 and set basis="tag". A category that matches
+   both text and tags keeps its higher text score.
+
+2. Steam genre scoring (lines 142-194)
+   Each Steam genre starts at 50 minus its index (earlier genres score higher).
+   Genre-specific bonuses apply (e.g. +30 for "automation", +25 for "horror",
+   +22 for specificity terms like "rogue" or "shooter", +18 if genre keywords
+   also appear in title/description). "Indie" and "Casual" are penalized -30.
+   IGNORED_AUTO_CATEGORIES (indie, early access, free to play, multiplayer, etc.)
+   are skipped entirely. Basis="genre".
+
+3. Standings fold (lines 197-203)
+   All scored categories are folded into `standings`, keeping only each category's
+   best score. `best` is the highest-scoring category; `runners_up` are the next
+   three by score descending then name ascending; `considered` counts categories
+   with score > 0.
+
+If nothing scores, returns ("Unsorted", UNSORTED_EVIDENCE) with basis="fallback".
+
+The evidence dict (lines 47-60) gives genre keywords an extra +18 when they appear
+in title/description text, used in the genre scoring pass (line 187).
 """
 
 
