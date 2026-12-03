@@ -660,7 +660,7 @@ class CatalogService:
          steamgameorganizer:// link the buttons go through. -->
 <a class="btn btn-setup" id="setup-link" href="{setup_uri()}" data-setup="{setup_uri()}"
         title="Set the game library, this app and the extract folder for this PC">Set up on this PC</a>
-<span class="setup-fallback" id="setup-fallback" hidden>
+<span class="setup-fallback" id="setup-fallback">
           <span class="setup-fallback-text">Nothing opened? Open a terminal in the game folder and paste this:</span>
           <code class="setup-cmd" id="setup-cmd" title="Click to copy">{escape(self._setup_cmd)}</code>
           <button class="btn-copy-cmd" id="setup-copy" title="Copy the command to the clipboard">Copy</button>
@@ -1323,13 +1323,12 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
       setupLink.setAttribute('href',params.length?sbase+'?'+params.join('&'):sbase);
       // A browser that has never seen the scheme shows a prompt and then opens the
       // app; one that has dismissed the prompt once opens nothing at all. Either way
-      // the reader is left staring at a page that did not change, and the footer's
-      // sentence is the only help. Showing the command-line fallback next to the
-      // button the moment it is clicked turns that into an answer in place.
+      // the reader is left staring at a page that did not change, and the command-line
+      // fallback is already visible below the button as an answer in place.
       setupLink.addEventListener('click',function(){
         if(!setupFallback) return;
-        setupFallback.hidden=true;
-        setTimeout(function(){ if(setupFallback) setupFallback.hidden=false; }, 2500);
+        setupFallback.hidden=false;
+        setupFallback.scrollIntoView({behavior:'smooth',block:'nearest'});
       });
     }
     // The batch links carry the same destination, rebuilt the same way from the same box - always from the
@@ -2079,14 +2078,24 @@ body.multi-mode .badge-done,body.multi-mode .badge-warn,body.multi-mode .badge-i
 .btn-extract{border-color:var(--good);color:var(--good);}
 .btn-extract:hover{background:rgba(84,224,164,.14);}
 :root[data-theme="light"] .btn-extract{border-color:#0b7a51;color:#0b7a51;}
-.btn-reextract{border-color:var(--warn);color:var(--warn);}
-.btn-reextract:hover{background:rgba(245,158,11,.14);}
-.btn-open-extracted{border-color:var(--accent);color:var(--accent);}
-.btn-open-extracted:hover{background:rgba(90,169,255,.14);}
- .btn-steam{border-color:var(--good);color:var(--good);}
- .btn-steam:hover{background:var(--wash);border-color:var(--good);}
- .btn-folder{border-color:var(--dim);color:var(--muted);}
- .btn-folder:hover{border-color:var(--accent);}
+/* Re-extract is the same primary action as Extract - the archive just changed.
+   Green says "go", not "warning". The word itself carries the update meaning. */
+.btn-reextract{border-color:var(--good);color:var(--good);}
+.btn-reextract:hover{background:rgba(84,224,164,.14);}
+:root[data-theme="light"] .btn-reextract{border-color:#0b7a51;color:#0b7a51;}
+/* Open extracted is the same primary "start/continue the game" intent as Play.
+   Green keeps the two actions visually consistent. */
+.btn-open-extracted{border-color:var(--good);color:var(--good);}
+.btn-open-extracted:hover{background:rgba(84,224,164,.14);}
+:root[data-theme="light"] .btn-open-extracted{border-color:#0b7a51;color:#0b7a51;}
+/* Play is the primary action on an extracted card. Green says "go". */
+.btn-play{border-color:var(--good);color:var(--good);}
+.btn-play:hover{background:rgba(84,224,164,.14);}
+:root[data-theme="light"] .btn-play{border-color:#0b7a51;color:#0b7a51;}
+.btn-steam{border-color:var(--good);color:var(--good);}
+.btn-steam:hover{background:var(--wash);border-color:var(--good);}
+.btn-folder{border-color:var(--dim);color:var(--muted);}
+.btn-folder:hover{border-color:var(--accent);}
 /* The setup button sits in the toolbar, not on a card, so it is sized like the
    bar's batch button rather than the card buttons' flex row, and wears the
    accent to read as the one thing to do on a PC this page has not seen. */

@@ -91,6 +91,8 @@ All timestamps are YYYY-MM-DD. "Added" = when the item was created, "WIP" = when
 - [x!] Dead `scanning()` method (`ui/scan_view.py`) — Added: 2026-12-03, Completed: 2026-12-03
 - [x!] Category suggestion with no Steam genres (`core/suggest_category_with_evidence.py`) — Added: 2026-12-03, Completed: 2026-12-03
 - [x!] Document `suggest_category_with_evidence` scoring rules — Added: 2026-12-03, Completed: 2026-12-03
+- [x!] Setup link fallback visible immediately (`services/catalog_service.py`) — Added: 2026-12-03, Completed: 2026-12-03
+- [x!] Primary button consistency — `btn-play`, `btn-open-extracted`, `btn-reextract` now green like `btn-extract` — Added: 2026-12-03, Completed: 2026-12-03
 
 ### Features ported from Rust conversion
 - [x!] CRITICAL log level + op timing (`core/logger.py`) — Added: 2026-12-02, Completed: 2026-12-03
