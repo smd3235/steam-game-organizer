@@ -18,9 +18,7 @@ tell COLLECT to leave a data tree at the bundle root; the destination paths in `
 relative to `_internal/`, not to the bundle.
 """
 
-import os
 import shutil
-import stat
 import subprocess
 import sys
 import tempfile
@@ -91,30 +89,11 @@ def main():
                 dst = str(Path(tmp) / name)
                 shutil.copytree(str(src), dst)
                 backup[name] = dst
-    if DIST.exists():
-
-        def _on_rmtree_error(func, path, exc_info):
-            # Some files (e.g. runtime/7z.exe) may be locked by a running process.
-            # Try to clear the read-only attribute and retry once.
-            try:
-                os.chmod(path, stat.S_IWRITE)
-                func(path)
-            except OSError:
-                pass
-
-        # Retry the rmtree a few times: Windows Defender or an indexer can hold
-        # a DLL open just long enough to fail the first pass.
-        for _ in range(5):
-            try:
-                shutil.rmtree(DIST, onexc=_on_rmtree_error)
-                break
-            except PermissionError:
-                import time
-
-                time.sleep(1)
-        else:
-            # PyInstaller will overwrite whatever it can; stale files are harmless.
-            pass
+        # Only remove the bundle folder, not the entire dist tree. Deleting dist/
+        # destroys PyInstaller's build cache and forces a full rebuild every time.
+        # Removing just the bundle lets PyInstaller do incremental builds on top
+        # of its cached analysis.
+        shutil.rmtree(BUNDLE, ignore_errors=True)
     try:
         result = subprocess.run(
             [sys.executable, "-m", "PyInstaller", str(SPEC), "--noconfirm"],
@@ -177,10 +156,6 @@ def main():
         return 1
 
     print(f"built {EXE} ({EXE.stat().st_size} bytes)")
-
-    # Run automated backup if conditions are met (no backup in 3 days, tests pass)
-    print("Checking backup conditions...")
-    run_backup_if_needed()
 
     return 0
 

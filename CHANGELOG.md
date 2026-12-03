@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-03 — perf: Much faster frozen-exe builds
+- tools/build_frozen.py: Stop deleting the entire `dist/` tree on every build — now only removes the bundle folder, so PyInstaller's build cache persists and subsequent builds reuse cached module analysis.
+- tools/build_frozen.py: Removed the automatic backup step that ran the full test suite (including `test_frozen_build.py` which itself runs PyInstaller) and created a 7z archive on every build. Backups are a separate operational task — run `tools/auto_backup.py` when needed.
+- tools/build_frozen.py: Removed `--clean` from PyInstaller command; PyInstaller caches module analysis across builds.
+- steam_game_organizer.spec: `optimize=1` for smaller bytecode; removed redundant `upx=True` from COLLECT (EXE already UPX-compressed).
+
 ### 2026-12-03 — perf: Faster frozen-exe builds
 - tools/build_frozen.py: Removed `--clean` from the PyInstaller command so PyInstaller caches its module analysis and only rebuilds changed modules on subsequent builds.
 - steam_game_organizer.spec: Set `optimize=1` for smaller bytecode; removed redundant `upx=True` from COLLECT (the EXE is already UPX-compressed).
