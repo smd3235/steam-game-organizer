@@ -433,6 +433,7 @@ class ArchiveService:
                 ctx.checkpoint()
             # Create temp zip next to original to avoid cross-drive I/O that can stress flaky USB enclosures
             temp_zip = path.with_name(f"{path.stem}.organizer-temp.{os.getpid()}.{time.time_ns()}.zip")
+            temp_zip_path = temp_zip
             rebuilt = subprocess.run([sevenzip, "a", "-tzip", "-mx=1", str(temp_zip), "."], cwd=str(temp_dir), stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
             if rebuilt.returncode != 0:
                 self.logger.warning("ARCHIVE", f"ZIP_PASSWORD_REMOVE_FAILED path=[{path.name}] error=[7z rebuild failed exit={rebuilt.returncode}]")

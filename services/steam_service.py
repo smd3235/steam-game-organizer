@@ -333,8 +333,10 @@ class SteamService:
         match = self._APPID_IN_FILENAME.search(path.name)
         if match:
             appid = match.group(1)
-            # Validate: AppID should be a reasonable Steam AppID (2-10 digits, not a year)
-            if 2 <= len(appid) <= 10 and not appid.startswith("19") and not appid.startswith("20"):
+            # Validate: AppID should be a reasonable Steam AppID (2-10 digits, not a 4-digit year).
+            # Reject only 4-digit years (1900-2099), not every AppID that happens to start with "19" or "20"
+            # (e.g. Valheim is AppID 1902290, which starts with "19" but is perfectly valid).
+            if 2 <= len(appid) <= 10 and not (len(appid) == 4 and appid[:2] in ("19", "20")):
                 self.logger.debug("STEAM", f"ARCHIVE_FILENAME_APPID path=[{path.name}] appid={appid}")
                 return appid
         return ""

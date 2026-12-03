@@ -25,6 +25,8 @@ Each entry starts with a type prefix:
 
 ### 2026-12-03 — fix: Remove duplicate 7z lookup loop in extract_service.py
 - services/extract_service.py: find_tool() had two identical loops checking shutil.which("7z")/"7za" back to back; the second was unreachable dead code (copy-paste error). Removed it so the function falls through to the Windows install-folder candidates and the final "not found" reason correctly.
+- services/archive_service.py: _remove_zip_password_external() initialized temp_zip_path = None but never assigned it (the temp path went into temp_zip instead), so the finally block could never clean up a leftover temp zip if an exception occurred between temp-zip creation and the os.replace that installs it. Temp zip files from a crashed conversion were left behind on disk. Assigned temp_zip_path = temp_zip so the finally cleanup runs.
+- services/steam_service.py: _appid_from_filename() rejected every AppID starting with "19" or "20" as a "year", which filtered out valid Steam AppIDs like 1902290 (Valheim) and any AppID in the 2000000+ range. Now only 4-digit numbers starting with "19" or "20" (years 1900-2099) are rejected; longer AppIDs pass through.
 
 ### 2026-12-03 — feat: Port useful Rust conversion features back to Python
 - core/logger.py: Added CRITICAL log level, op_start()/op_end() operation timing with elapsed_ms, log() convenience method, log_error() for structured errors; enhanced install_excepthook() with thread name, location (file:line), and full traceback at CRITICAL level (ported from Rust core/logger.rs).
