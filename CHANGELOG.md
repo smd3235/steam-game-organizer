@@ -27,7 +27,6 @@ Each entry starts with a type prefix:
 - core/logger.py: Added CRITICAL log level, op_start()/op_end() operation timing with elapsed_ms, log() convenience method, log_error() for structured errors; enhanced install_excepthook() with thread name, location (file:line), and full traceback at CRITICAL level (ported from Rust core/logger.rs).
 - tools/crash_recovery.py: New tool — scans library dir for .tmp/.partial/.journal/.lock leftovers from crashed operations and removes them (ported from Rust src/tools/crash_recovery.rs).
 - tools/system_diagnostics.py: New tool — one-command health check aggregating 7-Zip availability, crash recovery, and dependency audit (ported from Rust src/tools/system_diagnostics.rs).
-- tools/screenshot_to_text.py: New tool — renders PNG screenshots as Unicode braille cells with ANSI truecolor, plus ASCII mode, layout grid, and heatmap (ported from Rust src/tools/screenshot_to_text.rs).
 - tools/duplicate_detector.py: New tool — finds duplicate archives by normalized name + file size (ported from Rust src/tools/duplicate_detector.rs).
 - tools/library_health_scan.py: New tool — scans archives and reports matched/unidentified/oversized health metrics (ported from Rust src/tools/library_health_scan.rs).
 - tools/steam_match_confidence.py: New tool — categorizes Steam match confidence as High/Medium/Low/None based on AppID in filename (ported from Rust src/tools/steam_match_confidence.rs).
