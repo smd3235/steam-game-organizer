@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-03 — fix: Category suggestion now works without Steam genres
+- core/suggest_category_with_evidence.py: Removed an early return that short-circuited to "Unsorted" whenever Steam returned no genres, before any keyword rules ran. A horror game described as "terrifying" in its description with no Steam genre was misfiled as Unsorted. The inferred title/description/tag/Steam-category rules now run even when `genres` is empty; only if nothing matches at all does the result fall back to Unsorted.
+
 ### 2026-12-03 — refactor: Remove dead code from scan_view.py
 - ui/scan_view.py: Removed dead `scanning()` method that referenced non-existent `self._scan_state` attribute. It was shadowed by the instance attribute `self.scanning` set in `__init__`, so it was never called — but would have crashed with `AttributeError` if the instance attribute were removed.
 

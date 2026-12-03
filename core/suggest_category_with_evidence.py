@@ -21,9 +21,11 @@ def suggest_category_with_evidence(genres, title="", description="", tags=None, 
     tag_context = " ".join(str(value) for value in (tags or [])).casefold()
     category_context = " ".join(str(value) for value in (steam_categories or [])).casefold()
     genre_values = [canonical_category(value) for value in (genres or []) if str(value).strip()]
-    if not genre_values:
-        return "Unsorted", UNSORTED_EVIDENCE
-
+    # Even with no Steam genres at all, a game can still be identified from its title,
+    # description, tags, or Steam categories through the inferred keyword rules below.
+    # Removing the early return here lets those rules run before the genre pass, so a
+    # horror game described as "terrifying" in its description is not misfiled as Unsorted
+    # just because Steam returned no genres.
     specificity = (
         "rogue",
         "soulslike",
