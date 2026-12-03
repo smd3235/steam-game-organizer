@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-03 — refactor: Remove dead code from scan_view.py
+- ui/scan_view.py: Removed dead `scanning()` method that referenced non-existent `self._scan_state` attribute. It was shadowed by the instance attribute `self.scanning` set in `__init__`, so it was never called — but would have crashed with `AttributeError` if the instance attribute were removed.
+
 ### 2026-12-03 — chore: Isolate Tkinter-dependent GUI test
 - tools/quality_gate.py: Added `test_review_pane_shows_archive_size.py` to the pytest ignore list. It creates `tk.Tk()` in setUp and corrupts the Tcl interpreter when run in the same process as other GUI tests (same category as test_ui_geometry.py, test_real_workflow.py, etc.). Passes when run individually.
 

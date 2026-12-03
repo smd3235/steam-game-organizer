@@ -214,9 +214,6 @@ class ScanView(ctk.CTkFrame):
         self.cancel_btn.pack(side="left")
         self.continue_btn.pack_forget()
 
-    def scanning(self):
-        return self._scan_state == "scanning"
-
     def set_library(self, path):
         self.library_root = path
 
