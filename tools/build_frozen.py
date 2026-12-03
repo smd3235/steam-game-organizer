@@ -117,7 +117,7 @@ def main():
             pass
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "PyInstaller", str(SPEC), "--noconfirm", "--clean"],
+            [sys.executable, "-m", "PyInstaller", str(SPEC), "--noconfirm"],
             cwd=ROOT,
             check=False,
         )

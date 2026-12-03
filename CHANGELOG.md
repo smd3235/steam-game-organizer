@@ -23,6 +23,10 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-03 — perf: Faster frozen-exe builds
+- tools/build_frozen.py: Removed `--clean` from the PyInstaller command so PyInstaller caches its module analysis and only rebuilds changed modules on subsequent builds.
+- steam_game_organizer.spec: Set `optimize=1` for smaller bytecode; removed redundant `upx=True` from COLLECT (the EXE is already UPX-compressed).
+
 ### 2026-12-03 — test: Isolate previously-ignored GUI tests so they run with --run-isolated
 - tests/test_empty_tags_row_is_suppressed.py: Added `@pytest.mark.isolated` so the Tkinter-based tests are skipped during normal suite runs and run individually with `--run-isolated` instead of being completely ignored.
 - tests/test_review_pane_shows_archive_size.py: Same isolation treatment — 4 tests pass when run alone.
