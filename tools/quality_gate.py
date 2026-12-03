@@ -103,6 +103,9 @@ def main() -> int:
          # 2026-12-02: creates tk.Tk() in setUp; corrupts Tcl when run in the same process as other
          # GUI tests (same category as test_ui_geometry.py, test_real_workflow.py, etc.)
          "--ignore=tests/test_empty_tags_row_is_suppressed.py",
+         # 2026-12-03: creates tk.Tk() in setUp; corrupts Tcl when run in the same process as other
+         # GUI tests (same category as test_ui_geometry.py, test_real_workflow.py, etc.)
+         "--ignore=tests/test_review_pane_shows_archive_size.py",
          "--cov=core", "--cov=services", "--cov=ui", "--cov=app", "--cov=utils",
          "--cov-report=term-missing"],
         "pytest suite with coverage",

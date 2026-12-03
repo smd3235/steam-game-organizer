@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-03 — chore: Isolate Tkinter-dependent GUI test
+- tools/quality_gate.py: Added `test_review_pane_shows_archive_size.py` to the pytest ignore list. It creates `tk.Tk()` in setUp and corrupts the Tcl interpreter when run in the same process as other GUI tests (same category as test_ui_geometry.py, test_real_workflow.py, etc.). Passes when run individually.
+
 ### 2026-12-03 — fix: Scan screen now shows Continue button after scan completes
 - ui/scan_view.py: Added a "Continue to Review" button that appears after `set_result()` is called at scan completion. Previously the scan finished with no way to proceed — verification ran in the background and `verification_done()` eventually called `show("review")`, but if it took time (or completed immediately) there was no button to click. The button is hidden during a scan (`begin_scan()`) and shown when the scan completes (`set_result()`), wired to `MainWindow.show("review")`.
 - ui/main_window.py: Passed `on_continue=lambda: self.show("review")` to `ScanView` constructor.

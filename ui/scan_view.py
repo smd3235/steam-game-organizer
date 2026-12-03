@@ -209,7 +209,9 @@ class ScanView(ctk.CTkFrame):
         self._stop_event = None
         self._stop_event = threading.Event()
         self.active_job = None
-        # Hide the Continue button while a scan is running; it reappears when set_result() is called.
+        # Show the run controls with Cancel visible during a scan. Continue appears when set_result() is called.
+        self._run_controls.grid()
+        self.cancel_btn.pack(side="left")
         self.continue_btn.pack_forget()
 
     def scanning(self):
