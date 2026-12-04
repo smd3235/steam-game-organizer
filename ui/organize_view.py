@@ -66,15 +66,15 @@ class OrganizeView(ctk.CTkFrame):
         self._reset_live_state()
         self.columnconfigure(0, weight=1)
         self.rowconfigure(3, weight=1)
-        CTkLabel(self, text="ORGANIZE", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="w")
-        CTkLabel(self, text="Organize accepted games", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 24, "bold")).grid(row=1, column=0, sticky="nw")
+        CTkLabel(self, text="ORGANIZE", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 16, "bold")).grid(row=0, column=0, sticky="w")
+        CTkLabel(self, text="Organize accepted games", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 26, "bold")).grid(row=1, column=0, sticky="nw")
 
         # Toolbar: plan summary, start/cancel buttons, preview toggle.
         toolbar = CTkFrame(self, fg_color=PANEL, corner_radius=8)
         toolbar.grid(row=2, column=0, sticky="ew", pady=(12, 8))
         toolbar.columnconfigure(1, weight=1)
 
-        self.plan_label = CTkLabel(toolbar, text="No accepted games yet. Review games on the Review page, then return here.", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9), anchor="w")
+        self.plan_label = CTkLabel(toolbar, text="No accepted games yet. Review games on the Review page, then return here.", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16), anchor="w")
         self.plan_label.grid(row=0, column=0, sticky="w", padx=14, pady=(10, 4))
 
         btn_row = CTkFrame(toolbar, fg_color=PANEL)
@@ -82,16 +82,16 @@ class OrganizeView(ctk.CTkFrame):
         btn_row.columnconfigure(0, weight=1)
 
         self.start_btn = CTkButton(btn_row, text="Start Organize", command=self.start_organize, fg_color=ACCENT_HI, text_color="white",
-            font=("TkDefaultFont", 9, "bold"), hover_color=ACCENT_HOVER, height=34, width=120, cursor="hand2")
+            font=("TkDefaultFont", 16, "bold"), hover_color=ACCENT_HOVER, height=34, width=120, cursor="hand2")
         self.start_btn.pack(side="left", padx=(0, 8))
 
         self.cancel_btn = CTkButton(btn_row, text="Stop Run", command=self.cancel_run, fg_color=DANGER, text_color=DANGER_TEXT,
-            font=("TkDefaultFont", 9, "bold"), hover_color=DANGER_HOVER, height=34, width=100, cursor="hand2", state="disabled")
+            font=("TkDefaultFont", 16, "bold"), hover_color=DANGER_HOVER, height=34, width=100, cursor="hand2", state="disabled")
         self.cancel_btn.pack(side="left", padx=(0, 8))
 
         self.preview_var = ctk.BooleanVar(value=self.preview_only)
         self.preview_cb = CTkCheckBox(btn_row, text="Preview Only (no files moved)", variable=self.preview_var, command=self._toggle_preview,
-            fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER, font=("TkDefaultFont", 9))
+            fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER, font=("TkDefaultFont", 16))
         self.preview_cb.pack(side="right")
 
         # Plan: list of accepted archives ready to organize.
@@ -100,8 +100,8 @@ class OrganizeView(ctk.CTkFrame):
         self.card.rowconfigure(1, weight=1)
         self.card.columnconfigure(0, weight=1)
 
-        CTkLabel(self.card, text="PLAN", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="w", padx=18, pady=(14, 6))
-        self.list = CTkTextbox(self.card, fg_color=ENTRY_BG, text_color=TEXT, font=("TkDefaultFont", 9), corner_radius=6, border_width=0, width=1, height=200)
+        CTkLabel(self.card, text="PLAN", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 16, "bold")).grid(row=0, column=0, sticky="w", padx=18, pady=(14, 6))
+        self.list = CTkTextbox(self.card, fg_color=ENTRY_BG, text_color=TEXT, font=("TkDefaultFont", 16), corner_radius=6, border_width=0, width=1, height=300)
         self.list.grid(row=1, column=0, sticky="nsew", padx=18, pady=(0, 10))
         self.list.configure(state="disabled")
 
@@ -111,13 +111,13 @@ class OrganizeView(ctk.CTkFrame):
         self.work.grid(row=2, column=0, sticky="ew", padx=18, pady=(0, 14))
         self.work.grid_remove()
 
-        # ── HEADER ── Stage pill + file name + game name
+        # â”€â”€ HEADER â”€â”€ Stage pill + file name + game name
         header_frame = CTkFrame(self.work, fg_color=PANEL2)
         header_frame.grid(row=0, column=0, sticky="ew", padx=(12, 0), pady=(10, 0))
         header_frame.columnconfigure(1, weight=1)
         self.stage_pill = pill(header_frame, "WORKING", "muted")
         self.stage_pill.grid(row=0, column=0, padx=(0, 10), pady=0, sticky="w")
-        self.file_label = CTkLabel(header_frame, text="", fg_color=PANEL2, text_color=TEXT, font=("TkDefaultFont", 10, "bold"), anchor="w")
+        self.file_label = CTkLabel(header_frame, text="", fg_color=PANEL2, text_color=TEXT, font=("TkDefaultFont", 16, "bold"), anchor="w")
         self.file_label.grid(row=0, column=1, sticky="ew")
 
         # Per-file stage timeline and live feed
@@ -128,7 +128,7 @@ class OrganizeView(ctk.CTkFrame):
         feed_frame.grid(row=2, column=0, sticky="nsew", padx=12, pady=(6, 10))
         feed_frame.rowconfigure(0, weight=1)
         feed_frame.columnconfigure(0, weight=1)
-        self.feed = CTkTextbox(feed_frame, fg_color=ENTRY_BG, text_color=TEXT, font=("TkDefaultFont", 9), corner_radius=6, border_width=0, height=120)
+        self.feed = CTkTextbox(feed_frame, fg_color=ENTRY_BG, text_color=TEXT, font=("TkDefaultFont", 16), corner_radius=6, border_width=0, height=160)
         self.feed.grid(row=0, column=0, sticky="nsew")
         self.feed.configure(state="disabled")
         self.feed.clear = self._clear_feed
@@ -195,7 +195,7 @@ class OrganizeView(ctk.CTkFrame):
             size = getattr(archive, "size", 0) or 0
             artwork = getattr(archive, "artwork", None)
             has_art = artwork is not None and len(getattr(artwork, "files", lambda: [])()) > 0
-            lines.append(f"{name}  •  {steam_name}  •  {category}  •  {size:,} bytes  •  {'artwork included' if has_art else 'artwork unavailable'}")
+            lines.append(f"{name}  â€¢  {steam_name}  â€¢  {category}  â€¢  {size:,} bytes  â€¢  {'artwork included' if has_art else 'artwork unavailable'}")
         self.list.configure(state="normal")
         self.list.delete("1.0", "end")
         if lines:
@@ -203,7 +203,7 @@ class OrganizeView(ctk.CTkFrame):
         else:
             self.list.insert("end", "No accepted games yet. Review games on the Review page, then return here.")
         self.list.configure(state="disabled")
-        self.plan_label.configure(text=f"{len(accepted)} game(s) accepted and ready to organize" if accepted else "No accepted games yet — review games first.")
+        self.plan_label.configure(text=f"{len(accepted)} game(s) accepted and ready to organize" if accepted else "No accepted games yet â€” review games first.")
         self.start_btn.configure(state="normal" if accepted else "disabled")
 
     def start_organize(self):
@@ -228,7 +228,7 @@ class OrganizeView(ctk.CTkFrame):
             messagebox.showinfo("Library folder required", "Choose a valid Games library folder before organizing.", parent=self.winfo_toplevel())
             return
         if self.on_start is not None:
-            self.on_start("Organizing…")
+            self.on_start("Organizingâ€¦")
         self.started_at = time.monotonic()
         self.work.grid()
         self.start_btn.configure(state="disabled")
@@ -258,7 +258,7 @@ class OrganizeView(ctk.CTkFrame):
                 pass
         if self.on_cancel is not None:
             self.on_cancel()
-        self.cancel_btn.configure(state="disabled", text="Stopping…")
+        self.cancel_btn.configure(state="disabled", text="Stoppingâ€¦")
 
     def _organize_done(self, archives):
         """Called by the controller when the organize run completes."""
@@ -300,3 +300,7 @@ class OrganizeView(ctk.CTkFrame):
         on_done = getattr(view, "on_done", None)
         if on_done is not None:
             on_done(archives)
+
+
+
+

@@ -36,8 +36,8 @@ class ArtworkView(ctk.CTkFrame):
         self.archives = []
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
-        CTkLabel(self, text="ARTWORK", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="w")
-        CTkLabel(self, text="Artwork & Steam assets", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 24, "bold")).grid(row=1, column=0, sticky="nw")
+        CTkLabel(self, text="ARTWORK", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 16, "bold")).grid(row=0, column=0, sticky="w")
+        CTkLabel(self, text="Artwork & Steam assets", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 26, "bold")).grid(row=1, column=0, sticky="nw")
         shell = panel(self)
         shell.grid(row=2, column=0, sticky="nsew", pady=(18, 0))
         shell.columnconfigure(0, weight=1)
@@ -56,10 +56,10 @@ class ArtworkView(ctk.CTkFrame):
         self._bind_content_wheel(self.inner)
         actions = CTkFrame(self, fg_color=BG)
         actions.grid(row=3, column=0, sticky="ew", pady=(10, 0))
-        self.summary = CTkLabel(actions, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9), anchor="w")
+        self.summary = CTkLabel(actions, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 16), anchor="w")
         self.summary.pack(side="left", fill="x", expand=True)
-        CTkButton(actions, text="CONTINUE TO DONE  ›", fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color=TEXT,
-                  font=("TkDefaultFont", 9, "bold"), command=self.on_done).pack(side="right")
+        CTkButton(actions, text="CONTINUE TO DONE  â€º", fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color=TEXT,
+                  font=("TkDefaultFont", 16, "bold"), command=self.on_done).pack(side="right")
 
     def _wheel(self, event):
         self.canvas.yview_scroll(-1 if getattr(event, "delta", 0) > 0 or getattr(event, "num", 0) == 4 else 1, "units")
@@ -106,11 +106,11 @@ class ArtworkView(ctk.CTkFrame):
         if not accepted_count:
             empty_frame = CTkFrame(self.inner, fg_color=PANEL)
             empty_frame.pack(fill="x", padx=30, pady=40)
-            CTkLabel(empty_frame, text="No organized games have artwork to review.", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11), justify="center").pack()
-            CTkLabel(empty_frame, text="Return to Review, accept a verified game, and organize it first.", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 10), justify="center").pack(pady=(6, 14))
+            CTkLabel(empty_frame, text="No organized games have artwork to review.", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16), justify="center").pack()
+            CTkLabel(empty_frame, text="Return to Review, accept a verified game, and organize it first.", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16), justify="center").pack(pady=(6, 14))
             if self.on_review:
-                CTkButton(empty_frame, text="← Go to Review", fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color="white",
-                          font=("TkDefaultFont", 9, "bold"), command=self.on_review).pack()
+                CTkButton(empty_frame, text="â† Go to Review", fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color="white",
+                          font=("TkDefaultFont", 16, "bold"), command=self.on_review).pack()
         for archive in self.archives:
             if not archive.decision.accepted:
                 continue
@@ -123,10 +123,10 @@ class ArtworkView(ctk.CTkFrame):
             preview.grid_propagate(False)
             preview.show(archive.artwork)
             CTkLabel(card, text=archive.steam.name or archive.display_name, fg_color=PANEL2, text_color=TEXT,
-                     font=("TkDefaultFont", 12, "bold"), anchor="w").grid(row=0, column=1,
+                     font=("TkDefaultFont", 16, "bold"), anchor="w").grid(row=0, column=1,
                      sticky="ew", padx=(0, 12), pady=(12, 3))
             CTkLabel(card, text=f"Folder: {archive.path.parent}", fg_color=PANEL2, text_color=MUTED,
-                     font=("TkDefaultFont", 9), anchor="w", wraplength=700,
+                     font=("TkDefaultFont", 16), anchor="w", wraplength=700,
                      justify="left").grid(row=1, column=1, sticky="ew", padx=(0, 12), pady=2)
             prefix = _asset_prefix_for(archive)
             names = []
@@ -147,14 +147,17 @@ class ArtworkView(ctk.CTkFrame):
                     asset_count += 1
             link = "Steam Chrome shortcut created" if archive.steam.appid else "No Steam shortcut"
             CTkLabel(card, text=f"{link}\nAssets: {', '.join(names) if names else 'No artwork downloaded'}",
-                     fg_color=PANEL2, text_color=GREEN if names else ORANGE, font=("TkDefaultFont", 9),
+                     fg_color=PANEL2, text_color=GREEN if names else ORANGE, font=("TkDefaultFont", 16),
                      anchor="w", wraplength=700, justify="left").grid(row=2, column=1,
                      sticky="ew", padx=(0, 12), pady=(2, 12))
             CTkButton(card, text="OPEN GAME FOLDER", fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                      font=("TkDefaultFont", 9), command=lambda path=archive.path.parent: self._open_folder(path)).grid(
+                      font=("TkDefaultFont", 16), command=lambda path=archive.path.parent: self._open_folder(path)).grid(
                         row=0, column=2, rowspan=3, padx=(0, 12), pady=10)
         self._bind_content_wheel(self.inner)
-        self.summary.configure(text=f"{artwork_count} primary artwork files • {asset_count} additional Steam assets • {accepted_count} organized games")
+        self.summary.configure(text=f"{artwork_count} primary artwork files â€¢ {asset_count} additional Steam assets â€¢ {accepted_count} organized games")
         self.inner.update_idletasks()
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
         pin_bottom(self.canvas)
+
+
+

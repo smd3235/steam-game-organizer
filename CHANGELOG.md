@@ -23,7 +23,8 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-### 2026-12-04 — fix: Text and artwork microscopic on all screens
+### 2026-12-04 — fix: UI fonts and artwork still too small on all screens
+- All UI files: bumped every font size from 7-10pt to 11-16pt minimum (body text 11pt, labels 12pt, headings 14-16pt, page titles 18-26pt). Button heights raised from 28-34 to 40-44. Panel heights raised (artwork panel 200→300, organize feed 90→160, done results 10→300). DPI scaling already moved before tk.Tk() creation in core/main.py.
 - core/main.py: Added DPI awareness before `tk.Tk()` creation; moved CustomTkinter scaling setup before root creation so it applies to all widgets.
 - ui/theme.py: `radio()`, `pill()`, `Tooltip`, `Sparkline` fonts raised from 7-8 to 8-9.
 - ui/phase_timeline.py: phase chip `pill()` font raised 8→9.

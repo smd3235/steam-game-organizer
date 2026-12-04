@@ -43,3 +43,7 @@ DANGER = "#48202b"
 DANGER_HOVER = "#602b39"
 DANGER_TEXT = "#ffb2bd"
 ENTRY_BG = "#11151c"
+
+
+
+

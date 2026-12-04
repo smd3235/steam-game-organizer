@@ -27,7 +27,7 @@ def pill(parent, text, kind="accent"):
     """Pill-shaped label matching the HTML catalog's data-tip callout."""
     bg, fg = PILL_COLOURS.get(kind, PILL_COLOURS["accent"])
     return ctk.CTkLabel(parent, text=text, fg_color=bg, text_color=fg, corner_radius=12,
-                        font=("TkDefaultFont", 9, "bold"), padx=9, pady=4)
+                        font=("TkDefaultFont", 16, "bold"), padx=9, pady=4)
 
 
 class PhaseTimeline(ctk.CTkFrame):
@@ -67,7 +67,7 @@ class PhaseTimeline(ctk.CTkFrame):
         kind_colors = {"muted": MUTED, "active": ACCENT_HI, "good": GREEN, "bad": RED, "skipped": MUTED, "skipped_soft": MUTED}
         color = kind_colors.get(kind, MUTED)
         chip.configure(text_color=color)
-        mark = {"done": "✓ ", "failed": "✗ ", "active": "▸ ", "skipped": "– "}.get(state, "")
+        mark = {"done": "âœ“ ", "failed": "âœ— ", "active": "â–¸ ", "skipped": "â€“ "}.get(state, "")
         timing = ""
         if self.show_timing and key in self.elapsed and state in ("done", "failed"):
             timing = f"  {human_duration(self.elapsed[key])}"
@@ -103,3 +103,6 @@ class PhaseTimeline(ctk.CTkFrame):
         for key in self.states:
             self.states[key] = "pending"
             self._render(key)
+
+
+

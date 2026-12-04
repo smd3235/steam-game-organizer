@@ -100,24 +100,24 @@ class BatchExtractWindow(ctk.CTkToplevel):
         head.columnconfigure(1, weight=0)
         head.columnconfigure(2, weight=0)
 
-        CTkLabel(head, text="Batch Extract", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 17, "bold"), anchor="w").grid(row=0, column=0, sticky="w")
+        CTkLabel(head, text="Batch Extract", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 18, "bold"), anchor="w").grid(row=0, column=0, sticky="w")
 
-        self.header_count = CTkLabel(head, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold"), anchor="e")
+        self.header_count = CTkLabel(head, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16, "bold"), anchor="e")
         self.header_count.grid(row=0, column=1, sticky="e", padx=(12, 0))
 
         CTkLabel(head,
             text="Each archive is extracted once. Accepted games are moved into their category folder; "
                  "skipped games are left untouched. Failed games stay where they are.",
-            fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9), anchor="w", justify="left",
+            fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16), anchor="w", justify="left",
             wraplength=620).grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 12))
         if self.plan:
             count = len(self.plan.items)
             already = getattr(self.plan, "already_done", 0)
             if already:
-                self.header_count.configure(text=f"{already} already unpacked  •  Extracting {count} games")
+                self.header_count.configure(text=f"{already} already unpacked  â€¢  Extracting {count} games")
             else:
                 self.header_count.configure(text=f"Extracting {count} games")
-            self.header_dest = CTkLabel(head, text=str(self.plan.destination), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9), anchor="e")
+            self.header_dest = CTkLabel(head, text=str(self.plan.destination), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16), anchor="e")
             self.header_dest.grid(row=0, column=2, sticky="e")
 
     def _table(self):
@@ -151,11 +151,11 @@ class BatchExtractWindow(ctk.CTkToplevel):
         footer_container.columnconfigure(1, weight=0)
 
         self.cancel_btn = CTkButton(footer_container, text="STOP RUN", command=self._stop,
-            fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=TEXT, font=("TkDefaultFont", 9, "bold"), height=32)
+            fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=TEXT, font=("TkDefaultFont", 16, "bold"), height=40)
         self.cancel_btn.grid(row=0, column=0, sticky="w", padx=(12, 0))
 
         self.close_btn = CTkButton(footer_container, text="CLOSE", command=self._on_close,
-            fg_color=PANEL3, hover_color=PANEL2, text_color=TEXT, font=("TkDefaultFont", 9, "bold"), height=32)
+            fg_color=PANEL3, hover_color=PANEL2, text_color=TEXT, font=("TkDefaultFont", 16, "bold"), height=40)
         self.close_btn.grid(row=0, column=1, sticky="e")
 
         self.progress_frame = CTkFrame(footer_container, fg_color=BG)
@@ -166,13 +166,13 @@ class BatchExtractWindow(ctk.CTkToplevel):
         self.bar.pack(fill="x", padx=0, pady=(0, 4))
         self.bar.set(0)
 
-        self.remaining = CTkLabel(self.progress_frame, text="0 of 0 done - 0 remaining", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9))
+        self.remaining = CTkLabel(self.progress_frame, text="0 of 0 done - 0 remaining", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 16))
         self.remaining.pack(anchor="w", padx=0, pady=(0, 4))
 
-        self.metrics = CTkLabel(self.progress_frame, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9))
+        self.metrics = CTkLabel(self.progress_frame, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 16))
         self.metrics.pack(anchor="w", padx=0, pady=(0, 0))
 
-        self.summary = CTkLabel(self.progress_frame, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 9), justify="left")
+        self.summary = CTkLabel(self.progress_frame, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 16), justify="left")
         self.summary.pack(anchor="w", padx=0, pady=(4, 0))
 
     # ------------------------------------------------------------------ behaviour
@@ -317,3 +317,6 @@ def run_batch_window(master, plan=None, logger=None, password="", on_finished=No
     if not scanning:
         window.start()
     return window
+
+
+

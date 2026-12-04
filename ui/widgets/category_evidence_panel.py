@@ -1,4 +1,4 @@
-"""The category evidence panel on the Review screen — shows why Steam suggested
+"""The category evidence panel on the Review screen â€” shows why Steam suggested
 a particular category, what terms fired, and how runners-up scored.
 
 Rendered against `decision.suggested_category`, never `decision.category`: a remembered
@@ -18,13 +18,13 @@ from core.constants import CategoryEvidence
 class CategoryEvidencePanel(ctk.CTkFrame):
     def __init__(self, parent, **kw):
         super().__init__(parent, fg_color=PANEL, **kw)
-        self.heading = CTkLabel(self, text="WHY THIS CATEGORY", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold"), anchor="w")
+        self.heading = CTkLabel(self, text="WHY THIS CATEGORY", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 16, "bold"), anchor="w")
         self.heading.pack(anchor="w", padx=14, pady=(10, 4))
         self.body = CTkFrame(self, fg_color=PANEL)
         self.body.pack(fill="x", padx=14, pady=(0, 6))
 
     def _line(self, text, fg=TEXT, bold=False, pady=0):
-        CTkLabel(self.body, text=text, fg_color=PANEL, text_color=fg, font=("TkDefaultFont", 9, "bold" if bold else "normal"), justify="left", anchor="w").pack(fill="x", pady=pady)
+        CTkLabel(self.body, text=text, fg_color=PANEL, text_color=fg, font=("TkDefaultFont", 12, "bold" if bold else "normal"), justify="left", anchor="w").pack(fill="x", pady=pady)
 
     def show(self, decision, genres=()):
         for w in self.body.winfo_children():
@@ -35,7 +35,7 @@ class CategoryEvidencePanel(ctk.CTkFrame):
         if not isinstance(evidence, CategoryEvidence):
             self._line("No category reasoning was recorded for this game.", fg=MUTED)
             return
-        self._line(f"{suggested or evidence.chosen}  ·  {self._reason(evidence, genres)}", bold=True)
+        self._line(f"{suggested or evidence.chosen}  Â·  {self._reason(evidence, genres)}", bold=True)
         if suggested and remembered and remembered != suggested:
             self._line(f"Remembered as {remembered} instead. The suggestion is recomputed from this game, and the remembered value is what an earlier decision stored.", fg=ORANGE, pady=(2, 0))
         if evidence.runners_up:
@@ -60,3 +60,6 @@ class CategoryEvidencePanel(ctk.CTkFrame):
             return f"won on {evidence.basis}"
         where = "in the description" if evidence.basis == "description" else "in the tags or Steam categories"
         return "matched " + ", ".join(f'"{term}"' for term in evidence.terms) + " " + where
+
+
+

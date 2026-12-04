@@ -23,7 +23,7 @@ from .artwork_view import ArtworkView
 from .done_view import DoneView
 
 
-# 2026-11-24: fixed bugs left by the CustomTkinter migration — diagnostics text scrollbar was wired to an
+# 2026-11-24: fixed bugs left by the CustomTkinter migration â€” diagnostics text scrollbar was wired to an
 
 
 
@@ -108,7 +108,7 @@ class MainWindow:
             return
         if self.busy and self.started_at:
             e = int(time.monotonic() - self.started_at)
-            self.runtime.configure(text=f"RUNNING  •  {e // 60:02d}:{e % 60:02d}")
+            self.runtime.configure(text=f"RUNNING  â€¢  {e // 60:02d}:{e % 60:02d}")
             if self.current == "scan":
                 self.views["scan"].set_elapsed(f"{e // 60:02d}:{e % 60:02d}")
         self.timer_id = self.root.after(500, self._tick)
@@ -120,7 +120,7 @@ class MainWindow:
         outer.rowconfigure(2, weight=1)
         head = CTkFrame(outer, fg_color=BG)
         head.grid(row=0, column=0, sticky="ew")
-        CTkLabel(head, text=APP_NAME.upper(), fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold")).pack(side="left")
+        CTkLabel(head, text=APP_NAME.upper(), fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 16, "bold")).pack(side="left")
         nav = panel(outer)
         nav.grid(row=1, column=0, sticky="ew", pady=(4, 6))
         self.nav_buttons = {}
@@ -128,13 +128,13 @@ class MainWindow:
             # Navigation tabs - clickable, keyboard accessible, with clear active state.
             # Numbering removed: workflow is non-linear (users jump back to Scan from Review, etc.)
             b = CTkButton(nav, text=label, fg_color=PANEL2, text_color=MUTED, hover_color=PANEL3,
-                font=("TkDefaultFont", 9, "bold"), height=34, cursor="hand2")
+                font=("TkDefaultFont", 16, "bold"), height=34, cursor="hand2")
             b.pack(side="left", padx=(22, 2), pady=4)
             b.configure(command=lambda k=key: self._nav(k))
             b.bind("<Return>", lambda e, k=key: self._nav(k))
             b.bind("<KP_Enter>", lambda e, k=key: self._nav(k))
             self.nav_buttons[key] = b
-        self.nav_summary = CTkLabel(nav, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9, "bold"), anchor="e")
+        self.nav_summary = CTkLabel(nav, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16, "bold"), anchor="e")
         self.nav_summary.pack(side="right", padx=14)
         self.body = CTkFrame(outer, fg_color=BG)
         self.body.grid(row=2, column=0, sticky="nsew")
@@ -160,26 +160,26 @@ class MainWindow:
             config=self.config)
         foot = CTkFrame(outer, fg_color=BG)
         foot.grid(row=3, column=0, sticky="ew", pady=(4, 0))
-        self.status = CTkLabel(foot, text="Ready — configure options and scan your Games directory.", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9), anchor="w")
+        self.status = CTkLabel(foot, text="Ready â€” configure options and scan your Games directory.", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 16), anchor="w")
         self.status.pack(side="left", fill="x", expand=True)
         self.setup_btn = CTkButton(foot, text="Setup", command=self.open_setup, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32, width=80)
+            font=("TkDefaultFont", 16), hover_color=PANEL3, height=32, width=80)
         self.setup_btn.pack(side="right", padx=(0, 6))
         tooltip(self.setup_btn, "Set up game library, app folder, and extract folder")
         self._pulse_setup_btn()
         self.regen_btn = CTkButton(foot, text="Regenerate HTML", command=self.regenerate_html, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32)
+            font=("TkDefaultFont", 16), hover_color=PANEL3, height=40)
         self.regen_btn.pack(side="right", padx=(6, 0))
         tooltip(self.regen_btn, "Rewrite Game Library.html from the current library without scanning")
         health_btn = CTkButton(foot, text="System Health", command=self.health, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32)
+            font=("TkDefaultFont", 16), hover_color=PANEL3, height=40)
         health_btn.pack(side="right", padx=(6, 0))
         tooltip(health_btn, "Check configuration and environment")
         diag_btn = CTkButton(foot, text="Diagnostics", command=self.diagnostics, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32)
+            font=("TkDefaultFont", 16), hover_color=PANEL3, height=40)
         diag_btn.pack(side="right", padx=(6, 0))
         tooltip(diag_btn, "Full diagnostic report for troubleshooting")
-        self.runtime = CTkLabel(foot, text="READY", fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold"), anchor="w")
+        self.runtime = CTkLabel(foot, text="READY", fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 16, "bold"), anchor="w")
         self.runtime.pack(side="right", padx=(0, 6))
         self.show("scan")
 
@@ -274,7 +274,7 @@ class MainWindow:
         reset the Organize panel's stage timeline and recompute the plan, discarding the live progress the
         user is watching."""
         if self.busy and key != self.current:
-            self.status.configure(text=f"A run is in progress — finish or cancel it before switching screens (currently on {self.current})")
+            self.status.configure(text=f"A run is in progress â€” finish or cancel it before switching screens (currently on {self.current})")
             return
         self.show(key)
 
@@ -321,7 +321,7 @@ class MainWindow:
             return
         verified = sum(1 for a in archives if a.steam.found)
         accepted = sum(1 for a in archives if a.decision.accepted)
-        self.nav_summary.configure(text=f"{len(archives)} archives  •  {verified} verified  •  {accepted} ready to organize")
+        self.nav_summary.configure(text=f"{len(archives)} archives  â€¢  {verified} verified  â€¢  {accepted} ready to organize")
 
     def _start(self, text):
         # The scan button must be disabled while a run is in flight, otherwise a second press starts
@@ -333,7 +333,7 @@ class MainWindow:
         self.views["scan"].cancel_btn.configure(state="normal")
         self.views["scan"].scan_btn.configure(state="disabled")
         self.status.configure(text=text)
-        self.runtime.configure(text="RUNNING  •  00:00")
+        self.runtime.configure(text="RUNNING  â€¢  00:00")
 
     def _end(self, text):
         self.busy = False
@@ -360,7 +360,7 @@ class MainWindow:
         self.busy = True
         self.started_at = time.monotonic()
         self.status.configure(text=text)
-        self.runtime.configure(text="RUNNING  •  00:00")
+        self.runtime.configure(text="RUNNING  â€¢  00:00")
 
     def cancel_run(self):
         if not self.busy:
@@ -370,15 +370,15 @@ class MainWindow:
         self.views["review"].cancel_lookup()
         # Update whichever screen is actually being watched. The cancel button used to live only on Scan, so a
         # cancel raised from Organize updated a label nobody could see.
-        message = "Cancel requested — stopping safely…"
+        message = "Cancel requested â€” stopping safelyâ€¦"
         if self.current == "scan":
             self.views["scan"].current.configure(text=message)
         if self.current == "organize":
             label = getattr(self.views["organize"], "detail_label", None)
             if label is not None:
                 label.configure(text=message, fg=ORANGE)
-        self.status.configure(text="Cancel requested — no further files will be moved")
-        self.runtime.configure(text="STOPPING  •  00:00")
+        self.status.configure(text="Cancel requested â€” no further files will be moved")
+        self.runtime.configure(text="STOPPING  â€¢  00:00")
 
     def scan(self):
         if self.closing or self.busy:
@@ -393,7 +393,7 @@ class MainWindow:
         # what the next run will actually do, and turning it off survives a restart.
         self.config.convert_archives = bool(self.views["scan"].convert_var.get())
         self.views["scan"].begin_scan()
-        self._start("Scanning Games…")
+        self._start("Scanning Gamesâ€¦")
         self.show("scan")
         # Honor the SCAN MODE dropdown: "New Only" skips archives already managed
         # (have Steam link files beside them) so a re-scan of a 300+ game library
@@ -435,14 +435,14 @@ class MainWindow:
         # lookups before returning the result). Nothing is left running, so clear the busy state and
         # auto-advance to Review now that all archives are matched. Previously the user was left on the
         # Scan screen with no Continue button and no way to proceed.
-        self._end(f"Scan complete  •  {len(result.archives)} archives")
+        self._end(f"Scan complete  â€¢  {len(result.archives)} archives")
         self.views["review"].load(result.archives, download_artwork=self.views["scan"].art_var.get())
-        self.status.configure(text=f"Scan complete  •  {len(result.archives)} archives")
+        self.status.configure(text=f"Scan complete  â€¢  {len(result.archives)} archives")
         self.views["scan"].verification_done(result.archives)
 
     def verification_done(self, archives):
         if not self.closing:
-            self._end(f"Verification complete  •  {len(archives)} archives reviewed")
+            self._end(f"Verification complete  â€¢  {len(archives)} archives reviewed")
             self.show("review")
 
     def verification_progress(self, index, total, archive, steam_match, artwork=None, asset_event=None):
@@ -452,7 +452,7 @@ class MainWindow:
         if asset_event is not None:
             self.views["scan"].artwork_update(index, total, archive, asset_event)
             return
-        self.status.configure(text=f"Verifying {index} of {total}  •  {archive.display_name}")
+        self.status.configure(text=f"Verifying {index} of {total}  â€¢  {archive.display_name}")
         self.views["scan"].verification_update(index, total, archive, steam_match)
         self._update_nav_summary()
 
@@ -463,7 +463,7 @@ class MainWindow:
         if self.closing:
             return
         operation = event.payload.get("operation", "operation")
-        self._end(f"{operation.capitalize()} failed — see Diagnostics for details")
+        self._end(f"{operation.capitalize()} failed â€” see Diagnostics for details")
         if operation == "organize":
             self.views["organize"].run_ended()
             self.views["organize"].refresh()
@@ -478,7 +478,7 @@ class MainWindow:
         if self.closing:
             return
         operation = event.payload.get("operation", "operation")
-        self._end(f"{operation.capitalize()} cancelled — no further files were moved")
+        self._end(f"{operation.capitalize()} cancelled â€” no further files were moved")
         if operation == "organize":
             self.views["organize"].run_ended()
             self.views["organize"].refresh()
@@ -486,7 +486,7 @@ class MainWindow:
 
     def finish(self, archives):
         self.run_archives = list(archives)
-        self._end(f"Organization complete  •  {len(archives)} accepted")
+        self._end(f"Organization complete  â€¢  {len(archives)} accepted")
         self.views["artwork"].show(archives)
         self.show("artwork")
 
@@ -501,7 +501,7 @@ class MainWindow:
             return
         if not messagebox.askyesno("Undo Organization", "Move the most recent organized archives back to their original locations?", parent=self.root):
             return
-        self._start("Undoing last organization…")
+        self._start("Undoing last organizationâ€¦")
         self.controller.undo_last(self.config.library_root, self.undo_done)
 
     def undo_done(self, result):
@@ -510,7 +510,7 @@ class MainWindow:
         # Both numbers, because the second is the one the user cannot check: the archives are back in the
         # folder they came from and visible, while N game folders being removed is a deletion this app made
         # on its own and has to say out loud.
-        self._end(f"Undo complete  •  {moved} archive(s) restored  •  {pruned} game folder(s) removed")
+        self._end(f"Undo complete  â€¢  {moved} archive(s) restored  â€¢  {pruned} game folder(s) removed")
         self.show("scan")
 
     def regenerate_html(self):
@@ -527,9 +527,9 @@ class MainWindow:
             return
         self.busy = True
         self.started_at = time.monotonic()
-        self.views["scan"].current.configure(text="Regenerating catalog…")
-        self.status.configure(text="Regenerating catalog…")
-        self.runtime.configure(text="RUNNING  •  00:00")
+        self.views["scan"].current.configure(text="Regenerating catalogâ€¦")
+        self.status.configure(text="Regenerating catalogâ€¦")
+        self.runtime.configure(text="RUNNING  â€¢  00:00")
         try:
             self.regen_btn.configure(state="disabled")
         except (AttributeError, tk.TclError):
@@ -609,3 +609,6 @@ class MainWindow:
         text.insert("1.0", d.health_text())
         text.configure(state="disabled")
         CTkButton(w, text="Close", command=w.destroy, fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT).pack(anchor="e", padx=18, pady=(0, 12))
+
+
+

@@ -1,4 +1,4 @@
-"""A single game card in the Review list — shows category, Steam match status,
+"""A single game card in the Review list â€” shows category, Steam match status,
 category badge, confidence pill, and category decision. Clicking toggles selection
 and triggers an accept/skip review on the parent screen."""
 
@@ -35,21 +35,21 @@ class GameCard(ctk.CTkFrame):
         self._strip.pack(anchor="w", fill="x", pady=(0, 4))
         top = CTkFrame(self, fg_color=PANEL)
         top.pack(fill="x")
-        self.title = CTkLabel(top, text=(archive.steam.name or archive.display_name), fg_color=PANEL, text_color=TEXT, anchor="w", justify="left", wraplength=260, font=("TkDefaultFont", 10, "bold"))
+        self.title = CTkLabel(top, text=(archive.steam.name or archive.display_name), fg_color=PANEL, text_color=TEXT, anchor="w", justify="left", wraplength=260, font=("TkDefaultFont", 16, "bold"))
         self.title.pack(side="left", fill="x", expand=True)
-        self.badge = CTkLabel(top, text="NEW", fg_color=ACCENT, text_color="white", font=("TkDefaultFont", 8, "bold"), padx=6, pady=3)
+        self.badge = CTkLabel(top, text="NEW", fg_color=ACCENT, text_color="white", font=("TkDefaultFont", 12, "bold"), padx=6, pady=3)
         self.badge._fixed_bg = True
         self.badge.pack(side="right")
         # How sure the match is, as a pill rather than a word in the meta line. It used to be there as text -
         # "Medium confidence" in the same grey as the file extension beside it - so a match the app itself was
         # unsure of looked exactly as settled as one it was sure of, and the only way to notice was to read the
         # small print. Amber next to green is the whole point of showing it.
-        self.conf = CTkLabel(top, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8, "bold"), padx=6, pady=3)
+        self.conf = CTkLabel(top, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 12, "bold"), padx=6, pady=3)
         self.conf._fixed_bg = True
         self.conf.pack(side="right", padx=(0, 6))
-        self.status = CTkLabel(self, text="Steam match pending", fg_color=PANEL, text_color=MUTED, anchor="w", font=("TkDefaultFont", 9))
+        self.status = CTkLabel(self, text="Steam match pending", fg_color=PANEL, text_color=MUTED, anchor="w", font=("TkDefaultFont", 16))
         self.status.pack(fill="x", pady=(6, 0))
-        self.meta = CTkLabel(self, text=archive.extension.upper().lstrip(".") + "  •  " + archive.path.name, fg_color=PANEL, text_color=MUTED, anchor="w", font=("TkDefaultFont", 8))
+        self.meta = CTkLabel(self, text=archive.extension.upper().lstrip(".") + "  â€¢  " + archive.path.name, fg_color=PANEL, text_color=MUTED, anchor="w", font=("TkDefaultFont", 16))
         self.meta.pack(fill="x", pady=(4, 0))
         self._overlay = None
         self._make_overlay()
@@ -60,7 +60,7 @@ class GameCard(ctk.CTkFrame):
     def _make_overlay(self):
         """Hover overlay showing genre and release date metadata, matching the HTML catalog's .card-hover.
         Shown on mouse-enter / mouse-leave; hidden by default."""
-        self._overlay = CTkLabel(self, fg_color=PANEL3, text_color=TEXT, font=("TkDefaultFont", 8), justify="left", anchor="w", padx=8, pady=6, corner_radius=0)
+        self._overlay = CTkLabel(self, fg_color=PANEL3, text_color=TEXT, font=("TkDefaultFont", 16), justify="left", anchor="w", padx=8, pady=6, corner_radius=0)
         self._overlay.pack_forget()
         self.bind("<Enter>", self._on_enter, add="+")
         self.bind("<Leave>", self._on_leave, add="+")
@@ -80,7 +80,7 @@ class GameCard(ctk.CTkFrame):
         selection change never leaves a stale strip behind.
 
         Two children carry a semantic colour that must survive a hover or
-        selection change — the badge and the confidence pill — so they are marked
+        selection change â€” the badge and the confidence pill â€” so they are marked
         _fixed_bg and skipped, which keeps their green/amber/accent fills intact
         instead of painting them the card's panel colour."""
         if getattr(widget, "_fixed_bg", False):
@@ -155,14 +155,14 @@ class GameCard(ctk.CTkFrame):
         self._stop_badge_pulse()
         if s.found:
             self.title.configure(text=s.name or self.archive.display_name)
-            self.status.configure(text=f"✓  {s.name}  •  AppID {s.appid}", text_color=GREEN)
+            self.status.configure(text=f"âœ“  {s.name}  â€¢  AppID {s.appid}", text_color=GREEN)
             self.badge.configure(text="MATCHED", fg_color=GREEN, text_color="#071b12")
             self._show_confidence(s)
         else:
             self.status.configure(text="!  Steam match not found", text_color=ORANGE if s.reason else MUTED)
             self.badge.configure(text="REVIEW", fg_color=ORANGE, text_color="#211505")
         if self.archive.decision.skipped:
-            self.status.configure(text="↷  Skipped — archive will remain untouched", text_color=MUTED)
+            self.status.configure(text="â†·  Skipped â€” archive will remain untouched", text_color=MUTED)
             self.badge.configure(text="SKIPPED", fg_color=PANEL3, text_color=MUTED)
             # _show_confidence ran a line ago, inside the `if s.found` branch, and this branch runs after it,
             # so a skipped archive that had matched Steam was left showing SKIPPED beside an amber "Medium
@@ -171,8 +171,8 @@ class GameCard(ctk.CTkFrame):
             # fill paints a warning badge-shaped hole next to the badge. Reset to the construction values.
             self.conf.configure(text="", fg_color=PANEL, text_color=MUTED)
         elif s.found:
-            edited = " • edited" if self.archive.decision.changed_from_suggestion else ""
-            self.meta.configure(text=f"{self.archive.decision.category}{edited}  •  {self.archive.path.name}", text_color=CYAN if edited else MUTED)
+            edited = " â€¢ edited" if self.archive.decision.changed_from_suggestion else ""
+            self.meta.configure(text=f"{self.archive.decision.category}{edited}  â€¢  {self.archive.path.name}", text_color=CYAN if edited else MUTED)
         elif not self.archive.decision.skipped:
             # Badge pulse for unreviewed cards: a subtle breathing animation
             # that draws attention to archives needing a decision.
@@ -195,3 +195,6 @@ class GameCard(ctk.CTkFrame):
             self.conf.configure(text=text, fg_color=GREEN, text_color="#071b12")
         else:
             self.conf.configure(text=text, fg_color=ORANGE, text_color="#211505")
+
+
+

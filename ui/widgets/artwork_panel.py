@@ -1,4 +1,4 @@
-"""Artwork panel on the Review screen — shows the matched game's Steam artwork
+"""Artwork panel on the Review screen â€” shows the matched game's Steam artwork
 (primary hero/grid logo/icon) with fallback to placeholder text."""
 
 from __future__ import annotations
@@ -14,9 +14,9 @@ class ArtworkPanel(ctk.CTkFrame):
     def __init__(self, parent):
         super().__init__(parent, fg_color=PANEL2, border_color=BORDER, border_width=1)
         self.photo = None
-        self.label = CTkLabel(self, text="ARTWORK", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 10, "bold"), justify="center")
+        self.label = CTkLabel(self, text="ARTWORK", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 16, "bold"), justify="center")
         self.label.pack(expand=True, padx=4, pady=4)
-        self.configure(height=200)
+        self.configure(height=300)
 
     def show(self, result):
         if not result:
@@ -100,7 +100,7 @@ class ArtworkPanel(ctk.CTkFrame):
         Every candidate was readable and every decoder was tried and failed, so the cause is the toolchain,
         not the file.
 
-        The result.reason field describes where the artwork came from ("Cache hit", "Downloaded from …"),
+        The result.reason field describes where the artwork came from ("Cache hit", "Downloaded from â€¦"),
         not why it cannot be displayed, so it is deliberately not returned here: a cached JPEG that Pillow
         cannot decode would otherwise show "Cache hit" as its error text.
         """
@@ -112,3 +112,6 @@ class ArtworkPanel(ctk.CTkFrame):
 
     def _is_portrait(self, path):
         return image_shape(path) is True
+
+
+

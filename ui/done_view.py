@@ -48,7 +48,7 @@ def _saved_label(note):
 
     Positive deltas show as 'saved', negative ones as 'expanded by' (an archive that
     grew is worth flagging rather than hiding), and a zero or no-data conversion
-    yields nothing — inventing a number there would be worse than silence.
+    yields nothing â€” inventing a number there would be worse than silence.
     """
     saved = _saved_bytes(note)
     before = int(getattr(note, "source_size", 0) or 0)
@@ -89,9 +89,9 @@ class DoneView(ctk.CTkFrame):
         self.config = config
         self.columnconfigure(0, weight=1)
         self.rowconfigure(3, weight=1)
-        CTkLabel(self, text="DONE", fg_color=PANEL, text_color=GREEN, font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="w")
-        CTkLabel(self, text="Run complete", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 24, "bold")).grid(row=1, column=0, sticky="nw")
-        self.summary = CTkLabel(self, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 10), anchor="w")
+        CTkLabel(self, text="DONE", fg_color=PANEL, text_color=GREEN, font=("TkDefaultFont", 16, "bold")).grid(row=0, column=0, sticky="w")
+        CTkLabel(self, text="Run complete", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 26, "bold")).grid(row=1, column=0, sticky="nw")
+        self.summary = CTkLabel(self, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 16), anchor="w")
         self.summary.grid(row=2, column=0, sticky="w", padx=14, pady=(10, 0))
 
         # Facts rail: undo count, library root, free space.
@@ -107,13 +107,13 @@ class DoneView(ctk.CTkFrame):
             ("free", "Free space:"),
         ]):
             ct = col * 2
-            CTkLabel(facts, text=label_text.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9, "bold")).grid(row=0, column=ct, sticky="w", padx=(14, 6))
-            val = CTkLabel(facts, text="—", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 9), anchor="w")
+            CTkLabel(facts, text=label_text.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16, "bold")).grid(row=0, column=ct, sticky="w", padx=(14, 6))
+            val = CTkLabel(facts, text="â€”", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 16), anchor="w")
             val.grid(row=0, column=ct + 1, sticky="w", padx=(0, 14))
             self.facts[key] = val
 
         # Results list: one row per archive with its conversion badge.
-        self.result_list = CTkTextbox(self, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 9), corner_radius=6, border_width=0, height=200)
+        self.result_list = CTkTextbox(self, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 16), corner_radius=6, border_width=0, height=300)
         self.result_list.grid(row=4, column=0, sticky="nsew", padx=14, pady=(0, 8))
         self.result_list.configure(state="disabled")
 
@@ -123,14 +123,14 @@ class DoneView(ctk.CTkFrame):
         actions.columnconfigure(0, weight=1)
 
         self.undo_btn = CTkButton(actions, text="Undo Organization", command=self._undo, fg_color=DANGER, text_color=DANGER_TEXT,
-            font=("TkDefaultFont", 9, "bold"), hover_color=DANGER_HOVER, height=32, width=120, state="disabled", cursor="hand2")
+            font=("TkDefaultFont", 16, "bold"), hover_color=DANGER_HOVER, height=32, width=120, state="disabled", cursor="hand2")
         self.undo_btn.pack(side="left", padx=(0, 8))
 
         CTkButton(actions, text="Open Library", command=self._open_library, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32, width=100, cursor="hand2").pack(side="left", padx=(0, 8))
+            font=("TkDefaultFont", 16), hover_color=PANEL3, height=32, width=100, cursor="hand2").pack(side="left", padx=(0, 8))
 
         CTkButton(actions, text="Scan Again", command=self.on_scan, fg_color=ACCENT_HI, text_color=TEXT,
-            font=("TkDefaultFont", 9), hover_color=ACCENT_HOVER, height=32, width=100, cursor="hand2").pack(side="left", padx=(0, 8))
+            font=("TkDefaultFont", 16), hover_color=ACCENT_HOVER, height=32, width=100, cursor="hand2").pack(side="left", padx=(0, 8))
 
     def show(self, games):
         """Render the done summary: per-archive conversion results with badges, plus the facts rail."""
@@ -149,7 +149,7 @@ class DoneView(ctk.CTkFrame):
                 artwork_count += len(artwork.files())
 
         lines = [
-            f"Run complete — {total} game(s) organized: {converted} converted, {rebuilt} rebuilt, {skipped} skipped, {not_needed} already correct",
+            f"Run complete â€” {total} game(s) organized: {converted} converted, {rebuilt} rebuilt, {skipped} skipped, {not_needed} already correct",
             f"{failed} failed, {artwork_count} artwork file(s) copied.",
             "",
         ]
@@ -160,7 +160,7 @@ class DoneView(ctk.CTkFrame):
             label, color = badge_for(status)
             name = getattr(game, "display_name", None) or str(game.path.name)
             saved = _saved_label(note) if note else ""
-            line = f"{name}  •  {label}" + (f"  —  {saved}" if saved else "")
+            line = f"{name}  â€¢  {label}" + (f"  â€”  {saved}" if saved else "")
             lines.append(line)
         self.result_list.configure(state="normal")
         self.result_list.delete("1.0", "end")
@@ -185,10 +185,10 @@ class DoneView(ctk.CTkFrame):
             try:
                 self.facts["free"].configure(text=human_size(shutil.disk_usage(str(library_root)).free))
             except Exception:
-                self.facts["free"].configure(text="—")
+                self.facts["free"].configure(text="â€”")
         else:
-            self.facts["where"].configure(text="—")
-            self.facts["free"].configure(text="—")
+            self.facts["where"].configure(text="â€”")
+            self.facts["free"].configure(text="â€”")
 
     def _undo(self):
         if self.on_undo is not None:
@@ -197,3 +197,7 @@ class DoneView(ctk.CTkFrame):
     def _open_library(self):
         if self.on_open_library is not None:
             self.on_open_library()
+
+
+
+

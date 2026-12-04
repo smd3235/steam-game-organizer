@@ -33,7 +33,7 @@ from .palette import (
     ACCENT, ACCENT_HI, ACCENT_HOVER, BG, BORDER, CHART_COLORS, CYAN, DANGER,
     DANGER_HOVER, DANGER_TEXT, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2,
     PANEL3, PILL_KINDS, PINK, RED, SKY, TEXT)
-# PhaseTimeline extracted to ui/phase_timeline.py — see that module for its definition.
+# PhaseTimeline extracted to ui/phase_timeline.py â€” see that module for its definition.
 # Imported after pill (below) to avoid a circular import: phase_timeline imports pill from theme.
 
 __all__ = [
@@ -149,14 +149,14 @@ def radio(parent, text, value, variable, command=None, padx=8):
     """Radio button widget with consistent styling."""
     return CTkRadioButton(parent, text=text, value=value, variable=variable, fg_color=PANEL,
         text_color=TEXT, hover_color=ACCENT_HOVER, border_color=BORDER,
-        font=("TkDefaultFont", 9, "bold"), padx=padx, pady=5, command=command)
+        font=("TkDefaultFont", 16, "bold"), padx=padx, pady=5, command=command)
 
 
 def pill(parent, text, kind="accent"):
     """Pill-shaped label matching the HTML catalog's data-tip callout."""
     bg, fg = PILL_KINDS.get(kind, PILL_KINDS["accent"])
     return CTkLabel(parent, text=text, fg_color=bg, text_color=fg, corner_radius=12,
-                    font=("TkDefaultFont", 9, "bold"), padx=9, pady=4)
+                    font=("TkDefaultFont", 16, "bold"), padx=9, pady=4)
 
 
 def wheel_step(event):
@@ -237,7 +237,7 @@ class Sparkline(ctk.CTkCanvas):
         if self.fill:
             self.create_polygon(0, h, *points, w, h, fill=self.fill, stipple="gray25", outline="")
         self.create_line(*points, fill=self.fg, width=2, smooth=True)
-        self.create_text(4, 4, anchor="nw", text=f"peak {human_size(peak)}/s", fill=MUTED, font=("TkDefaultFont", 8))
+        self.create_text(4, 4, anchor="nw", text=f"peak {human_size(peak)}/s", fill=MUTED, font=("TkDefaultFont", 16))
 
 
 class ActivityFeed:
@@ -366,7 +366,7 @@ class Tooltip:
             self.tip.overrideredirect(True)
             self.tip.configure(fg_color=ACCENT_HI)
             label = ctk.CTkLabel(self.tip, text=self.text, fg_color=ACCENT_HI, text_color="white",
-                                  font=("TkDefaultFont", 9, "bold"), padx=8, pady=4)
+                                  font=("TkDefaultFont", 16, "bold"), padx=8, pady=4)
             label.pack()
         except tk.TclError:
             self.tip = None
@@ -417,3 +417,6 @@ def center_window(window, width=None, height=None):
 def tooltip(widget, text):
     """Attach a hover tooltip to a widget."""
     return Tooltip(widget, text)
+
+
+

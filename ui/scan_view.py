@@ -23,14 +23,14 @@ from .custom_theme import CTkEntry, CTkFrame, CTkLabel, CTkButton, CTkTextbox, C
 from .phase_timeline import PhaseTimeline
 from .theme import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ACCENT, RED, ENTRY_BG, GREEN, ORANGE
 
-# 2026-11-20: Bandit B310 — validate URL scheme before urlopen to prevent
+# 2026-11-20: Bandit B310 â€” validate URL scheme before urlopen to prevent
 # file:// or custom scheme attacks. The SteamGridDB URL is hardcoded https,
 # but bandit cannot statically confirm this.
 def _safe_urlopen(req, timeout=12):
     parsed = urlparse(req.full_url)
     if parsed.scheme not in ("http", "https"):
         raise ValueError(f"Unsafe URL scheme: {parsed.scheme}")
-    return urlopen(req, timeout=timeout)  # nosec B310 — scheme validated above
+    return urlopen(req, timeout=timeout)  # nosec B310 â€” scheme validated above
 
 # Every phase a scan runs through, in order. Shown as a live timeline so the user can always see which step
 # is running, which already finished, and which were skipped (Preview Only). Verification is included because
@@ -90,49 +90,49 @@ class ScanView(ctk.CTkFrame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(4, weight=1)
 
-        # ── Header ──────────────────────────────────────────────────────────
+        # â”€â”€ Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         header = CTkFrame(self, fg_color=PANEL, corner_radius=8)
         header.grid(row=0, column=0, sticky="ew", padx=16, pady=(16, 8))
         header.columnconfigure(1, weight=1)
         CTkLabel(header, text="STEAM GAME ORGANIZER", fg_color=PANEL, text_color=ACCENT_HI,
-                 font=("TkDefaultFont", 10, "bold")).grid(row=0, column=0, padx=16, pady=(10, 2), sticky="w")
+                 font=("TkDefaultFont", 16, "bold")).grid(row=0, column=0, padx=16, pady=(10, 2), sticky="w")
         CTkLabel(header, text="Scan Library", fg_color=PANEL, text_color=TEXT,
-                 font=("TkDefaultFont", 20, "bold")).grid(row=1, column=0, padx=16, pady=(0, 4), sticky="w")
+                 font=("TkDefaultFont", 22, "bold")).grid(row=1, column=0, padx=16, pady=(0, 4), sticky="w")
         CTkLabel(header, text="Scan archives, match them to Steam, and prepare them for organization.",
-                 fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9)).grid(row=2, column=0, padx=16, pady=(0, 10), sticky="w")
+                 fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16)).grid(row=2, column=0, padx=16, pady=(0, 10), sticky="w")
 
-        # ── Configuration panel ─────────────────────────────────────────────
+        # â”€â”€ Configuration panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         cfg = panel(self)
         cfg.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 8))
         cfg.columnconfigure(1, weight=1)
 
         # Library folder
         CTkLabel(cfg, text="GAMES DIRECTORY", fg_color=PANEL, text_color=MUTED,
-                 font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, padx=14, pady=(10, 2), sticky="w")
+                 font=("TkDefaultFont", 16, "bold")).grid(row=0, column=0, padx=14, pady=(10, 2), sticky="w")
         self.lib_label = CTkLabel(cfg, text="Not set", fg_color=PANEL, text_color=TEXT,
-                                  font=("TkDefaultFont", 10))
+                                  font=("TkDefaultFont", 16))
         self.lib_label.grid(row=1, column=0, columnspan=3, padx=14, pady=(0, 4), sticky="w")
         CTkButton(cfg, text="Change Folder", command=self._on_change_folder,
                   fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                  font=("TkDefaultFont", 9), height=28).grid(row=1, column=2, padx=(8, 14), pady=(0, 4), sticky="e")
+                  font=("TkDefaultFont", 16), height=40).grid(row=1, column=2, padx=(8, 14), pady=(0, 4), sticky="e")
 
         # Scan mode + buttons
         mode_row = CTkFrame(cfg, fg_color=PANEL)
         mode_row.grid(row=2, column=0, columnspan=3, sticky="ew", padx=14, pady=(4, 10))
         mode_row.columnconfigure(1, weight=1)
         CTkLabel(mode_row, text="SCAN MODE", fg_color=PANEL, text_color=MUTED,
-                 font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="w")
+                 font=("TkDefaultFont", 16, "bold")).grid(row=0, column=0, sticky="w")
         self.mode_combo = ctk.CTkOptionMenu(mode_row, variable=self.mode_var,
                                             values=["New Only", "All Archives"],
                                             fg_color=PANEL2, button_color=PANEL3,
                                             button_hover_color=ACCENT_HOVER,
-                                            text_color=TEXT, font=("TkDefaultFont", 9),
+                                            text_color=TEXT, font=("TkDefaultFont", 16),
                                             width=140)
         self.mode_combo.grid(row=0, column=1, sticky="w", padx=(8, 0))
 
         self.scan_btn = CTkButton(mode_row, text="Start Scan", command=self.on_scan,
                                   fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color="white",
-                                  font=("TkDefaultFont", 10, "bold"), height=34, width=130)
+                                  font=("TkDefaultFont", 16, "bold"), height=34, width=130)
         self.scan_btn.grid(row=0, column=2, padx=(16, 0), sticky="e")
 
         # Convert Archives + Preview Only + Download Artwork
@@ -142,17 +142,17 @@ class ScanView(ctk.CTkFrame):
         self.convert_var.trace_add("write", self._on_convert_change)
         self.convert_cb = CTkCheckBox(opts_row, text="Convert ZIP/RAR to 7z", variable=self.convert_var,
                                       fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
-                                      font=("TkDefaultFont", 9))
+                                      font=("TkDefaultFont", 16))
         self.convert_cb.grid(row=0, column=0, sticky="w", padx=(0, 16))
         self.preview_var = ctk.BooleanVar(value=False)
         self.preview_cb = CTkCheckBox(opts_row, text="Preview Only", variable=self.preview_var,
                                       fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
-                                      font=("TkDefaultFont", 9))
+                                      font=("TkDefaultFont", 16))
         self.preview_cb.grid(row=0, column=1, sticky="w", padx=(0, 16))
         self.art_var = ctk.BooleanVar(value=True)
         self.art_cb = CTkCheckBox(opts_row, text="Download Artwork", variable=self.art_var,
                                   fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
-                                  font=("TkDefaultFont", 9))
+                                  font=("TkDefaultFont", 16))
         self.art_cb.grid(row=0, column=2, sticky="w")
 
         # API key (optional, for SteamGridDB artwork)
@@ -160,26 +160,26 @@ class ScanView(ctk.CTkFrame):
         api_row.grid(row=4, column=0, columnspan=3, sticky="ew", padx=14, pady=(0, 10))
         api_row.columnconfigure(1, weight=1)
         CTkLabel(api_row, text="STEAMGRIDDB API KEY (OPTIONAL)", fg_color=PANEL, text_color=MUTED,
-                 font=("TkDefaultFont", 8, "bold")).grid(row=0, column=0, sticky="w", pady=(4, 2))
+                 font=("TkDefaultFont", 12, "bold")).grid(row=0, column=0, sticky="w", pady=(4, 2))
         self.api_entry = CTkEntry(api_row, textvariable=self.api_var, fg_color=ENTRY_BG,
                                   text_color=TEXT, border_color=PANEL3,
-                                  font=("TkDefaultFont", 9), height=28)
+                                  font=("TkDefaultFont", 16), height=40)
         self.api_entry.grid(row=1, column=0, columnspan=2, sticky="ew", padx=(0, 8), pady=(0, 2))
         self.api_btn = CTkButton(api_row, text="Test", command=self.test_api,
                                  fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                                 font=("TkDefaultFont", 9), height=28, width=70)
+                                 font=("TkDefaultFont", 16), height=28, width=70)
         self.api_btn.grid(row=1, column=2, sticky="e", pady=(0, 2))
         self.api_status = CTkLabel(api_row, text="", fg_color=PANEL, text_color=MUTED,
-                                   font=("TkDefaultFont", 9))
+                                   font=("TkDefaultFont", 16))
         self.api_status.grid(row=2, column=0, columnspan=3, sticky="w", pady=(2, 4))
 
-        # ── Phases timeline ─────────────────────────────────────────────────
+        # â”€â”€ Phases timeline â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         CTkLabel(self, text="SCAN PHASES", fg_color=BG, text_color=MUTED,
-                 font=("TkDefaultFont", 9, "bold")).grid(row=2, column=0, sticky="w", padx=16, pady=(0, 4))
+                 font=("TkDefaultFont", 16, "bold")).grid(row=2, column=0, sticky="w", padx=16, pady=(0, 4))
         self.timeline = PhaseTimeline(self, SCAN_PHASES)
         self.timeline.grid(row=3, column=0, sticky="ew", padx=16, pady=(0, 8))
 
-        # ── Progress bar ────────────────────────────────────────────────────
+        # â”€â”€ Progress bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         prog = CTkFrame(self, fg_color=BG)
         prog.grid(row=4, column=0, sticky="ew", padx=16, pady=(0, 8))
         prog.columnconfigure(0, weight=1)
@@ -187,13 +187,13 @@ class ScanView(ctk.CTkFrame):
         self.progress.grid(row=0, column=0, sticky="ew", padx=(0, 8), pady=(6, 2))
         self.progress.set(0)
         self.stage_label = CTkLabel(prog, text="Idle", fg_color=BG, text_color=MUTED,
-                                    font=("TkDefaultFont", 9))
+                                    font=("TkDefaultFont", 16))
         self.stage_label.grid(row=1, column=0, sticky="w", pady=(0, 2))
         self.eta_label = CTkLabel(prog, text="", fg_color=BG, text_color=MUTED,
-                                  font=("TkDefaultFont", 9))
+                                  font=("TkDefaultFont", 16))
         self.eta_label.grid(row=1, column=1, sticky="e", pady=(0, 2))
 
-        # ── Body: activity feed left, stats right ───────────────────────────
+        # â”€â”€ Body: activity feed left, stats right â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         body = CTkFrame(self, fg_color=BG)
         body.grid(row=5, column=0, sticky="nsew", padx=16, pady=(0, 8))
         body.columnconfigure(0, weight=3)
@@ -209,10 +209,10 @@ class ScanView(ctk.CTkFrame):
         hdr.grid(row=0, column=0, sticky="ew", pady=(0, 4))
         hdr.columnconfigure(0, weight=1)
         CTkLabel(hdr, text="SCAN ACTIVITY", fg_color=PANEL, text_color=ACCENT_HI,
-                 font=("TkDefaultFont", 9, "bold")).pack(side="left", padx=10, pady=(6, 2))
-        CTkLabel(hdr, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9)).pack(side="right", padx=10, pady=(6, 2))
+                 font=("TkDefaultFont", 16, "bold")).pack(side="left", padx=10, pady=(6, 2))
+        CTkLabel(hdr, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16)).pack(side="right", padx=10, pady=(6, 2))
         self.activity = CTkTextbox(left, width=420, height=260, fg_color=ENTRY_BG, text_color=TEXT,
-                                   font=("TkDefaultFont", 9), corner_radius=6, border_width=0)
+                                   font=("TkDefaultFont", 16), corner_radius=6, border_width=0)
         self.activity.grid(row=1, column=0, sticky="nsew", padx=0, pady=(0, 0))
         self.activity.configure(state="disabled")
 
@@ -221,63 +221,63 @@ class ScanView(ctk.CTkFrame):
         right.grid(row=0, column=1, sticky="nsew", padx=(4, 0))
         right.columnconfigure(0, weight=1)
         CTkLabel(right, text="SCAN STATS", fg_color=PANEL, text_color=ACCENT_HI,
-                 font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, padx=14, pady=(12, 8), sticky="w")
+                 font=("TkDefaultFont", 16, "bold")).grid(row=0, column=0, padx=14, pady=(12, 8), sticky="w")
         self.stats_archives = CTkLabel(right, text="Archives found: 0", fg_color=PANEL, text_color=TEXT,
-                                       font=("TkDefaultFont", 11, "bold"))
+                                       font=("TkDefaultFont", 16, "bold"))
         self.stats_archives.grid(row=1, column=0, padx=14, pady=(0, 2), sticky="w")
         self.stats_matched = CTkLabel(right, text="Steam matched: 0", fg_color=PANEL, text_color=GREEN,
-                                      font=("TkDefaultFont", 11))
+                                      font=("TkDefaultFont", 16))
         self.stats_matched.grid(row=2, column=0, padx=14, pady=(0, 2), sticky="w")
         self.stats_unmatched = CTkLabel(right, text="No match: 0", fg_color=PANEL, text_color=ORANGE,
-                                        font=("TkDefaultFont", 11))
+                                        font=("TkDefaultFont", 16))
         self.stats_unmatched.grid(row=3, column=0, padx=14, pady=(0, 2), sticky="w")
         self.stats_match_rate = CTkLabel(right, text="Match rate: 0%", fg_color=PANEL, text_color=TEXT,
-                                         font=("TkDefaultFont", 11, "bold"))
+                                         font=("TkDefaultFont", 16, "bold"))
         self.stats_match_rate.grid(row=4, column=0, padx=14, pady=(0, 2), sticky="w")
         self.stats_category_count = CTkLabel(right, text="Categories: 0", fg_color=PANEL, text_color=TEXT,
-                                             font=("TkDefaultFont", 11))
+                                             font=("TkDefaultFont", 16))
         self.stats_category_count.grid(row=5, column=0, padx=14, pady=(0, 2), sticky="w")
         CTkFrame(right, fg_color=PANEL3, height=1).grid(row=6, column=0, sticky="ew", padx=14, pady=(8, 4))
         self.stats_eta = CTkLabel(right, text="Est. time: --", fg_color=PANEL, text_color=MUTED,
-                                  font=("TkDefaultFont", 10))
+                                  font=("TkDefaultFont", 16))
         self.stats_eta.grid(row=7, column=0, padx=14, pady=(0, 2), sticky="w")
         self.stats_elapsed = CTkLabel(right, text="Elapsed: --", fg_color=PANEL, text_color=MUTED,
-                                      font=("TkDefaultFont", 10))
+                                      font=("TkDefaultFont", 16))
         self.stats_elapsed.grid(row=8, column=0, padx=14, pady=(0, 12), sticky="w")
 
-        # ── Unmatched archives (collapsible) ────────────────────────────────
+        # â”€â”€ Unmatched archives (collapsible) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         self._unmatched_frame = CTkFrame(body, fg_color=PANEL, corner_radius=8)
         self._unmatched_frame.grid(row=1, column=0, columnspan=2, sticky="ew", padx=0, pady=(8, 0))
         self._unmatched_frame.columnconfigure(0, weight=1)
         self._unmatched_frame.grid_remove()  # Hidden until there are unmatched archives
         self._unmatched_header = CTkLabel(self._unmatched_frame, text="ARCHIVES WITHOUT STEAM MATCH",
                                           fg_color=PANEL, text_color=ORANGE,
-                                          font=("TkDefaultFont", 9, "bold"))
+                                          font=("TkDefaultFont", 16, "bold"))
         self._unmatched_header.grid(row=0, column=0, padx=14, pady=(8, 4), sticky="w")
         self._unmatched_list = CTkTextbox(self._unmatched_frame, width=600, height=120, fg_color=ENTRY_BG,
-                                          text_color=TEXT, font=("TkDefaultFont", 9), corner_radius=6, border_width=0)
+                                          text_color=TEXT, font=("TkDefaultFont", 16), corner_radius=6, border_width=0)
         self._unmatched_list.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 8))
         self._unmatched_list.configure(state="disabled")
 
-        # ── Runtime button row (hidden until scanning starts) ───────────────
+        # â”€â”€ Runtime button row (hidden until scanning starts) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         self._run_controls = CTkFrame(self, fg_color=BG)
         self._run_controls.grid(row=6, column=0, sticky="ew", padx=16, pady=(0, 8))
         self._run_controls.grid_remove()
         self.cancel_btn = CTkButton(self._run_controls, text="Cancel Scan", command=self.cancel_run,
                                     fg_color=RED, hover_color="#c0392b", text_color="white",
-                                    font=("TkDefaultFont", 9, "bold"), height=30)
+                                    font=("TkDefaultFont", 16, "bold"), height=44)
         self.cancel_btn.pack(side="left")
         # Continue to Review only appears after verification finishes (on_verification_done).
         self.continue_btn = CTkButton(self._run_controls, text="Continue to Review",
                                       command=self._continue_to_review,
                                       fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color=TEXT,
-                                      font=("TkDefaultFont", 9, "bold"), height=30)
+                                      font=("TkDefaultFont", 16, "bold"), height=44)
         self.continue_btn.pack(side="left", padx=(10, 0))
         self.continue_btn.pack_forget()
 
-        # ── Status line ─────────────────────────────────────────────────────
-        self.current = CTkLabel(self, text="Idle — ready to scan", fg_color=BG, text_color=TEXT,
-                                font=("TkDefaultFont", 9))
+        # â”€â”€ Status line â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        self.current = CTkLabel(self, text="Idle â€” ready to scan", fg_color=BG, text_color=TEXT,
+                                font=("TkDefaultFont", 16))
         self.current.grid(row=7, column=0, sticky="ew", padx=16, pady=(0, 12))
 
     # ------------------------------------------------------------------ behaviour
@@ -338,7 +338,7 @@ class ScanView(ctk.CTkFrame):
 
         # Reset UI
         self.progress.set(0)
-        self.stage_label.configure(text="Starting…", text_color=MUTED)
+        self.stage_label.configure(text="Startingâ€¦", text_color=MUTED)
         self.eta_label.configure(text="")
         self.stats_archives.configure(text="Archives found: 0")
         self.stats_matched.configure(text="Steam matched: 0")
@@ -347,7 +347,7 @@ class ScanView(ctk.CTkFrame):
         self.stats_category_count.configure(text="Categories: 0")
         self.stats_eta.configure(text="Est. time: --")
         self.stats_elapsed.configure(text="Elapsed: --")
-        self.current.configure(text="Initializing scan…")
+        self.current.configure(text="Initializing scanâ€¦")
         self.activity.configure(state="normal")
         self.activity.delete("1.0", "end")
         self.activity.configure(state="disabled")
@@ -408,7 +408,7 @@ class ScanView(ctk.CTkFrame):
         self.cancelled = True
         if self._stop_event:
             self._stop_event.set()
-        self.current.configure(text="Cancel requested — stopping safely…", text_color=ORANGE)
+        self.current.configure(text="Cancel requested â€” stopping safelyâ€¦", text_color=ORANGE)
 
     def _continue_to_review(self):
         """User pressed Continue to Review after scan + verification completes."""
@@ -463,8 +463,8 @@ class ScanView(ctk.CTkFrame):
         self.stats_category_count.configure(text=f"Categories: {len(categories)}")
 
         # Auto-advance to Review
-        self.current.configure(text=f"Verification complete — {total} archive(s)", text_color=GREEN)
-        self._feed(f"Verification complete — {matched} of {total} matched on Steam", tag="good")
+        self.current.configure(text=f"Verification complete â€” {total} archive(s)", text_color=GREEN)
+        self._feed(f"Verification complete â€” {matched} of {total} matched on Steam", tag="good")
         try:
             self.progress.set(1.0)
         except tk.TclError:
@@ -522,11 +522,11 @@ class ScanView(ctk.CTkFrame):
             return
         candidates, index, total, total_size, supported, skipped, path = event[:7]
         name = str(Path(path).name) if path else ""
-        msg = f"Discovered {index} of {total}  •  {supported} supported  •  {skipped} skipped"
+        msg = f"Discovered {index} of {total}  â€¢  {supported} supported  â€¢  {skipped} skipped"
         if name:
-            msg += f"  •  {name}"
+            msg += f"  â€¢  {name}"
         self._feed(msg)
-        self.current.configure(text=f"Discovering: {name}" if name else "Discovering…")
+        self.current.configure(text=f"Discovering: {name}" if name else "Discoveringâ€¦")
         try:
             self.progress.set((index / total) if total else 0)
         except tk.TclError:
@@ -574,10 +574,10 @@ class ScanView(ctk.CTkFrame):
         name = getattr(archive, "display_name", None) or str(archive.path.name)
         steam = getattr(archive, "steam", None)
         if steam and steam.found:
-            self._feed(f"Verified [{index} of {total}] {name} → {steam.name} (AppID {steam.appid})", tag="good")
+            self._feed(f"Verified [{index} of {total}] {name} â†’ {steam.name} (AppID {steam.appid})", tag="good")
             self._matched_count += 1
         else:
-            self._feed(f"Verified [{index} of {total}] {name} → no Steam match", tag="warn")
+            self._feed(f"Verified [{index} of {total}] {name} â†’ no Steam match", tag="warn")
             appid = getattr(steam, "appid", None) if steam else None
             self._unmatched_archives.append((name, appid))
         self._total_count = index
@@ -598,8 +598,8 @@ class ScanView(ctk.CTkFrame):
         """Called when a quick artwork scan finishes."""
         self.timeline.done("artwork")
         count = len(archives or [])
-        self._feed(f"Artwork scan complete — {count} archive(s) processed")
-        self.current.configure(text=f"Artwork scan complete — {count} archive(s)")
+        self._feed(f"Artwork scan complete â€” {count} archive(s) processed")
+        self.current.configure(text=f"Artwork scan complete â€” {count} archive(s)")
         try:
             self.progress.set(1.0)
         except tk.TclError:
@@ -615,14 +615,14 @@ class ScanView(ctk.CTkFrame):
         Steam verification already completed synchronously inside controller.scan()'s work function,
         so the final matched/unmatched counts are known here. verification_update() already updated
         them live as each archive was checked; set_result() previously overwrote them with
-        "verifying…" placeholders, wiping out the live numbers the user just saw.
+        "verifyingâ€¦" placeholders, wiping out the live numbers the user just saw.
         """
         self.scan_result = result
         archives = list(getattr(result, "archives", []) or [])
         total = len(archives)
         matched = sum(1 for a in archives if getattr(a.steam, "found", False))
-        self._feed(f"Scan complete — {total} archive(s) found.", tag="good")
-        self.current.configure(text=f"Scan complete — {total} archive(s) found.", text_color=GREEN)
+        self._feed(f"Scan complete â€” {total} archive(s) found.", tag="good")
+        self.current.configure(text=f"Scan complete â€” {total} archive(s) found.", text_color=GREEN)
         try:
             self.progress.set(1.0)
         except tk.TclError:
@@ -646,3 +646,7 @@ class ScanView(ctk.CTkFrame):
 
         self.scanning = False
         self.scan_btn.configure(state="normal")
+
+
+
+

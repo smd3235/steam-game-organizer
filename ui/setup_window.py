@@ -91,13 +91,13 @@ class SetupWindow(ctk.CTkToplevel):
 
         # Title and description
         title_label = CTkLabel(head, text=f"Set up {APP_NAME} on this PC", fg_color=PANEL, text_color=TEXT,
-                               font=("TkDefaultFont", 17, "bold"), anchor="w")
+                               font=("TkDefaultFont", 18, "bold"), anchor="w")
         title_label.grid(row=0, column=0, sticky="w")
 
         desc_label = CTkLabel(head,
             text="Three folders decide whether the catalog's Extract buttons work here. Set them "
                  "once; the choices are saved beside the app.",
-            fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9), anchor="w", justify="left",
+            fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16), anchor="w", justify="left",
             wraplength=620)
         desc_label.grid(row=1, column=0, sticky="w", pady=(4, 12))
 
@@ -124,7 +124,7 @@ class SetupWindow(ctk.CTkToplevel):
 
             # Label
             label_widget = CTkLabel(field_container, text=label, fg_color=BG, text_color=ACCENT_HI,
-                                    font=("TkDefaultFont", 10, "bold"), anchor="w")
+                                    font=("TkDefaultFont", 16, "bold"), anchor="w")
             label_widget.grid(row=0, column=0, sticky="w")
 
             # Input frame
@@ -133,16 +133,16 @@ class SetupWindow(ctk.CTkToplevel):
             input_frame.columnconfigure(0, weight=1)
 
             entry = CTkEntry(input_frame, textvariable=variable, fg_color=ENTRY_BG, text_color=TEXT,
-                font=("TkDefaultFont", 10), border_width=0, corner_radius=6)
+                font=("TkDefaultFont", 16), border_width=0, corner_radius=6)
             entry.grid(row=0, column=0, sticky="ew", padx=(0, 8))
 
-            browse_btn = CTkButton(input_frame, text="Browse…", command=self._browse_for(variable),
-                width=80, height=28)
+            browse_btn = CTkButton(input_frame, text="Browseâ€¦", command=self._browse_for(variable),
+                width=80, height=40)
             browse_btn.grid(row=0, column=1, sticky="e")
 
             # Hint text
             hint_label = CTkLabel(field_container, text=hint, fg_color=BG, text_color=MUTED,
-                font=("TkDefaultFont", 9), anchor="w", justify="left", wraplength=600)
+                font=("TkDefaultFont", 16), anchor="w", justify="left", wraplength=600)
             hint_label.grid(row=2, column=0, sticky="w", pady=(2, 0))
 
             # Visual separator between fields (except after the last one)
@@ -169,11 +169,11 @@ class SetupWindow(ctk.CTkToplevel):
         header_frame = CTkFrame(check_container, fg_color=PANEL2, corner_radius=0)
         header_frame.grid(row=0, column=0, sticky="ew", pady=(8, 8))
         CTkLabel(header_frame, text="Checks", fg_color=BG, text_color=ACCENT_HI,
-                 font=("TkDefaultFont", 9, "bold"), anchor="w").grid(row=0, column=0, sticky="w")
+                 font=("TkDefaultFont", 16, "bold"), anchor="w").grid(row=0, column=0, sticky="w")
 
         # Report area
         self.report = CTkTextbox(check_container, height=10, fg_color=ENTRY_BG, text_color=TEXT,
-            font=("TkDefaultFont", 9), corner_radius=6, border_width=1, border_color=BORDER,
+            font=("TkDefaultFont", 16), corner_radius=6, border_width=1, border_color=BORDER,
             state="disabled")
         self.report.grid(row=1, column=0, sticky="nsew", padx=(8, 0), pady=(0, 8))
         # The three levels, each in its own colour so a problem is visible before
@@ -198,7 +198,7 @@ class SetupWindow(ctk.CTkToplevel):
         action_frame.columnconfigure(0, weight=1)
 
         self.status = CTkLabel(action_frame, text="", fg_color=BG, text_color=MUTED,
-            font=("TkDefaultFont", 9), anchor="w")
+            font=("TkDefaultFont", 16), anchor="w")
         self.status.grid(row=0, column=0, sticky="w")
 
         # Button container for better grouping
@@ -207,7 +207,7 @@ class SetupWindow(ctk.CTkToplevel):
 
         CTkButton(button_frame, text="Save setup", command=self.save,
             fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color="white",
-            font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="e")
+            font=("TkDefaultFont", 16, "bold")).grid(row=0, column=0, sticky="e")
 
     # ------------------------------------------------------------------ behaviour
 
@@ -242,7 +242,7 @@ class SetupWindow(ctk.CTkToplevel):
         if not hasattr(self, "_launch_btn"):
             self._launch_btn = CTkButton(self, text="Launch Steam Game Organizer", command=self._launch_app,
                 fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color="white",
-                font=("TkDefaultFont", 9, "bold"))
+                font=("TkDefaultFont", 16, "bold"))
             self._launch_btn.grid(row=4, column=0, sticky="ew", padx=18, pady=(0, 16))
         else:
             self._launch_btn.grid()
@@ -263,3 +263,6 @@ class SetupWindow(ctk.CTkToplevel):
         except OSError as exc:
             self.logger.warning("SETUP", f"LAUNCH_FAILED entry=[{entry}] error={exc}")
         self.destroy()
+
+
+
