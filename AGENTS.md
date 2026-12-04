@@ -55,7 +55,8 @@ These are the non-negotiable rules. Every change to this project must satisfy al
 | Rule | What it means |
 |------|---------------|
 | **Windows only** | No POSIX-specific code paths. Refuse or raise rather than keep a second implementation. |
-| **No PowerShell bulk file edits** | Never use PowerShell `Get-Content`/`Set-Content` (or any shell `sed`/bulk-replace) to edit text files. PowerShell rewrites files with its own encoding and corrupts UTF-8 multi-byte characters (em-dashes, bullets, ellipses, quotes) into mojibake. Use the `edit`/`write`/`read` tools or a Python script that explicitly reads/writes `encoding="utf-8"`. Verify no `\xc3\xa2` or `\xc3\x83` sequences remain after any bulk change. |
+| **No PowerShell bulk file edits** | Never use PowerShell `Get-Content`/`Set-Content` (or any shell `sed`/bulk-replace) to edit text files. PowerShell rewrites files with its own encoding and corrupts UTF-8 multi-byte characters (em-dashes, bullets, ellipses, quotes) into mojibake. Use the `edit`/`write`/`read` tools or a Python script that explicitly reads/writes `encoding="utf-8"`. After any bulk change, scan the affected files for mojibake and revert if any appears. |
+| **Catch non-English / mojibake characters** | After any bulk edit or tool rewrite of text files, scan all changed `.py`, `.md`, and `.txt` files for mojibake (corrupted UTF-8 characters that render as strange symbols). If any appear, revert and re-edit using the `edit`/`write`/`read` tools or a Python script with explicit `encoding="utf-8"`. Never commit mojibake. |
 | **Comment on every change** | Every changed file must include a comment explaining what changed and why. |
 | **Push to GitHub on every change** | After commit + local verification, push so the public repo reflects the current state. Never leave work committed locally only. |
 | **Changelog with every change** | Add a dated entry to the top of `CHANGELOG.md` at the same time as the code change. Never defer. |
@@ -119,12 +120,13 @@ ruff --version     # should print a version
 | Step | Tool | What it checks | Fails the gate? |
 |------|------|---------------|-----------------|
 | 1 | ruff | Lint check | Yes |
-| 2 | bandit | Security scan (medium+ issues) | Yes |
-| 3 | pip-audit | Dependency vulnerability check | Yes |
-| 4 | vulture | Dead code scan | No (advisory only) |
-| 5 | mypy | Type check on modified source modules | Yes |
-| 6 | pytest | Test suite with coverage | Yes |
-| 7 | OCR tests | Captures all screens, verifies UI text, detects error windows | Yes |
+| 2 | mojibake scan | Scan all changed `.py`, `.md`, `.txt` for mojibake (corrupted UTF-8 characters that render as strange symbols) | Yes |
+| 3 | bandit | Security scan (medium+ issues) | Yes |
+| 4 | pip-audit | Dependency vulnerability check | Yes |
+| 5 | vulture | Dead code scan | No (advisory only) |
+| 6 | mypy | Type check on modified source modules | Yes |
+| 7 | pytest | Test suite with coverage | Yes |
+| 8 | OCR tests | Captures all screens, verifies UI text, detects error windows | Yes |
 
 ```powershell
 runtime\python.exe tools\quality_gate.py

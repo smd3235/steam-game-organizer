@@ -23,11 +23,14 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — docs: add mojibake detection rule and quality gate step
+- AGENTS.md: Added "Catch non-English / mojibake characters" rule to "Rules at a Glance" — scan all changed `.py`, `.md`, `.txt` for mojibake (corrupted UTF-8 characters that render as strange symbols) after any bulk edit and never commit mojibake. Added a mojibake scan step (step 2) to the Quality Gate table that fails the gate if signatures are found.
+
 ### 2026-12-04 — docs: forbid PowerShell bulk file edits in AGENTS.md
-- AGENTS.md: Added a non-negotiable rule to "Rules at a Glance" — never use PowerShell `Get-Content`/`Set-Content` (or any shell `sed`/bulk-replace) to edit text files. PowerShell rewrites files with its own encoding and corrupts UTF-8 multi-byte characters (em-dashes, bullets, ellipses, quotes) into mojibake. Use the `edit`/`write`/`read` tools or a Python script that explicitly reads/writes `encoding="utf-8"`. Verify no `\xc3\xa2` or `\xc3\x83` sequences remain after any bulk change.
+- AGENTS.md: Added a non-negotiable rule to "Rules at a Glance" — never use PowerShell `Get-Content`/`Set-Content` (or any shell `sed`/bulk-replace) to edit text files. PowerShell rewrites files with its own encoding and corrupts UTF-8 multi-byte characters (em-dashes, bullets, ellipses, quotes) into mojibake. Use the `edit`/`write`/`read` tools or a Python script that explicitly reads/writes `encoding="utf-8"`. After any bulk change, scan the affected files for mojibake and revert if any appears.
 
 ### 2026-12-04 — fix: Non-English characters / mojibake throughout UI text
-- All UI files: PowerShell `Set-Content -Encoding UTF8` during the bulk font bump corrupted UTF-8 multi-byte characters (em-dashes `—`, bullets `•`, ellipses `…`, quotes `"`) into mojibake (`â€"`, `â€¢`, etc.) across 15 UI files. Re-decoded the double-encoded UTF-8 sequences back to proper characters. No logic changed, only text rendering restored.
+- All UI files: PowerShell `Set-Content -Encoding UTF8` during the bulk font bump corrupted UTF-8 multi-byte characters into mojibake across 15 UI files. Re-decoded the double-encoded UTF-8 sequences back to proper characters. No logic changed, only text rendering restored.
 - app/controller.py: `scan()` ran Steam lookup and downloaded artwork but never called `suggest_category_with_evidence()`, so every archive's `decision.category` stayed at its default "Unsorted" even when Steam metadata was found. Previously `review.load()` called `verify_all()` which computed categories, but that call was removed when verification was moved into `scan()`. Now `scan()` computes `decision.category` and `decision.evidence` from Steam genres/description/tags/categories right after the Steam lookup, matching what `verify_all()` did. Includes the same CATEGORY debug logging.
 - services/steam_service.py: `_details()` cached empty results (`{}`) for 1 hour. When Steam's appdetails API returned `{"success": false}` for an appid, the empty result was cached and every later scan of the same game reported no genres, categories, or description → category showed as "Unsorted". Empty results are no longer cached.
 - services/steam_service.py: `_request_json()` capped rate-limit sleep at 5 seconds (`min(remaining, 5.0)`) then made the request anyway even if Steam was still rate-limiting → HTTP 429. Now sleeps the full remaining time.
@@ -1503,7 +1506,7 @@ Project runs on Windows and only on Windows; SteamOS/Linux code removed.
 - **Exported .reg malformed.** Built as plain string, escaped once.
 - **Registry paths raw strings with doubled backslashes.** One `REGISTRY_ROOT`.
 - **Handler registered `python3` from PATH.** Registers interpreter that is running.
-- **Organize panel stripped bullet marker with `lstrip('  Ã¢â‚¬Â¢  ')`.** Now `removeprefix()`.
+- **Organize panel stripped bullet marker.** Now `removeprefix()`.
 - **`TEMP_DIR_PREFIX`/`TEMP_FILE_TAG` shadowed imports.** Copies removed.
 - **Eight files star-imported theme.** Names spelled out; `theme.__all__` states contract.
 - **`ruff.toml` exists.** 618 findings down to 22.
