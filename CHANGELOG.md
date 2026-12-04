@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — fix: Scan UI simplified — merged Scan + Artwork into single Scan button
+- ui/scan_view.py: Removed the separate "Scan + Artwork" button. The Download Artwork checkbox now defaults to checked, so every scan downloads artwork by default. Users who don't want artwork downloads uncheck the box.
+- ui/main_window.py: Removed `scan_new_artwork()` method and `scan_new_artwork_done` callback — both redundant now that Scan handles everything with checkboxes.
+- ui/done_view.py: Removed `on_scan_artwork` parameter and "Scan + Artwork" button from done screen — the done screen no longer offers a separate artwork scan path.
+- ui/scan_view.py: Removed `on_scan_artwork` parameter and `artwork_scan_btn` widget.
+
 ### 2026-12-04 — docs: Update project_overview.md with corrected scan data flow
 - project_overview.md: Rewrote the Data flow section to reflect the actual eight-phase scan pipeline (Cleanup → Dedupe → Repair → Discover → Audit → Catalog → Verify), including the new Steam verification phase. Added category scoring rules section documenting the three-pass scoring system used by `core/suggest_category_with_evidence.py`.
 

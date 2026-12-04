@@ -70,7 +70,7 @@ def _saved_label(note):
 
 
 class DoneView(ctk.CTkFrame):
-    def __init__(self, parent, on_scan, on_undo=None, on_open_library=None, state=None, rollback=None, config=None, on_scan_artwork=None):
+    def __init__(self, parent, on_scan, on_undo=None, on_open_library=None, state=None, rollback=None, config=None):
         super().__init__(parent, fg_color=BG)
         self.on_scan = on_scan
         self.on_undo = on_undo
@@ -87,7 +87,6 @@ class DoneView(ctk.CTkFrame):
         # previous directory and report the previous volume's free space for the rest of the session.
         self.rollback = rollback
         self.config = config
-        self.on_scan_artwork = on_scan_artwork
         self.columnconfigure(0, weight=1)
         self.rowconfigure(3, weight=1)
         CTkLabel(self, text="DONE", fg_color=PANEL, text_color=GREEN, font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="w")
@@ -132,10 +131,6 @@ class DoneView(ctk.CTkFrame):
 
         CTkButton(actions, text="Scan Again", command=self.on_scan, fg_color=ACCENT_HI, text_color=TEXT,
             font=("TkDefaultFont", 9), hover_color=ACCENT_HOVER, height=32, width=100, cursor="hand2").pack(side="left", padx=(0, 8))
-
-        if self.on_scan_artwork is not None:
-            CTkButton(actions, text="Scan + Artwork", command=self.on_scan_artwork, fg_color=PANEL2, text_color=TEXT,
-                font=("TkDefaultFont", 9), hover_color=PANEL3, height=32, width=110, cursor="hand2").pack(side="left")
 
     def show(self, games):
         """Render the done summary: per-archive conversion results with badges, plus the facts rail."""

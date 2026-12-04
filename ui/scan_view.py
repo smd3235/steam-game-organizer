@@ -49,12 +49,11 @@ EST_SECONDS_PER_ARCHIVE = 1.5
 
 
 class ScanView(ctk.CTkFrame):
-    def __init__(self, parent, on_scan, on_choose=None, on_cancel=None, on_scan_artwork=None, scan_summary=None, on_continue=None, on_verification_done=None):
+    def __init__(self, parent, on_scan, on_choose=None, on_cancel=None, scan_summary=None, on_continue=None, on_verification_done=None):
         super().__init__(parent, fg_color=BG)
         self.on_scan = on_scan
         self.on_choose = on_choose
         self.on_cancel = on_cancel
-        self.on_scan_artwork = on_scan_artwork
         self.on_continue = on_continue
         self.on_verification_done = on_verification_done
         self.api_var = tk.StringVar(value="")
@@ -134,11 +133,6 @@ class ScanView(ctk.CTkFrame):
                                   font=("TkDefaultFont", 10, "bold"), height=34, width=130)
         self.scan_btn.grid(row=0, column=2, padx=(16, 0), sticky="e")
 
-        self.artwork_scan_btn = CTkButton(mode_row, text="Scan + Artwork", command=self.on_scan_artwork,
-                                          fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                                          font=("TkDefaultFont", 9), height=34, width=120)
-        self.artwork_scan_btn.grid(row=0, column=3, padx=(8, 0), sticky="e")
-
         # Convert Archives + Preview Only + Download Artwork
         opts_row = CTkFrame(cfg, fg_color=PANEL)
         opts_row.grid(row=3, column=0, columnspan=3, sticky="ew", padx=14, pady=(0, 10))
@@ -153,7 +147,7 @@ class ScanView(ctk.CTkFrame):
                                       fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
                                       font=("TkDefaultFont", 9))
         self.preview_cb.grid(row=0, column=1, sticky="w", padx=(0, 16))
-        self.art_var = ctk.BooleanVar(value=False)
+        self.art_var = ctk.BooleanVar(value=True)
         self.art_cb = CTkCheckBox(opts_row, text="Download Artwork", variable=self.art_var,
                                   fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
                                   font=("TkDefaultFont", 9))
@@ -367,7 +361,6 @@ class ScanView(ctk.CTkFrame):
         self.continue_btn.pack_forget()
         self.scanning = True
         self.scan_btn.configure(state="disabled")
-        self.artwork_scan_btn.configure(state="disabled")
 
     def set_library(self, path):
         self.library_root = Path(path)
@@ -485,7 +478,6 @@ class ScanView(ctk.CTkFrame):
 
         self.scanning = False
         self.scan_btn.configure(state="normal")
-        self.artwork_scan_btn.configure(state="normal")
 
     def accept_archive(self, archive):
         pass
@@ -654,4 +646,3 @@ class ScanView(ctk.CTkFrame):
 
         self.scanning = False
         self.scan_btn.configure(state="normal")
-        self.artwork_scan_btn.configure(state="normal")

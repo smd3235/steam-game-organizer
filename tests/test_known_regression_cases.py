@@ -80,27 +80,3 @@ class TestKnownRegressionCases(unittest.TestCase):
         window.views["review"].load.assert_called_once_with(result.archives, download_artwork=True)
         window.status.configure.assert_called_once()
         window.show.assert_called_once_with("scan")
-
-    def test_scan_new_artwork_done_routes_to_review_without_calling_end(self):
-        """Reproduced before the fix: _scan_new_artwork_done called _end and stopped on Scan, so the
-            newly-discovered archives were never loaded into Review and the user could not accept them."""
-        from ui.main_window import MainWindow
-
-        window = SimpleNamespace()
-        window.closing = False
-        window.views = {"scan": Mock(), "review": Mock()}
-        window.show = Mock()
-        window.status = Mock()
-        archives = [object(), object()]
-
-        MainWindow._scan_new_artwork_done(window, archives)
-
-        window.views["scan"].finish_artwork_scan.assert_called_once_with(archives)
-        window.views["review"].load.assert_called_once_with(archives, download_artwork=True)
-        window.status.configure.assert_called_once()
-        window.show.assert_called_once_with("scan")
-        # Must NOT have called _end: verification_done owns the run termination.
-        self.assertFalse(
-            hasattr(window, "_end") and window._end.called,
-            "_scan_new_artwork_done called _end, which would leave verification without a run guard",
-        )

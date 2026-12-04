@@ -24,10 +24,6 @@ from .done_view import DoneView
 
 
 # 2026-11-24: fixed bugs left by the CustomTkinter migration — diagnostics text scrollbar was wired to an
-# undefined `t` (now `text`), the setup-button pulse now animates border_width instead of computing an unused
-# `thick`, references to organize-view widgets that no longer exist (confirm_bar/confirm_label/
-# organize_button/detail_label) were guarded or removed, and the artwork-scan button attribute matches
-# ScanView's artwork_scan_btn.
 
 
 
@@ -144,7 +140,7 @@ class MainWindow:
         self.body.grid(row=2, column=0, sticky="nsew")
         self.body.columnconfigure(0, weight=1)
         self.body.rowconfigure(0, weight=1)
-        self.views["scan"] = ScanView(self.body, self.scan, self.choose, self.cancel_run, on_scan_artwork=self.scan_new_artwork, scan_summary=self.config.load_scan_summary(), on_verification_done=lambda: self.show("review"))
+        self.views["scan"] = ScanView(self.body, self.scan, self.choose, self.cancel_run, scan_summary=self.config.load_scan_summary(), on_verification_done=lambda: self.show("review"))
         self.views["scan"].set_library(self.config.library_root)
         self.views["scan"].load_api(self.config.settings.get("steamgriddb_api_key", ""))
         # The checkbox has to show the saved value on open, not default to on every launch - otherwise
@@ -161,7 +157,7 @@ class MainWindow:
         self.views["artwork"] = ArtworkView(self.body, self.goto_done, on_review=lambda: self.show("review"))
         self.views["done"] = DoneView(self.body, lambda: self.show("scan"), self.undo_last,
             self.open_library, self.state, rollback=self.controller.services.rollback,
-            config=self.config, on_scan_artwork=self.scan_new_artwork)
+            config=self.config)
         foot = CTkFrame(outer, fg_color=BG)
         foot.grid(row=3, column=0, sticky="ew", pady=(4, 0))
         self.status = CTkLabel(foot, text="Ready — configure options and scan your Games directory.", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 8), anchor="w")
@@ -336,8 +332,6 @@ class MainWindow:
         self.views["scan"].scanning = True
         self.views["scan"].cancel_btn.configure(state="normal")
         self.views["scan"].scan_btn.configure(state="disabled")
-        if self.views["scan"].artwork_scan_btn:
-            self.views["scan"].artwork_scan_btn.configure(state="disabled")
         self.status.configure(text=text)
         self.runtime.configure(text="RUNNING  •  00:00")
 
@@ -348,8 +342,6 @@ class MainWindow:
         scan.scanning = False
         scan.cancel_btn.configure(state="disabled")
         scan.scan_btn.configure(state="normal")
-        if scan.artwork_scan_btn:
-            scan.artwork_scan_btn.configure(state="normal")
         self.status.configure(text=text)
         self.runtime.configure(text="READY")
 
@@ -414,37 +406,6 @@ class MainWindow:
             f"convert_archives={int(self.config.convert_archives)} "
             f"artwork={int(self.views['scan'].art_var.get())}")
         self.controller.scan(self.config.library_root, self.scan_done, self._scan_progress, verify_progress=self.verification_progress, new_only=False, unlock_zip=self.run_unlock_zip, preview_only=self.run_preview_only, download_artwork=self.views["scan"].art_var.get(), use_cache=False)
-
-    def scan_new_artwork(self):
-        """Quick scan: discover new archives and download their artwork.
-
-        Runs cleanup, dedupe, repair (ZIP/RAR → 7z), and catalog generation
-        so nothing is left behind. Keeps discovery itself on New Only mode so
-        it stays fast on large libraries; the full-library artwork audit is
-        skipped here and only runs on a full scan."""
-        if self.closing or self.busy:
-            return
-        if not self.config.library_root or not self.config.library_root.is_dir():
-            messagebox.showinfo("Games directory required", f"Choose a valid Games directory first. The default is {self.config.default_library_root()}.", parent=self.root)
-            return
-        self.save_api()
-        self.views["scan"].begin_scan(quick=True)
-        self._start("Scanning new archives + artwork…")
-        self.show("scan")
-        self.logger.info("UI", f"ARTWORK_SCAN_REQUEST root=[{self.config.library_root}]")
-        self.controller.scan_new_artwork(self.config.library_root, scan_progress=self._scan_progress, verify_progress=self.verification_progress, done=self._scan_new_artwork_done, download_artwork=True)
-
-    def _scan_new_artwork_done(self, archives):
-        if self.closing:
-            return
-        self.views["scan"].finish_artwork_scan(archives)
-        # The quick scan already looked up Steam info and downloaded artwork to cache, but the Review
-        # screen still needs verify_all to set category suggestions and populate the decision UI.
-        # Since artwork is cached, verification finishes quickly from cache. Mirroring scan_done(): the
-        # run stays in progress until verification_done() calls _end and advances to Review.
-        self.views["review"].load(archives, download_artwork=True)
-        self.status.configure(text=f"Artwork scan complete  •  {len(archives)} new archive(s)  -  verification running in background")
-        self.show("scan")
 
     def _scan_progress(self, event):
         """Scan telemetry arrives in three shapes: positional discovery counts, a structured conversion-repair
@@ -584,11 +545,9 @@ class MainWindow:
             scan = self.views["scan"]
             scan.cancel_btn.configure(state="disabled")
             scan.scan_btn.configure(state="normal")
-            if scan.artwork_scan_btn:
-                scan.artwork_scan_btn.configure(state="normal")
             if written:
-                scan.current.configure(text=f"Catalog regenerated — {written[0].name}")
-                self.status.configure(text=f"Catalog regenerated — {written[0].name}")
+                scan.current.configure(text=f"Catalog regenerated \u2014 {written[0].name}")
+                self.status.configure(text=f"Catalog regenerated \u2014 {written[0].name}")
             else:
                 scan.current.configure(text="Catalog regenerated")
                 self.status.configure(text="Catalog regenerated")
@@ -605,11 +564,8 @@ class MainWindow:
             scan = self.views["scan"]
             scan.cancel_btn.configure(state="disabled")
             scan.scan_btn.configure(state="normal")
-            if scan.artwork_scan_btn:
-                scan.artwork_scan_btn.configure(state="normal")
-            self.status.configure(text="Catalog regenerate failed — see Diagnostics")
+            self.status.configure(text="Catalog regenerate failed \u2014 see Diagnostics")
             self.runtime.configure(text="READY")
-            self.logger.error("UI", f"CATALOG_REGENERATE_FAILED error={type(exc).__name__}")
 
         self.jobs.submit(work, lambda job, result: self.controller.dispatch(lambda: done(result)), lambda job, exc: self.controller.dispatch(lambda: fail(exc)))
 
