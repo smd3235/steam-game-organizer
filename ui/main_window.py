@@ -410,7 +410,7 @@ class MainWindow:
             f"preview_only={int(self.run_preview_only)} unlock_zip={int(self.run_unlock_zip)} "
             f"convert_archives={int(self.config.convert_archives)} "
             f"artwork={int(self.views['scan'].art_var.get())}")
-        self.controller.scan(self.config.library_root, self.scan_done, self._scan_progress, new_only=new_only, unlock_zip=self.run_unlock_zip, preview_only=self.run_preview_only, download_artwork=self.views["scan"].art_var.get())
+        self.controller.scan(self.config.library_root, self.scan_done, self._scan_progress, verify_progress=self.verification_progress, new_only=new_only, unlock_zip=self.run_unlock_zip, preview_only=self.run_preview_only, download_artwork=self.views["scan"].art_var.get())
 
     def scan_new_artwork(self):
         """Quick scan: discover new archives and download their artwork.

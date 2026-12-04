@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — fix: Live verification progress now shows during scan
+- ui/main_window.py: `scan()` was not passing `verify_progress=self.verification_progress` to `controller.scan()`, so `verification_update()` was never called during a regular scan. The user saw "Scan complete" with no live feedback as each archive was matched to Steam. Wired `verify_progress` so each archive verification updates the live stats (matched count, match rate) and activity feed as it happens.
+
 ### 2026-12-04 — fix: Scan no longer shows "0 matched" during discovery
 - ui/scan_view.py: `set_result()` now shows "Verifying against Steam…" instead of "0 matched on Steam" because verification hasn't run yet at discovery time. Match counts are updated live by `verification_update()` as each archive is checked against Steam, so the user sees real progress instead of a misleading "0 matched".
 
