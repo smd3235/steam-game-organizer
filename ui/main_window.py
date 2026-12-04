@@ -432,13 +432,13 @@ class MainWindow:
         self.run_archives = None
         self.views["scan"].set_result(result)
         # Verification already completed synchronously inside the scan job (controller.scan() runs Steam
-        # lookups before returning the result). Nothing is left running, so clear the busy state and let
-        # the user navigate to Review. Previously _end() was never called here, so self.busy stayed True
-        # forever and the user was stuck on the Scan screen with a frozen progress section.
+        # lookups before returning the result). Nothing is left running, so clear the busy state and
+        # auto-advance to Review now that all archives are matched. Previously the user was left on the
+        # Scan screen with no Continue button and no way to proceed.
         self._end(f"Scan complete  •  {len(result.archives)} archives")
         self.views["review"].load(result.archives, download_artwork=self.views["scan"].art_var.get())
         self.status.configure(text=f"Scan complete  •  {len(result.archives)} archives")
-        self.show("scan")
+        self.views["scan"].verification_done(result.archives)
 
     def verification_done(self, archives):
         if not self.closing:

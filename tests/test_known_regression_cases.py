@@ -81,4 +81,7 @@ class TestKnownRegressionCases(unittest.TestCase):
         window._end.assert_called_once()  # scan_done now clears busy state after scan completes
         window.views["review"].load.assert_called_once_with(result.archives, download_artwork=True)
         window.status.configure.assert_called_once()
-        window.show.assert_called_once_with("scan")
+        # Verification completes synchronously inside the scan job, so scan_done advances to Review
+        # via verification_done() instead of staying on the Scan screen.
+        window.views["scan"].verification_done.assert_called_once_with(result.archives)
+        window.show.assert_not_called()

@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — fix: Start Scan finds and matches the game but never advances to Review
+- ui/main_window.py: `scan_done()` stayed on the Scan screen (`self.show("scan")`) after the scan job completed. Verification now completes synchronously inside `controller.scan()`, so `verification_done()` — which auto-advances to Review via `on_verification_done` — was never called. Now `scan_done()` calls `self.views["scan"].verification_done(result.archives)` so the user lands on Review with all archives matched, instead of being stuck on Scan with no Continue button.
+
 ### 2026-12-04 — fix: Start Scan re-verifies every archive on every launch (300+ games, extremely slow)
 - ui/main_window.py: `scan()` was forcing `new_only=False` and `use_cache=False`, ignoring the SCAN MODE dropdown and re-walking + re-verifying every archive every launch. Now honors the "New Only" / "All Archives" dropdown (skips already-managed archives via `_is_managed`) and leaves `use_cache` on so unchanged directories are skipped by directory mtime instead of re-stat'd file by file.
 
