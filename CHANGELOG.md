@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — fix: Start Scan button leaves progress section frozen (no archive discovery progress)
+- app/controller.py: `scan()` now accepts and forwards `use_cache` to `archive.discover()`. `main_window.py` passes `use_cache=False` (commit 61feb0e) so a regular scan discovers every archive, but `scan()` did not accept the argument, raising `TypeError` synchronously on the main thread after `begin_scan()` had already disabled the Start Scan button and set "Starting…". No background job was ever submitted, so the progress bar, activity feed, and phase timeline stayed frozen with no archive discovery lines.
+
 ### 2026-12-04 — fix: Scan UI simplified — merged Scan + Artwork into single Scan button
 - ui/scan_view.py: Removed the separate "Scan + Artwork" button. The Download Artwork checkbox now defaults to checked, so every scan downloads artwork by default. Users who don't want artwork downloads uncheck the box.
 - ui/main_window.py: Removed `scan_new_artwork()` method and `scan_new_artwork_done` callback — both redundant now that Scan handles everything with checkboxes.

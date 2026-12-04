@@ -167,7 +167,7 @@ class AppController:
         except Exception:
             pass
 
-    def scan(self, root, done, progress=None, new_only=False, unlock_zip=False, preview_only=False, download_artwork=True, verify_progress=None):
+    def scan(self, root, done, progress=None, new_only=False, unlock_zip=False, preview_only=False, download_artwork=True, verify_progress=None, use_cache=True):
         self._scan_progress_sink = progress
         self._verify_progress_sink = verify_progress
 
@@ -297,7 +297,12 @@ class AppController:
             # discovery progress for the entire run.
             wrapped_progress = (lambda *event: self.dispatch(lambda event=event: progress(event))) if progress else None
             wrapped_verify_progress = (lambda ix, t, a, m, art=None: self.dispatch(lambda: verify_progress(ix, t, a, m, art))) if verify_progress else None
-            result = self.services.archive.discover(root, ctx, wrapped_progress, new_only=new_only, unlock_zip=unlock_zip, preview_only=preview_only)
+            # 2026-12-04: Forward use_cache through to discover() so MainWindow's use_cache=False request
+            # (commit 61feb0e) actually disables incremental discovery instead of raising TypeError. The
+            # TypeError used to escape scan() synchronously on the main thread after begin_scan() had already
+            # disabled the Start Scan button and set "Starting…", so no job was ever submitted and the
+            # progress section stayed frozen with no archive discovery lines.
+            result = self.services.archive.discover(root, ctx, wrapped_progress, new_only=new_only, unlock_zip=unlock_zip, preview_only=preview_only, use_cache=use_cache)
             self.services.library.apply_outcomes(result.archives, getattr(self, "_pending_repair_outcomes", None) or [])
             phase("discover_done", f"Found {len(result.archives)} archive(s)")
             # Runs unconditionally (regardless of New Only mode) so link files and artwork stay fresh for every
