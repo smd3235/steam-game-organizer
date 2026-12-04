@@ -1614,3 +1614,4 @@ Windows primary platform; three things that quietly only worked on Linux now wor
 ### 2026-11-03 — Harden extraction path safety and Tk teardown
 
 `tests/tk_support.py:close_root()` now cancels all pending after jobs (including from `root.tk.call('after','info')`) to prevent invalid command name/bgerror noise on window destruction. `services/extract_service.py:extract()` resolves archive/destination paths and adds basic defense-in-depth checks for extracted files staying under destination.
+

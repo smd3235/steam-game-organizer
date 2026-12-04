@@ -403,14 +403,17 @@ class MainWindow:
         self.views["scan"].begin_scan()
         self._start("Scanning Games…")
         self.show("scan")
-        new_only = self.views["scan"].mode_var.get() == "New Only"
+        # The regular Scan button discovers ALL archives (not just new ones). The "New Only" mode
+        # only applies to Scan + Artwork, which is a quick incremental scan. The regular scan must
+        # see every archive so the Review screen can show the complete library.
+        new_only = False
         self.logger.info(
             "UI",
             f"SCAN_REQUEST root=[{self.config.library_root}] mode=[{'new' if new_only else 'all'}] "
             f"preview_only={int(self.run_preview_only)} unlock_zip={int(self.run_unlock_zip)} "
             f"convert_archives={int(self.config.convert_archives)} "
             f"artwork={int(self.views['scan'].art_var.get())}")
-        self.controller.scan(self.config.library_root, self.scan_done, self._scan_progress, verify_progress=self.verification_progress, new_only=new_only, unlock_zip=self.run_unlock_zip, preview_only=self.run_preview_only, download_artwork=self.views["scan"].art_var.get())
+        self.controller.scan(self.config.library_root, self.scan_done, self._scan_progress, verify_progress=self.verification_progress, new_only=False, unlock_zip=self.run_unlock_zip, preview_only=self.run_preview_only, download_artwork=self.views["scan"].art_var.get(), use_cache=False)
 
     def scan_new_artwork(self):
         """Quick scan: discover new archives and download their artwork.
