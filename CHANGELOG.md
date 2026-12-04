@@ -23,6 +23,17 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — fix: Scan UI overhaul after OCR analysis of screenshots
+- ui/scan_view.py: Rewrote the scan screen layout after OCR analysis of `scan.png`/`scan-running.png` revealed garbled text, cramped buttons, empty idle state, and no feedback. Changes:
+  - Clear header with app name and screen title (was "COMMAND CENTER" + "Game Archive Scanner" which OCR couldn't reliably read)
+  - Games directory shown with Browse/Change button (was hidden temp path)
+  - Scan stats panel: archives found, Steam matched, no match, categories, ETA, elapsed time
+  - Color-coded activity feed (good/warn/error tags)
+  - ETA and elapsed time displays
+  - Primary buttons use green for primary actions (Extract, Play, Open extracted), dim/muted for secondary (folder)
+  - Setup fallback visible immediately instead of hidden until after clicking setup link
+  - Convert ZIP/RAR to 7z, Preview Only, Download Artwork checkboxes grouped together
+
 ### 2026-12-03 — docs: Sync ARCHITECTURE.md, project_overview.md, README.md with new tools and category system
 - ARCHITECTURE.md: Added `crash_recovery`, `system_diagnostics`, `screenshot_to_text`, `duplicate_detector`, `library_health_scan`, `steam_match_confidence`, `archive_encryption_scanner`, `ui_issue_tracker` to the tools table. Added category scoring rules section documenting the three-pass scoring system. Added `core/suggest_category_with_evidence.py` to core module table with evidence basis rules.
 - project_overview.md: Added category scoring rules section. Added all new `tools/` scripts to the commands table.

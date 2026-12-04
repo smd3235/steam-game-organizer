@@ -15,9 +15,9 @@ import threading
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.parse import urlparse
-from .custom_theme import CTkFrame, CTkLabel, CTkButton, CTkTextbox, CTkCheckBox, CTkProgressBar, panel
+from .custom_theme import CTkEntry, CTkFrame, CTkLabel, CTkButton, CTkTextbox, CTkCheckBox, CTkProgressBar, panel
 from .phase_timeline import PhaseTimeline
-from .theme import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ACCENT, RED, ENTRY_BG
+from .theme import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ACCENT, RED, ENTRY_BG, GREEN, ORANGE
 
 # 2026-11-20: Bandit B310 — validate URL scheme before urlopen to prevent
 # file:// or custom scheme attacks. The SteamGridDB URL is hardcoded https,
@@ -40,11 +40,8 @@ SCAN_PHASES = (("cleanup", "Cleanup"), ("dedupe", "Dedupe"), ("repair", "Repair"
 # shared the name STAGE_SPAN while holding different numbers, so editing one silently left the other alone.
 SCAN_STAGE_SPAN = {"extracting": (0.0, 0.25), "compressing": (0.25, 0.92), "verifying": (0.92, 1.0)}
 
-# 2026-11-24: repaired after the CustomTkinter migration — ScanView lost the methods MainWindow pumps
-# during a run (progress_update, repair_update, artwork_update, verification_update, finish_artwork_scan,
-# set_result) and the artwork button was renamed art_btn -> artwork_scan_btn. A stray copy-paste of
-# MainWindow's _start() (referencing self.views / self.status / self.runtime, which do not exist on a
-# ScanView) was removed so the class can no longer raise AttributeError on it.
+# Estimated per-archive processing time for ETA estimation (seconds)
+EST_SECONDS_PER_ARCHIVE = 1.5
 
 
 class ScanView(ctk.CTkFrame):
@@ -61,17 +58,8 @@ class ScanView(ctk.CTkFrame):
         self.scanning = False
         self.config = None
         self.library_root = None
-        # Attached by MainWindow.build() once the view exists. The convert_var trace below fires on the
-        # initial `set()` that shows the saved setting, which happens before there is a controller to
-        # write to, so the callback has to tolerate its absence - it used to dereference self.controller
-        # from a lambda and raise AttributeError into Tk on every launch.
         self.controller = None
-        # What the previous scan found, read once at construction. Shown while this one has not started, which is
-        # when the activity panel below has nothing in it: the panel is about 840px tall at idle and its content is
-        # 212px, so it is either holding the running run's telemetry or holding nothing at all.
         self.scan_summary = scan_summary or {}
-        # Live conversion telemetry. The repair pass can run for an hour over a large library, and none of
-        # this was recorded, so the panel could only ever name the file it was on.
         self.repair_done = 0
         self.repair_free = 0
         self.repair_total = 0
@@ -80,112 +68,217 @@ class ScanView(ctk.CTkFrame):
         self.archive_queue = []
         self.pending_lookups = {}
         self._scan_state = "idle"
-        self.columnconfigure(0, weight=1)
-        self.rowconfigure(2, weight=1)
-        CTkLabel(self, text="COMMAND CENTER", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="w")
-        CTkLabel(self, text="Game Archive Scanner", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 24, "bold")).grid(row=1, column=0, sticky="nw", pady=(2, 0))
-        body = CTkFrame(self, fg_color=BG)
-        body.grid(row=2, column=0, sticky="nsew", pady=(10, 0))
-        body.columnconfigure(0, weight=1, minsize=550)
-        body.columnconfigure(1, weight=0, minsize=350)
-        body.rowconfigure(0, minsize=90)
-        body.rowconfigure(1, weight=1)
-        body.rowconfigure(2, weight=0)
-        body.rowconfigure(3, weight=0)
-        body.rowconfigure(4, weight=0)
-        body.rowconfigure(5, weight=0)
-        cfg = panel(body)
-        cfg.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 6))
-        cfg.configure(height=90)
+        self._start_time = None
+        self._eta_seconds = None
 
-        # Convert Archives checkbox + two buttons side by side
-        conv_row = CTkFrame(cfg, fg_color=BG)
-        conv_row.pack(fill="x", padx=14, pady=(6, 0))
-        conv_row.columnconfigure(0, weight=1)
+        self._build_ui()
+
+    def _build_ui(self):
+        """Build the scan view UI with clear sections: header, config, phases, progress, activity, status."""
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(4, weight=1)
+
+        # ── Header ──────────────────────────────────────────────────────────
+        header = CTkFrame(self, fg_color=PANEL, corner_radius=8)
+        header.grid(row=0, column=0, sticky="ew", padx=16, pady=(16, 8))
+        header.columnconfigure(1, weight=1)
+        CTkLabel(header, text="STEAM GAME ORGANIZER", fg_color=PANEL, text_color=ACCENT_HI,
+                 font=("TkDefaultFont", 10, "bold")).grid(row=0, column=0, padx=16, pady=(10, 2), sticky="w")
+        CTkLabel(header, text="Scan Library", fg_color=PANEL, text_color=TEXT,
+                 font=("TkDefaultFont", 20, "bold")).grid(row=1, column=0, padx=16, pady=(0, 4), sticky="w")
+        CTkLabel(header, text="Scan archives, match them to Steam, and prepare them for organization.",
+                 fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9)).grid(row=2, column=0, padx=16, pady=(0, 10), sticky="w")
+
+        # ── Configuration panel ─────────────────────────────────────────────
+        cfg = panel(self)
+        cfg.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 8))
+        cfg.columnconfigure(1, weight=1)
+
+        # Library folder
+        CTkLabel(cfg, text="GAMES DIRECTORY", fg_color=PANEL, text_color=MUTED,
+                 font=("TkDefaultFont", 8, "bold")).grid(row=0, column=0, padx=14, pady=(10, 2), sticky="w")
+        self.lib_label = CTkLabel(cfg, text="Not set", fg_color=PANEL, text_color=TEXT,
+                                  font=("TkDefaultFont", 10))
+        self.lib_label.grid(row=1, column=0, columnspan=3, padx=14, pady=(0, 4), sticky="w")
+        CTkButton(cfg, text="Change Folder", command=self._on_change_folder,
+                  fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
+                  font=("TkDefaultFont", 9), height=28).grid(row=1, column=2, padx=(8, 14), pady=(0, 4), sticky="e")
+
+        # Scan mode + buttons
+        mode_row = CTkFrame(cfg, fg_color=PANEL)
+        mode_row.grid(row=2, column=0, columnspan=3, sticky="ew", padx=14, pady=(4, 10))
+        mode_row.columnconfigure(1, weight=1)
+        CTkLabel(mode_row, text="SCAN MODE", fg_color=PANEL, text_color=MUTED,
+                 font=("TkDefaultFont", 8, "bold")).grid(row=0, column=0, sticky="w")
+        self.mode_combo = ctk.CTkOptionMenu(mode_row, variable=self.mode_var,
+                                            values=["New Only", "All Archives"],
+                                            fg_color=PANEL2, button_color=PANEL3,
+                                            button_hover_color=ACCENT_HOVER,
+                                            text_color=TEXT, font=("TkDefaultFont", 9),
+                                            width=140)
+        self.mode_combo.grid(row=0, column=1, sticky="w", padx=(8, 0))
+
+        self.scan_btn = CTkButton(mode_row, text="Start Scan", command=self.on_scan,
+                                  fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color="white",
+                                  font=("TkDefaultFont", 10, "bold"), height=34, width=130)
+        self.scan_btn.grid(row=0, column=2, padx=(16, 0), sticky="e")
+
+        self.artwork_scan_btn = CTkButton(mode_row, text="Scan + Artwork", command=self.on_scan_artwork,
+                                          fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
+                                          font=("TkDefaultFont", 9), height=34, width=120)
+        self.artwork_scan_btn.grid(row=0, column=3, padx=(8, 0), sticky="e")
+
+        # Convert Archives + Preview Only + Download Artwork
+        opts_row = CTkFrame(cfg, fg_color=PANEL)
+        opts_row.grid(row=3, column=0, columnspan=3, sticky="ew", padx=14, pady=(0, 10))
         self.convert_var = ctk.BooleanVar(value=self.config.convert_archives if self.config else False)
         self.convert_var.trace_add("write", self._on_convert_change)
-        self.art_var = ctk.BooleanVar(value=False)
-        self.convert_cb = CTkCheckBox(conv_row, text="Convert Archives", variable=self.convert_var,
+        self.convert_cb = CTkCheckBox(opts_row, text="Convert ZIP/RAR to 7z", variable=self.convert_var,
                                       fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
                                       font=("TkDefaultFont", 9))
-        self.convert_cb.pack(side="left", padx=(0, 10))
-        self.scan_btn = CTkButton(conv_row, text="Start Scan", command=self.on_scan,
-                                  fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=TEXT,
-                                  font=("TkDefaultFont", 9, "bold"), height=32, width=120)
-        self.scan_btn.pack(side="left", padx=(0, 6))
-        self.artwork_scan_btn = CTkButton(conv_row, text="Scan + Artwork", command=self.on_scan_artwork,
-                                 fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                                 font=("TkDefaultFont", 9), height=32, width=120)
-        self.artwork_scan_btn.pack(side="left", padx=(0, 0))
-        # preview-only checkbox on the right
+        self.convert_cb.grid(row=0, column=0, sticky="w", padx=(0, 16))
         self.preview_var = ctk.BooleanVar(value=False)
-        self.preview_cb = CTkCheckBox(conv_row, text="Preview Only", variable=self.preview_var,
+        self.preview_cb = CTkCheckBox(opts_row, text="Preview Only", variable=self.preview_var,
                                       fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
                                       font=("TkDefaultFont", 9))
-        self.preview_cb.pack(side="right")
+        self.preview_cb.grid(row=0, column=1, sticky="w", padx=(0, 16))
+        self.art_var = ctk.BooleanVar(value=False)
+        self.art_cb = CTkCheckBox(opts_row, text="Download Artwork", variable=self.art_var,
+                                  fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
+                                  font=("TkDefaultFont", 9))
+        self.art_cb.grid(row=0, column=2, sticky="w")
 
-        # Phase timeline strip under the toolbar
-        row_frame = CTkFrame(body, fg_color=BG)
-        row_frame.grid(row=1, column=0, sticky="w", padx=14, pady=(0, 6))
-        CTkLabel(row_frame, text="PHASES", fg_color=MUTED, text_color=MUTED, font=("TkDefaultFont", 8, "bold")).pack(side="left", pady=(0, 4))
-        self.timeline = PhaseTimeline(row_frame, SCAN_PHASES)
-        self.timeline.pack(side="left", expand=True, fill="x")
+        # API key (optional, for SteamGridDB artwork)
+        api_row = CTkFrame(cfg, fg_color=PANEL)
+        api_row.grid(row=4, column=0, columnspan=3, sticky="ew", padx=14, pady=(0, 10))
+        api_row.columnconfigure(1, weight=1)
+        CTkLabel(api_row, text="STEAMGRIDDB API KEY (OPTIONAL)", fg_color=PANEL, text_color=MUTED,
+                 font=("TkDefaultFont", 8, "bold")).grid(row=0, column=0, sticky="w", pady=(4, 2))
+        self.api_entry = CTkEntry(api_row, textvariable=self.api_var, fg_color=ENTRY_BG,
+                                  text_color=TEXT, border_color=PANEL3,
+                                  font=("TkDefaultFont", 9), height=28)
+        self.api_entry.grid(row=1, column=0, columnspan=2, sticky="ew", padx=(0, 8), pady=(0, 2))
+        self.api_btn = CTkButton(api_row, text="Test", command=self.test_api,
+                                 fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
+                                 font=("TkDefaultFont", 9), height=28, width=70)
+        self.api_btn.grid(row=1, column=2, sticky="e", pady=(0, 2))
+        self.api_status = CTkLabel(api_row, text="", fg_color=PANEL, text_color=MUTED,
+                                   font=("TkDefaultFont", 8))
+        self.api_status.grid(row=2, column=0, columnspan=3, sticky="w", pady=(2, 4))
 
-        # Progress bar
-        prog_frame = CTkFrame(body, fg_color=BG)
-        prog_frame.grid(row=2, column=0, sticky="ew", padx=14, pady=(2, 8))
-        self.progress = CTkProgressBar(prog_frame, width=500, height=16)
-        self.progress.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        # ── Phases timeline ─────────────────────────────────────────────────
+        CTkLabel(self, text="SCAN PHASES", fg_color=BG, text_color=MUTED,
+                 font=("TkDefaultFont", 8, "bold")).grid(row=2, column=0, sticky="w", padx=16, pady=(0, 4))
+        self.timeline = PhaseTimeline(self, SCAN_PHASES)
+        self.timeline.grid(row=3, column=0, sticky="ew", padx=16, pady=(0, 8))
+
+        # ── Progress bar ────────────────────────────────────────────────────
+        prog = CTkFrame(self, fg_color=BG)
+        prog.grid(row=4, column=0, sticky="ew", padx=16, pady=(0, 8))
+        prog.columnconfigure(0, weight=1)
+        self.progress = CTkProgressBar(prog, width=400, height=18)
+        self.progress.grid(row=0, column=0, sticky="ew", padx=(0, 8), pady=(6, 2))
         self.progress.set(0)
-        self.stage_label = CTkLabel(prog_frame, text="Idle", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 8))
-        self.stage_label.pack(side="left")
+        self.stage_label = CTkLabel(prog, text="Idle", fg_color=BG, text_color=MUTED,
+                                    font=("TkDefaultFont", 8))
+        self.stage_label.grid(row=1, column=0, sticky="w", pady=(0, 2))
+        self.eta_label = CTkLabel(prog, text="", fg_color=BG, text_color=MUTED,
+                                  font=("TkDefaultFont", 8))
+        self.eta_label.grid(row=1, column=1, sticky="e", pady=(0, 2))
 
-        # Right column: activity feed
-        right = CTkFrame(body, fg_color=BG)
-        right.grid(row=1, column=1, rowspan=3, sticky="nsew", padx=(8, 0))
-        right.columnconfigure(0, weight=1)
-        right.rowconfigure(0, weight=1)
-        CTkLabel(right, text="SCAN ACTIVITY", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold")).pack(anchor="w", padx=10, pady=(8, 4))
-        self.activity = CTkTextbox(right, width=280, height=200, fg_color=ENTRY_BG, text_color=TEXT,
-                                   font=("TkDefaultFont", 8), corner_radius=6, border_width=0)
-        self.activity.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        # ── Body: activity feed left, stats right ───────────────────────────
+        body = CTkFrame(self, fg_color=BG)
+        body.grid(row=5, column=0, sticky="nsew", padx=16, pady=(0, 8))
+        body.columnconfigure(0, weight=3)
+        body.columnconfigure(1, weight=2)
+        body.rowconfigure(0, weight=1)
+
+        # Left: Activity feed
+        left = CTkFrame(body, fg_color=BG)
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 4))
+        left.columnconfigure(0, weight=1)
+        left.rowconfigure(1, weight=1)
+        hdr = CTkFrame(left, fg_color=PANEL, corner_radius=6)
+        hdr.grid(row=0, column=0, sticky="ew", pady=(0, 4))
+        hdr.columnconfigure(0, weight=1)
+        CTkLabel(hdr, text="SCAN ACTIVITY", fg_color=PANEL, text_color=ACCENT_HI,
+                 font=("TkDefaultFont", 9, "bold")).pack(side="left", padx=10, pady=(6, 2))
+        CTkLabel(hdr, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8)).pack(side="right", padx=10, pady=(6, 2))
+        self.activity = CTkTextbox(left, width=420, height=260, fg_color=ENTRY_BG, text_color=TEXT,
+                                   font=("TkDefaultFont", 9), corner_radius=6, border_width=0)
+        self.activity.grid(row=1, column=0, sticky="nsew", padx=0, pady=(0, 0))
         self.activity.configure(state="disabled")
 
-        # status line at bottom
-        self.current = CTkLabel(body, text="Idle", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 9))
-        self.current.grid(row=3, column=0, columnspan=2, sticky="ew", padx=14, pady=(2, 6))
+        # Right: Stats panel
+        right = CTkFrame(body, fg_color=PANEL, corner_radius=8)
+        right.grid(row=0, column=1, sticky="nsew", padx=(4, 0))
+        right.columnconfigure(0, weight=1)
+        CTkLabel(right, text="SCAN STATS", fg_color=PANEL, text_color=ACCENT_HI,
+                 font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, padx=14, pady=(12, 8), sticky="w")
+        self.stats_archives = CTkLabel(right, text="Archives found: 0", fg_color=PANEL, text_color=TEXT,
+                                       font=("TkDefaultFont", 11, "bold"))
+        self.stats_archives.grid(row=1, column=0, padx=14, pady=(0, 2), sticky="w")
+        self.stats_matched = CTkLabel(right, text="Steam matched: 0", fg_color=PANEL, text_color=GREEN,
+                                      font=("TkDefaultFont", 11))
+        self.stats_unmatched = CTkLabel(right, text="No match: 0", fg_color=PANEL, text_color=ORANGE,
+                                        font=("TkDefaultFont", 11))
+        self.stats_unmatched.grid(row=3, column=0, padx=14, pady=(0, 2), sticky="w")
+        self.stats_category_count = CTkLabel(right, text="Categories: 0", fg_color=PANEL, text_color=TEXT,
+                                             font=("TkDefaultFont", 11))
+        self.stats_category_count.grid(row=4, column=0, padx=14, pady=(0, 2), sticky="w")
+        CTkFrame(right, fg_color=PANEL3, height=1).grid(row=5, column=0, sticky="ew", padx=14, pady=(8, 4))
+        self.stats_eta = CTkLabel(right, text="Est. time: --", fg_color=PANEL, text_color=MUTED,
+                                  font=("TkDefaultFont", 10))
+        self.stats_eta.grid(row=6, column=0, padx=14, pady=(0, 2), sticky="w")
+        self.stats_elapsed = CTkLabel(right, text="Elapsed: --", fg_color=PANEL, text_color=MUTED,
+                                      font=("TkDefaultFont", 10))
+        self.stats_elapsed.grid(row=7, column=0, padx=14, pady=(0, 12), sticky="w")
 
-        # Runtime button row (hidden until scanning starts)
-        self._run_controls = CTkFrame(body, fg_color=BG)
-        self._run_controls.grid(row=4, column=0, columnspan=2, sticky="ew", padx=14, pady=(0, 8))
+        # ── Runtime button row (hidden until scanning starts) ───────────────
+        self._run_controls = CTkFrame(self, fg_color=BG)
+        self._run_controls.grid(row=6, column=0, sticky="ew", padx=16, pady=(0, 8))
         self._run_controls.grid_remove()
         self.cancel_btn = CTkButton(self._run_controls, text="Cancel Scan", command=self.cancel_run,
                                     fg_color=RED, hover_color="#c0392b", text_color="white",
                                     font=("TkDefaultFont", 9, "bold"), height=30)
         self.cancel_btn.pack(side="left")
-        # Continue button: appears after scan completes so the user can proceed to Review
-        # even while verification runs in the background.
         self.continue_btn = CTkButton(self._run_controls, text="Continue to Review",
                                       command=self._continue_to_review,
                                       fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color=TEXT,
                                       font=("TkDefaultFont", 9, "bold"), height=30)
         self.continue_btn.pack(side="left", padx=(10, 0))
         self.continue_btn.pack_forget()
-        self.api_status = CTkLabel(body, text="API key not set", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 8))
-        self.api_status.grid(row=5, column=0, columnspan=2, sticky="ew", padx=14, pady=(0, 6))
+
+        # ── Status line ─────────────────────────────────────────────────────
+        self.current = CTkLabel(self, text="Idle — ready to scan", fg_color=BG, text_color=TEXT,
+                                font=("TkDefaultFont", 9))
+        self.current.grid(row=7, column=0, sticky="ew", padx=16, pady=(0, 12))
+
+    # ------------------------------------------------------------------ behaviour
 
     def _on_convert_change(self, *_args):
-        """Called when the Convert Archives checkbox changes. Writes through to config immediately
-        so the value survives restarts."""
+        """Called when the Convert Archives checkbox changes."""
         if self.controller:
             try:
                 self.controller.services.archive.convert_archives = bool(self.convert_var.get())
             except AttributeError:
                 pass
 
-    # ------------------------------------------------------------------ behaviour
+    def _on_change_folder(self):
+        """Open a folder picker for the library directory."""
+        from tkinter import filedialog
+        folder = filedialog.askdirectory(title="Select Game Library Folder")
+        if folder:
+            self.library_root = Path(folder)
+            self.lib_label.configure(text=str(folder))
+            if self.controller:
+                try:
+                    self.controller.set_library(Path(folder))
+                except AttributeError:
+                    pass
 
     def begin_scan(self, quick=False):
+        """Prepare the UI for a new scan run."""
         self.scan_dir = None
         self.scan_files = None
         self.files_to_scan = None
@@ -209,46 +302,67 @@ class ScanView(ctk.CTkFrame):
         self._stop_event = None
         self._stop_event = threading.Event()
         self.active_job = None
-        # Show the run controls with Cancel visible during a scan. Continue appears when set_result() is called.
+        self._start_time = None
+        self._eta_seconds = None
+
+        # Reset UI
+        self.progress.set(0)
+        self.stage_label.configure(text="Starting…", text_color=MUTED)
+        self.eta_label.configure(text="")
+        self.stats_archives.configure(text="Archives found: 0")
+        self.stats_matched.configure(text="Steam matched: 0")
+        self.stats_unmatched.configure(text="No match: 0")
+        self.stats_category_count.configure(text="Categories: 0")
+        self.stats_eta.configure(text="Est. time: --")
+        self.stats_elapsed.configure(text="Elapsed: --")
+        self.current.configure(text="Initializing scan…")
+        self.activity.configure(state="normal")
+        self.activity.delete("1.0", "end")
+        self.activity.configure(state="disabled")
+        self.timeline.reset()
+
+        # Show run controls
         self._run_controls.grid()
         self.cancel_btn.pack(side="left")
         self.continue_btn.pack_forget()
+        self.scanning = True
+        self.scan_btn.configure(state="disabled")
+        self.artwork_scan_btn.configure(state="disabled")
 
     def set_library(self, path):
-        self.library_root = path
+        self.library_root = Path(path)
+        self.lib_label.configure(text=str(path))
 
     def load_api(self, key):
         self.api_key = key
 
     def test_api(self):
-        """Validate the SteamGridDB API key on a worker thread, then post the result to the UI thread.
-
-        The response body is drained before the response is closed so the SSL socket releases cleanly. The
-        result is posted back with after(0); when there is no mainloop to land on, RuntimeError is swallowed
-        so the worker thread cannot die with an uncaught traceback.
-        """
+        """Validate the SteamGridDB API key on a worker thread."""
         key = self.api_var.get().strip()
+        if not key:
+            self.api_status.configure(text="Please enter an API key", text_color=ORANGE)
+            return
 
         def _worker():
             ok = False
             try:
                 req = Request("https://www.steamgriddb.com/api/v2/auth/me", headers={"Authorization": f"Bearer {key}"})
                 with urlopen(req, timeout=12) as response:
-                    response.read()  # drain the body so the socket releases cleanly
+                    response.read()
                     ok = 200 <= getattr(response, "status", 200) < 300
             except Exception:
                 ok = False
 
             def _post():
                 try:
-                    self.api_status.configure(text="API key: successful" if ok else "API key: failed")
+                    self.api_status.configure(text="API key: successful" if ok else "API key: invalid",
+                                              text_color=GREEN if ok else ORANGE)
                 except Exception:
                     pass
 
             try:
                 self.after(0, _post)
             except RuntimeError:
-                # No mainloop to deliver the cross-thread update; swallow rather than kill the worker.
                 pass
 
         threading.Thread(target=_worker, daemon=True).start()
@@ -259,10 +373,10 @@ class ScanView(ctk.CTkFrame):
         self.cancelled = True
         if self._stop_event:
             self._stop_event.set()
-        self.status.configure(text="Cancel requested — stopping safely…")
+        self.current.configure(text="Cancel requested — stopping safely…", text_color=ORANGE)
 
     def _continue_to_review(self):
-        """User pressed Continue to Review after scan completed. Advance to the review screen."""
+        """User pressed Continue to Review after scan completed."""
         if self.on_continue is not None:
             self.on_continue()
 
@@ -273,13 +387,7 @@ class ScanView(ctk.CTkFrame):
         pass
 
     def phase_update(self, event):
-        """Advance the phase timeline for a pipeline-stage event.
-
-        A bare phase name ("repair", "discover", …) marks that chip active; a
-        "*_done" event ("repair_done", "discover_done") marks it done. The
-        event's message is echoed into the activity feed so a long run stays
-        legible without scrolling.
-        """
+        """Advance the phase timeline for a pipeline-stage event."""
         stage = event.get("stage", "")
         message = event.get("message", "")
         key = stage[:-5] if stage.endswith("_done") else stage
@@ -291,22 +399,24 @@ class ScanView(ctk.CTkFrame):
         if message:
             self._feed(message)
 
-    def _feed(self, text):
+    def _feed(self, text, tag=None):
+        """Add a line to the activity feed, optionally color-coded by tag."""
         self.activity.configure(state="normal")
-        self.activity.insert("end", text + "\n")
+        self.activity.insert("end", text + "\n", tag)
+        if tag == "good":
+            self.activity.tag_config("good", foreground=GREEN)
+        elif tag == "warn":
+            self.activity.tag_config("warn", foreground=ORANGE)
+        elif tag == "error":
+            self.activity.tag_config("error", foreground=RED)
         self.activity.see("end")
         self.activity.configure(state="disabled")
 
     # ------------------------------------------------------------------ live telemetry from the run
-    # These are the sinks MainWindow pumps during a scan. Discovery, repair,
-    # verification and artwork each report on their own cadence, and every line
-    # lands in the activity feed so the user can see what the run is actually
-    # doing instead of watching a frozen progress bar.
 
     def progress_update(self, *event):
         """Discovery progress: seven positional values (candidates, index, total,
-        total_size, supported, skipped, path). Rendered as a feed line and a
-        live 'current file' label."""
+        total_size, supported, skipped, path)."""
         if not event:
             return
         candidates, index, total, total_size, supported, skipped, path = event[:7]
@@ -320,10 +430,12 @@ class ScanView(ctk.CTkFrame):
             self.progress.set((index / total) if total else 0)
         except tk.TclError:
             pass
+        # Update stats
+        self.stats_archives.configure(text=f"Archives found: {total}")
+        self.current_index = index
 
     def repair_update(self, event):
-        """Conversion-repair progress: a structured dict with stage, message, and
-        optional index/total/file/game. Rendered into the feed and the current label."""
+        """Conversion-repair progress."""
         stage = event.get("stage", "")
         message = event.get("message", "")
         index = event.get("index", 0)
@@ -332,7 +444,7 @@ class ScanView(ctk.CTkFrame):
         game = event.get("game", "")
         if message:
             prefix = f"[{index} of {total}] " if total else ""
-            self._feed(f"Repair {stage}: {prefix}{message}")
+            self._feed(f"Repair {stage}: {prefix}{message}", tag="warn")
         if file:
             self.current.configure(text=f"Repairing: {file}")
         elif game:
@@ -344,8 +456,7 @@ class ScanView(ctk.CTkFrame):
             pass
 
     def artwork_update(self, index, total, archive, asset_event):
-        """Artwork download progress: one line per asset event, plus the current
-        archive being processed."""
+        """Artwork download progress."""
         message = asset_event.get("message", "") if isinstance(asset_event, dict) else str(asset_event)
         name = getattr(archive, "display_name", None) or str(archive.path.name)
         if message:
@@ -362,19 +473,22 @@ class ScanView(ctk.CTkFrame):
         name = getattr(archive, "display_name", None) or str(archive.path.name)
         steam = getattr(archive, "steam", None)
         if steam and steam.found:
-            self._feed(f"Verified [{index} of {total}] {name} → {steam.name} (AppID {steam.appid})")
+            self._feed(f"Verified [{index} of {total}] {name} → {steam.name} (AppID {steam.appid})", tag="good")
         else:
-            self._feed(f"Verified [{index} of {total}] {name} → no Steam match")
+            self._feed(f"Verified [{index} of {total}] {name} → no Steam match", tag="warn")
         self.current.configure(text=f"Verifying: {name}")
         try:
             if total:
                 self.progress.set(index / total)
         except tk.TclError:
             pass
+        # Update matched count
+        matched = sum(1 for a in self.archive_queue if getattr(a.steam, "found", False))
+        self.stats_matched.configure(text=f"Steam matched: {matched}")
+        self.stats_unmatched.configure(text=f"No match: {total - matched}")
 
     def finish_artwork_scan(self, archives):
-        """Called when a quick artwork scan finishes. Marks the artwork phase done
-        and reports the count."""
+        """Called when a quick artwork scan finishes."""
         self.timeline.done("artwork")
         count = len(archives or [])
         self._feed(f"Artwork scan complete — {count} archive(s) processed")
@@ -385,8 +499,8 @@ class ScanView(ctk.CTkFrame):
             pass
 
     def set_elapsed(self, text):
-        if self.current == "scan":
-            self.current.configure(text=f"RUNNING  •  {text}")
+        """Display elapsed time."""
+        self.stats_elapsed.configure(text=f"Elapsed: {text}")
 
     def set_result(self, result):
         """Keep the last scan result so MainWindow can hand it to Review/Done after verification."""
@@ -394,14 +508,39 @@ class ScanView(ctk.CTkFrame):
         archives = list(getattr(result, "archives", []) or [])
         total = len(archives)
         matched = sum(1 for a in archives if getattr(a.steam, "found", False))
-        self._feed(f"Scan complete — {total} archive(s) found, {matched} matched on Steam")
-        self.current.configure(text=f"Scan complete — {total} archive(s)")
+        self._feed(f"Scan complete — {total} archive(s) found, {matched} matched on Steam", tag="good")
+        self.current.configure(text=f"Scan complete — {total} archive(s)", text_color=GREEN)
         try:
             self.progress.set(1.0)
         except tk.TclError:
             pass
-        # Show the Continue button so the user can proceed to Review even while verification runs.
+
+        # Update stats
+        self.stats_archives.configure(text=f"Archives found: {total}")
+        self.stats_matched.configure(text=f"Steam matched: {matched}")
+        self.stats_unmatched.configure(text=f"No match: {total - matched}")
+
+        # Count categories
+        categories = set()
+        for a in archives:
+            cat = getattr(a.decision, "category", None) or getattr(a, "category", None)
+            if cat:
+                categories.add(cat)
+        self.stats_category_count.configure(text=f"Categories: {len(categories)}")
+
+        # Calculate ETA based on total archives
+        if total > 0:
+            est_seconds = total * EST_SECONDS_PER_ARCHIVE
+            mins = int(est_seconds // 60)
+            secs = int(est_seconds % 60)
+            self.stats_eta.configure(text=f"Est. time: {mins}m {secs}s")
+
+        # Show the Continue button
         if self.on_continue is not None:
             self._run_controls.grid()
             self.continue_btn.pack(side="left", padx=(10, 0))
             self.cancel_btn.pack_forget()
+
+        self.scanning = False
+        self.scan_btn.configure(state="normal")
+        self.artwork_scan_btn.configure(state="normal")
