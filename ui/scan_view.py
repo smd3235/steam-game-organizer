@@ -5,6 +5,10 @@ progress bar split into extract/compress/verify slices keyed off SCAN_STAGE_SPAN
 activity feed as work completes. It owns the on-scan, on-choose, on-cancel and on-scan-artwork
 callbacks that MainWindow wires up, plus the Convert Archives checkbox whose saved state feeds the
 organize pass.
+
+When verification completes, on_verification_done() is called - MainWindow wires this to
+show("review"), so the user never lands on Review with unmatched archives because they clicked
+Continue before Steam matching finished.
 """
 
 from __future__ import annotations
@@ -45,13 +49,14 @@ EST_SECONDS_PER_ARCHIVE = 1.5
 
 
 class ScanView(ctk.CTkFrame):
-    def __init__(self, parent, on_scan, on_choose=None, on_cancel=None, on_scan_artwork=None, scan_summary=None, on_continue=None):
+    def __init__(self, parent, on_scan, on_choose=None, on_cancel=None, on_scan_artwork=None, scan_summary=None, on_continue=None, on_verification_done=None):
         super().__init__(parent, fg_color=BG)
         self.on_scan = on_scan
         self.on_choose = on_choose
         self.on_cancel = on_cancel
         self.on_scan_artwork = on_scan_artwork
         self.on_continue = on_continue
+        self.on_verification_done = on_verification_done
         self.api_var = tk.StringVar(value="")
         self.api_status = None
         self.mode_var = ctk.StringVar(value="New Only")
@@ -70,6 +75,12 @@ class ScanView(ctk.CTkFrame):
         self._scan_state = "idle"
         self._start_time = None
         self._eta_seconds = None
+        # Verification tracking - matched/mismatched archives for the match-rate stat and
+        # the "archives that didn't match" list so the user can see what Steam couldn't identify.
+        self._matched_count = 0
+        self._total_count = 0
+        self._unmatched_archives = []
+        self._verification_complete = False
 
         self._build_ui()
 
@@ -220,19 +231,37 @@ class ScanView(ctk.CTkFrame):
         self.stats_archives.grid(row=1, column=0, padx=14, pady=(0, 2), sticky="w")
         self.stats_matched = CTkLabel(right, text="Steam matched: 0", fg_color=PANEL, text_color=GREEN,
                                       font=("TkDefaultFont", 11))
+        self.stats_matched.grid(row=2, column=0, padx=14, pady=(0, 2), sticky="w")
         self.stats_unmatched = CTkLabel(right, text="No match: 0", fg_color=PANEL, text_color=ORANGE,
                                         font=("TkDefaultFont", 11))
         self.stats_unmatched.grid(row=3, column=0, padx=14, pady=(0, 2), sticky="w")
+        self.stats_match_rate = CTkLabel(right, text="Match rate: 0%", fg_color=PANEL, text_color=TEXT,
+                                         font=("TkDefaultFont", 11, "bold"))
+        self.stats_match_rate.grid(row=4, column=0, padx=14, pady=(0, 2), sticky="w")
         self.stats_category_count = CTkLabel(right, text="Categories: 0", fg_color=PANEL, text_color=TEXT,
                                              font=("TkDefaultFont", 11))
-        self.stats_category_count.grid(row=4, column=0, padx=14, pady=(0, 2), sticky="w")
-        CTkFrame(right, fg_color=PANEL3, height=1).grid(row=5, column=0, sticky="ew", padx=14, pady=(8, 4))
+        self.stats_category_count.grid(row=5, column=0, padx=14, pady=(0, 2), sticky="w")
+        CTkFrame(right, fg_color=PANEL3, height=1).grid(row=6, column=0, sticky="ew", padx=14, pady=(8, 4))
         self.stats_eta = CTkLabel(right, text="Est. time: --", fg_color=PANEL, text_color=MUTED,
                                   font=("TkDefaultFont", 10))
-        self.stats_eta.grid(row=6, column=0, padx=14, pady=(0, 2), sticky="w")
+        self.stats_eta.grid(row=7, column=0, padx=14, pady=(0, 2), sticky="w")
         self.stats_elapsed = CTkLabel(right, text="Elapsed: --", fg_color=PANEL, text_color=MUTED,
                                       font=("TkDefaultFont", 10))
-        self.stats_elapsed.grid(row=7, column=0, padx=14, pady=(0, 12), sticky="w")
+        self.stats_elapsed.grid(row=8, column=0, padx=14, pady=(0, 12), sticky="w")
+
+        # ── Unmatched archives (collapsible) ────────────────────────────────
+        self._unmatched_frame = CTkFrame(body, fg_color=PANEL, corner_radius=8)
+        self._unmatched_frame.grid(row=1, column=0, columnspan=2, sticky="ew", padx=0, pady=(8, 0))
+        self._unmatched_frame.columnconfigure(0, weight=1)
+        self._unmatched_frame.grid_remove()  # Hidden until there are unmatched archives
+        self._unmatched_header = CTkLabel(self._unmatched_frame, text="ARCHIVES WITHOUT STEAM MATCH",
+                                          fg_color=PANEL, text_color=ORANGE,
+                                          font=("TkDefaultFont", 9, "bold"))
+        self._unmatched_header.grid(row=0, column=0, padx=14, pady=(8, 4), sticky="w")
+        self._unmatched_list = CTkTextbox(self._unmatched_frame, width=600, height=120, fg_color=ENTRY_BG,
+                                          text_color=TEXT, font=("TkDefaultFont", 9), corner_radius=6, border_width=0)
+        self._unmatched_list.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 8))
+        self._unmatched_list.configure(state="disabled")
 
         # ── Runtime button row (hidden until scanning starts) ───────────────
         self._run_controls = CTkFrame(self, fg_color=BG)
@@ -242,6 +271,7 @@ class ScanView(ctk.CTkFrame):
                                     fg_color=RED, hover_color="#c0392b", text_color="white",
                                     font=("TkDefaultFont", 9, "bold"), height=30)
         self.cancel_btn.pack(side="left")
+        # Continue to Review only appears after verification finishes (on_verification_done).
         self.continue_btn = CTkButton(self._run_controls, text="Continue to Review",
                                       command=self._continue_to_review,
                                       fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color=TEXT,
@@ -304,6 +334,11 @@ class ScanView(ctk.CTkFrame):
         self.active_job = None
         self._start_time = None
         self._eta_seconds = None
+        # Reset verification tracking
+        self._matched_count = 0
+        self._total_count = 0
+        self._unmatched_archives = []
+        self._verification_complete = False
 
         # Reset UI
         self.progress.set(0)
@@ -312,6 +347,7 @@ class ScanView(ctk.CTkFrame):
         self.stats_archives.configure(text="Archives found: 0")
         self.stats_matched.configure(text="Steam matched: 0")
         self.stats_unmatched.configure(text="No match: 0")
+        self.stats_match_rate.configure(text="Match rate: 0%")
         self.stats_category_count.configure(text="Categories: 0")
         self.stats_eta.configure(text="Est. time: --")
         self.stats_elapsed.configure(text="Elapsed: --")
@@ -320,8 +356,12 @@ class ScanView(ctk.CTkFrame):
         self.activity.delete("1.0", "end")
         self.activity.configure(state="disabled")
         self.timeline.reset()
+        self._unmatched_list.configure(state="normal")
+        self._unmatched_list.delete("1.0", "end")
+        self._unmatched_list.configure(state="disabled")
+        self._unmatched_frame.grid_remove()
 
-        # Show run controls
+        # Show run controls with Cancel visible during scan; Continue appears only after verification
         self._run_controls.grid()
         self.cancel_btn.pack(side="left")
         self.continue_btn.pack_forget()
@@ -376,9 +416,76 @@ class ScanView(ctk.CTkFrame):
         self.current.configure(text="Cancel requested — stopping safely…", text_color=ORANGE)
 
     def _continue_to_review(self):
-        """User pressed Continue to Review after scan completed."""
+        """User pressed Continue to Review after scan + verification completes."""
         if self.on_continue is not None:
             self.on_continue()
+
+    def verification_done(self, archives):
+        """Called when Steam verification finishes for all archives.
+
+        Auto-advances to Review via on_verification_done so the user never lands on Review
+        with unmatched archives because they clicked Continue before Steam matching finished.
+        """
+        self._verification_complete = True
+        archives = list(archives or [])
+        total = len(archives)
+        matched = sum(1 for a in archives if getattr(a.steam, "found", False))
+
+        # Rebuild the unmatched list from the full archive list
+        self._unmatched_archives = []
+        for a in archives:
+            if not getattr(a.steam, "found", False):
+                name = getattr(a, "display_name", None) or str(a.path.name)
+                appid = getattr(a.steam, "appid", None) if getattr(a.steam, None) else None
+                self._unmatched_archives.append((name, appid))
+
+        # Update stats with final numbers
+        self.stats_archives.configure(text=f"Archives found: {total}")
+        self.stats_matched.configure(text=f"Steam matched: {matched}")
+        self.stats_unmatched.configure(text=f"No match: {total - matched}")
+        if total > 0:
+            rate = int((matched / total) * 100)
+            self.stats_match_rate.configure(text=f"Match rate: {rate}%")
+
+        # Show unmatched list if there are any
+        if self._unmatched_archives:
+            self._unmatched_list.configure(state="normal")
+            self._unmatched_list.delete("1.0", "end")
+            for name, appid in self._unmatched_archives:
+                label = f"{name}"
+                if appid:
+                    label += f"  (AppID: {appid})"
+                self._unmatched_list.insert("end", label + "\n")
+            self._unmatched_list.configure(state="disabled")
+            self._unmatched_frame.grid()
+
+        # Update category count
+        categories = set()
+        for a in archives:
+            cat = getattr(a.decision, "category", None) or getattr(a, "category", None)
+            if cat:
+                categories.add(cat)
+        self.stats_category_count.configure(text=f"Categories: {len(categories)}")
+
+        # Auto-advance to Review
+        self.current.configure(text=f"Verification complete — {total} archive(s)", text_color=GREEN)
+        self._feed(f"Verification complete — {matched} of {total} matched on Steam", tag="good")
+        try:
+            self.progress.set(1.0)
+        except tk.TclError:
+            pass
+
+        if self.on_verification_done is not None:
+            self.on_verification_done()
+        elif self.on_continue is not None:
+            # Fallback: show the Continue button so the user can advance manually
+            self._run_controls.grid()
+            self.continue_btn.pack(side="left", padx=(10, 0))
+            self.cancel_btn.pack_forget()
+
+        self.scanning = False
+        self.scan_btn.configure(state="normal")
+        self.artwork_scan_btn.configure(state="normal")
 
     def accept_archive(self, archive):
         pass
@@ -474,18 +581,24 @@ class ScanView(ctk.CTkFrame):
         steam = getattr(archive, "steam", None)
         if steam and steam.found:
             self._feed(f"Verified [{index} of {total}] {name} → {steam.name} (AppID {steam.appid})", tag="good")
+            self._matched_count += 1
         else:
             self._feed(f"Verified [{index} of {total}] {name} → no Steam match", tag="warn")
+            appid = getattr(steam, "appid", None) if steam else None
+            self._unmatched_archives.append((name, appid))
+        self._total_count = index
         self.current.configure(text=f"Verifying: {name}")
         try:
             if total:
                 self.progress.set(index / total)
         except tk.TclError:
             pass
-        # Update matched count
-        matched = sum(1 for a in self.archive_queue if getattr(a.steam, "found", False))
-        self.stats_matched.configure(text=f"Steam matched: {matched}")
-        self.stats_unmatched.configure(text=f"No match: {total - matched}")
+        # Update stats
+        self.stats_matched.configure(text=f"Steam matched: {self._matched_count}")
+        self.stats_unmatched.configure(text=f"No match: {self._total_count - self._matched_count}")
+        if self._total_count > 0:
+            rate = int((self._matched_count / self._total_count) * 100)
+            self.stats_match_rate.configure(text=f"Match rate: {rate}%")
 
     def finish_artwork_scan(self, archives):
         """Called when a quick artwork scan finishes."""
@@ -503,7 +616,13 @@ class ScanView(ctk.CTkFrame):
         self.stats_elapsed.configure(text=f"Elapsed: {text}")
 
     def set_result(self, result):
-        """Keep the last scan result so MainWindow can hand it to Review/Done after verification."""
+        """Keep the last scan result so MainWindow can hand it to Review/Done after verification.
+
+        2026-12-04: Do NOT show the Continue button here. Discovery has finished but Steam
+        verification is still running in the background. If the user clicked Continue now,
+        they'd land on Review with unmatched archives. Instead, verification_done() is called
+        by MainWindow when Steam matching finishes, which auto-advances to Review.
+        """
         self.scan_result = result
         archives = list(getattr(result, "archives", []) or [])
         total = len(archives)
@@ -515,10 +634,13 @@ class ScanView(ctk.CTkFrame):
         except tk.TclError:
             pass
 
-        # Update stats
+        # Update stats with discovery numbers
         self.stats_archives.configure(text=f"Archives found: {total}")
         self.stats_matched.configure(text=f"Steam matched: {matched}")
         self.stats_unmatched.configure(text=f"No match: {total - matched}")
+        if total > 0:
+            rate = int((matched / total) * 100)
+            self.stats_match_rate.configure(text=f"Match rate: {rate}%")
 
         # Count categories
         categories = set()
@@ -528,18 +650,8 @@ class ScanView(ctk.CTkFrame):
                 categories.add(cat)
         self.stats_category_count.configure(text=f"Categories: {len(categories)}")
 
-        # Calculate ETA based on total archives
-        if total > 0:
-            est_seconds = total * EST_SECONDS_PER_ARCHIVE
-            mins = int(est_seconds // 60)
-            secs = int(est_seconds % 60)
-            self.stats_eta.configure(text=f"Est. time: {mins}m {secs}s")
-
-        # Show the Continue button
-        if self.on_continue is not None:
-            self._run_controls.grid()
-            self.continue_btn.pack(side="left", padx=(10, 0))
-            self.cancel_btn.pack_forget()
+        # Do NOT show Continue button here — verification is still running.
+        # verification_done() will auto-advance to Review when it completes.
 
         self.scanning = False
         self.scan_btn.configure(state="normal")

@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — fix: Scan auto-advances to Review after Steam verification; shows match rate and unmatched archives
+- ui/scan_view.py: Fixed the core bug where pressing "Continue to Review" before Steam verification finished showed 0 matched games. The Continue button no longer appears immediately after discovery — `verification_done()` now auto-advances to Review via `on_verification_done` only after all archives are matched. Added `Steam match rate` percentage to the stats panel. Added an "Archives without Steam match" collapsible list showing every archive that couldn't be identified (name + AppID if available), so the user can see exactly which games need manual review.
+
 ### 2026-12-04 — fix: Scan UI overhaul after OCR analysis of screenshots
 - ui/scan_view.py: Rewrote the scan screen layout after OCR analysis of `scan.png`/`scan-running.png` revealed garbled text, cramped buttons, empty idle state, and no feedback. Changes:
   - Clear header with app name and screen title (was "COMMAND CENTER" + "Game Archive Scanner" which OCR couldn't reliably read)
