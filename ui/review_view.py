@@ -51,7 +51,7 @@ class ReviewView(ctk.CTkFrame):
         CTkLabel(head, text="GAME REVIEW", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold")).pack(side="left")
         self.progress = CTkLabel(head, text="Verification idle", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9, "bold"))
         self.progress.pack(side="right")
-        self.summary = CTkLabel(head, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 8, "bold"))
+        self.summary = CTkLabel(head, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 9, "bold"))
         self.summary.pack(side="right", padx=18)
         controls = panel(self)
         controls.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 4))
@@ -60,7 +60,7 @@ class ReviewView(ctk.CTkFrame):
         # Search group
         search_frame = CTkFrame(controls, fg_color=PANEL)
         search_frame.grid(row=0, column=0, sticky="w", padx=(0, 10))
-        CTkLabel(search_frame, text="SEARCH", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8, "bold")).pack(side="left")
+        CTkLabel(search_frame, text="SEARCH", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9, "bold")).pack(side="left")
         self.search_entry = CTkEntry(search_frame, textvariable=self.search_var, fg_color=ENTRY_BG, text_color=TEXT,
                                      border_width=0, corner_radius=6, width=200)
         self.search_entry.pack(side="left", padx=(5, 0))
@@ -69,7 +69,7 @@ class ReviewView(ctk.CTkFrame):
         # Filter group
         filter_frame = CTkFrame(controls, fg_color=PANEL)
         filter_frame.grid(row=0, column=1, sticky="w", padx=(0, 10))
-        CTkLabel(filter_frame, text="FILTER", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8, "bold")).pack(side="left")
+        CTkLabel(filter_frame, text="FILTER", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9, "bold")).pack(side="left")
         self.filter_combo = CTkComboBox(filter_frame, values=["All", "Needs Review", "Verified", "Accepted", "Skipped", "Artwork"],
                                         width=130, command=lambda _v: self._filters_changed())
         self.filter_combo.pack(side="left", padx=(5, 0))
@@ -153,10 +153,10 @@ class ReviewView(ctk.CTkFrame):
         # Edit row: title + category
         edit = CTkFrame(detail_frame, fg_color=BG)
         edit.pack(fill="x", padx=14, pady=(0, 12))
-        CTkLabel(edit, text="TITLE", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 8, "bold")).pack(side="left")
+        CTkLabel(edit, text="TITLE", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9, "bold")).pack(side="left")
         self.title_entry = CTkEntry(edit, fg_color=ENTRY_BG, text_color=TEXT, border_width=0, corner_radius=6, width=260)
         self.title_entry.pack(side="left", padx=(8, 12), fill="x", expand=True)
-        CTkLabel(edit, text="CATEGORY", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 8, "bold")).pack(side="left")
+        CTkLabel(edit, text="CATEGORY", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9, "bold")).pack(side="left")
         self.category_combo = CTkComboBox(edit, values=[], width=150)
         self.category_combo.pack(side="left")
 

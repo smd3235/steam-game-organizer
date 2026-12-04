@@ -169,7 +169,7 @@ class BatchExtractWindow(ctk.CTkToplevel):
         self.remaining = CTkLabel(self.progress_frame, text="0 of 0 done - 0 remaining", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9))
         self.remaining.pack(anchor="w", padx=0, pady=(0, 4))
 
-        self.metrics = CTkLabel(self.progress_frame, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 8))
+        self.metrics = CTkLabel(self.progress_frame, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9))
         self.metrics.pack(anchor="w", padx=0, pady=(0, 0))
 
         self.summary = CTkLabel(self.progress_frame, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 9), justify="left")

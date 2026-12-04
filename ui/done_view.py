@@ -107,13 +107,13 @@ class DoneView(ctk.CTkFrame):
             ("free", "Free space:"),
         ]):
             ct = col * 2
-            CTkLabel(facts, text=label_text.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8, "bold")).grid(row=0, column=ct, sticky="w", padx=(14, 6))
+            CTkLabel(facts, text=label_text.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9, "bold")).grid(row=0, column=ct, sticky="w", padx=(14, 6))
             val = CTkLabel(facts, text="—", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 9), anchor="w")
             val.grid(row=0, column=ct + 1, sticky="w", padx=(0, 14))
             self.facts[key] = val
 
         # Results list: one row per archive with its conversion badge.
-        self.result_list = CTkTextbox(self, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 9), corner_radius=6, border_width=0, height=10)
+        self.result_list = CTkTextbox(self, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 9), corner_radius=6, border_width=0, height=200)
         self.result_list.grid(row=4, column=0, sticky="nsew", padx=14, pady=(0, 8))
         self.result_list.configure(state="disabled")
 

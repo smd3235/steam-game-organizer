@@ -31,25 +31,25 @@ class GameCard(ctk.CTkFrame):
         # says nothing.
         cat = archive.decision.category or "Unsorted"
         strip_color = _CATEGORY_COLORS.get(cat, MUTED)
-        self._strip = ctk.CTkFrame(self, fg_color=strip_color, height=14)
+        self._strip = ctk.CTkFrame(self, fg_color=strip_color, height=20)
         self._strip.pack(anchor="w", fill="x", pady=(0, 4))
         top = CTkFrame(self, fg_color=PANEL)
         top.pack(fill="x")
         self.title = CTkLabel(top, text=(archive.steam.name or archive.display_name), fg_color=PANEL, text_color=TEXT, anchor="w", justify="left", wraplength=260, font=("TkDefaultFont", 10, "bold"))
         self.title.pack(side="left", fill="x", expand=True)
-        self.badge = CTkLabel(top, text="NEW", fg_color=ACCENT, text_color="white", font=("TkDefaultFont", 7, "bold"), padx=6, pady=3)
+        self.badge = CTkLabel(top, text="NEW", fg_color=ACCENT, text_color="white", font=("TkDefaultFont", 8, "bold"), padx=6, pady=3)
         self.badge._fixed_bg = True
         self.badge.pack(side="right")
         # How sure the match is, as a pill rather than a word in the meta line. It used to be there as text -
         # "Medium confidence" in the same grey as the file extension beside it - so a match the app itself was
         # unsure of looked exactly as settled as one it was sure of, and the only way to notice was to read the
         # small print. Amber next to green is the whole point of showing it.
-        self.conf = CTkLabel(top, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 7, "bold"), padx=6, pady=3)
+        self.conf = CTkLabel(top, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8, "bold"), padx=6, pady=3)
         self.conf._fixed_bg = True
         self.conf.pack(side="right", padx=(0, 6))
-        self.status = CTkLabel(self, text="Steam match pending", fg_color=PANEL, text_color=MUTED, anchor="w", font=("TkDefaultFont", 8))
+        self.status = CTkLabel(self, text="Steam match pending", fg_color=PANEL, text_color=MUTED, anchor="w", font=("TkDefaultFont", 9))
         self.status.pack(fill="x", pady=(6, 0))
-        self.meta = CTkLabel(self, text=archive.extension.upper().lstrip(".") + "  •  " + archive.path.name, fg_color=PANEL, text_color=MUTED, anchor="w", font=("TkDefaultFont", 7))
+        self.meta = CTkLabel(self, text=archive.extension.upper().lstrip(".") + "  •  " + archive.path.name, fg_color=PANEL, text_color=MUTED, anchor="w", font=("TkDefaultFont", 8))
         self.meta.pack(fill="x", pady=(4, 0))
         self._overlay = None
         self._make_overlay()
@@ -60,7 +60,7 @@ class GameCard(ctk.CTkFrame):
     def _make_overlay(self):
         """Hover overlay showing genre and release date metadata, matching the HTML catalog's .card-hover.
         Shown on mouse-enter / mouse-leave; hidden by default."""
-        self._overlay = CTkLabel(self, fg_color=PANEL3, text_color=TEXT, font=("TkDefaultFont", 7), justify="left", anchor="w", padx=8, pady=6, corner_radius=0)
+        self._overlay = CTkLabel(self, fg_color=PANEL3, text_color=TEXT, font=("TkDefaultFont", 8), justify="left", anchor="w", padx=8, pady=6, corner_radius=0)
         self._overlay.pack_forget()
         self.bind("<Enter>", self._on_enter, add="+")
         self.bind("<Leave>", self._on_leave, add="+")

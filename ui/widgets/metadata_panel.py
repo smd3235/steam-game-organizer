@@ -33,8 +33,8 @@ class MetadataPanel(ctk.CTkFrame):
             ("Suggested", a.decision.suggested_category or a.decision.category)]
         for i, (key, value) in enumerate(vals):
             column = i * 2
-            CTkLabel(identity, text=key.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 7, "bold")).grid(row=0, column=column, sticky="w", padx=(0, 4))
-            CTkLabel(identity, text=value, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 8), anchor="w").grid(row=0, column=column + 1, sticky="ew", padx=(0, 9))
+            CTkLabel(identity, text=key.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8, "bold")).grid(row=0, column=column, sticky="w", padx=(0, 4))
+            CTkLabel(identity, text=value, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 9), anchor="w").grid(row=0, column=column + 1, sticky="ew", padx=(0, 9))
         own = int(getattr(a, "size", 0) or 0)
         group = list(copies) if copies else [a]
         total = sum(int(getattr(c, "size", 0) or 0) for c in group)
@@ -56,14 +56,14 @@ class MetadataPanel(ctk.CTkFrame):
         # doesn't crowd the AppID / release / score row.
         desc = (s.description or "").strip()
         if desc:
-            CTkLabel(detail, text="DESCRIPTION", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 7, "bold")).grid(row=0, column=0, sticky="nw", padx=(0, 8), pady=2)
-            CTkLabel(detail, text=desc, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 8), anchor="w", wraplength=760, justify="left").grid(row=0, column=1, sticky="ew", pady=2)
+            CTkLabel(detail, text="DESCRIPTION", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8, "bold")).grid(row=0, column=0, sticky="nw", padx=(0, 8), pady=2)
+            CTkLabel(detail, text=desc, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 9), anchor="w", wraplength=760, justify="left").grid(row=0, column=1, sticky="ew", pady=2)
             row_start = 1
         else:
             row_start = 0
         for row, (key, value) in enumerate(rows, start=row_start):
-            CTkLabel(detail, text=key.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 7, "bold")).grid(row=row, column=0, sticky="nw", padx=(0, 8), pady=2)
-            CTkLabel(detail, text=value, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 8), anchor="w", wraplength=760, justify="left").grid(row=row, column=1, sticky="ew", pady=2)
+            CTkLabel(detail, text=key.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8, "bold")).grid(row=row, column=0, sticky="nw", padx=(0, 8), pady=2)
+            CTkLabel(detail, text=value, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 9), anchor="w", wraplength=760, justify="left").grid(row=row, column=1, sticky="ew", pady=2)
         if s.source or s.confidence or s.reason:
             trust = CTkFrame(self, fg_color=PANEL)
             trust.pack(fill="x", padx=14, pady=(0, 6))

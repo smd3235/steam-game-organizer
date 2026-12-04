@@ -142,7 +142,7 @@ class SetupWindow(ctk.CTkToplevel):
 
             # Hint text
             hint_label = CTkLabel(field_container, text=hint, fg_color=BG, text_color=MUTED,
-                font=("TkDefaultFont", 8), anchor="w", justify="left", wraplength=600)
+                font=("TkDefaultFont", 9), anchor="w", justify="left", wraplength=600)
             hint_label.grid(row=2, column=0, sticky="w", pady=(2, 0))
 
             # Visual separator between fields (except after the last one)

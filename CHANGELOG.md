@@ -23,7 +23,23 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-### 2026-12-04 — fix: Text and artwork microscopic on high-DPI displays
+### 2026-12-04 — fix: Text and artwork microscopic on all screens
+- core/main.py: Added DPI awareness before `tk.Tk()` creation; moved CustomTkinter scaling setup before root creation so it applies to all widgets.
+- ui/theme.py: `radio()`, `pill()`, `Tooltip`, `Sparkline` fonts raised from 7-8 to 8-9.
+- ui/phase_timeline.py: phase chip `pill()` font raised 8→9.
+- ui/widgets/game_card.py: strip height 14→20; badge/conf/meta/overlay/status fonts raised 7-8→8-9.
+- ui/widgets/game_list.py: count font raised 8→9.
+- ui/widgets/metadata_panel.py: key/value/description fonts raised 7-8→8-9.
+- ui/widgets/category_evidence_panel.py: line font raised 8→9.
+- ui/scan_view.py: GAMES DIRECTORY, SCAN MODE, api_status, SCAN PHASES, stage/eta labels, empty header label raised 8→9.
+- ui/review_view.py: summary, SEARCH, FILTER, TITLE, CATEGORY labels raised 8→9.
+- ui/organize_view.py: plan list height 8→200; feed font 8→9, height 90→120.
+- ui/artwork_view.py: folder/assets text fonts raised 8→9.
+- ui/done_view.py: facts key font raised 8→9; result_list height 10→200.
+- ui/setup_window.py: hint font raised 8→9.
+- ui/main_window.py: nav_summary, status, runtime labels raised 8→9.
+- ui/extract_result_window.py: header/elapsed/destination fonts raised 8→9.
+- ui/batch_extract_window.py: metrics font raised 8→9.
 - core/main.py: Added DPI awareness (`SetProcessDpiAwareness` / `SetProcessDPIAware`) before `tk.Tk()` is created, and set CustomTkinter widget/window scaling from Windows' scale factor (`GetScaleFactorForDevice`). Moved the scaling setup before `tk.Tk()` creation so it applies to all widgets. Without this, a 150%/200% scaled Windows monitor made every font, button, and image read as microscopic.
 - ui/widgets/artwork_panel.py: Font increased from 8 to 10, minimum panel height set to 200, and `show()` now uses a minimum 200×200 thumbnail box when `winfo_width()`/`winfo_height()` return 1 (not yet laid out). Previously the thumbnail could be microscopic when `select()` was called before layout completed.
 - ui/review_view.py: Artwork panel packed with `fill="x"` so it stretches to the detail pane width instead of collapsing to its content size.

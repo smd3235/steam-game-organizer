@@ -24,7 +24,7 @@ class CategoryEvidencePanel(ctk.CTkFrame):
         self.body.pack(fill="x", padx=14, pady=(0, 6))
 
     def _line(self, text, fg=TEXT, bold=False, pady=0):
-        CTkLabel(self.body, text=text, fg_color=PANEL, text_color=fg, font=("TkDefaultFont", 8, "bold" if bold else "normal"), justify="left", anchor="w").pack(fill="x", pady=pady)
+        CTkLabel(self.body, text=text, fg_color=PANEL, text_color=fg, font=("TkDefaultFont", 9, "bold" if bold else "normal"), justify="left", anchor="w").pack(fill="x", pady=pady)
 
     def show(self, decision, genres=()):
         for w in self.body.winfo_children():

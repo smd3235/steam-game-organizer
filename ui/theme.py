@@ -149,14 +149,14 @@ def radio(parent, text, value, variable, command=None, padx=8):
     """Radio button widget with consistent styling."""
     return CTkRadioButton(parent, text=text, value=value, variable=variable, fg_color=PANEL,
         text_color=TEXT, hover_color=ACCENT_HOVER, border_color=BORDER,
-        font=("TkDefaultFont", 8, "bold"), padx=padx, pady=5, command=command)
+        font=("TkDefaultFont", 9, "bold"), padx=padx, pady=5, command=command)
 
 
 def pill(parent, text, kind="accent"):
     """Pill-shaped label matching the HTML catalog's data-tip callout."""
     bg, fg = PILL_KINDS.get(kind, PILL_KINDS["accent"])
     return CTkLabel(parent, text=text, fg_color=bg, text_color=fg, corner_radius=12,
-                    font=("TkDefaultFont", 8, "bold"), padx=9, pady=4)
+                    font=("TkDefaultFont", 9, "bold"), padx=9, pady=4)
 
 
 def wheel_step(event):
@@ -237,7 +237,7 @@ class Sparkline(ctk.CTkCanvas):
         if self.fill:
             self.create_polygon(0, h, *points, w, h, fill=self.fill, stipple="gray25", outline="")
         self.create_line(*points, fill=self.fg, width=2, smooth=True)
-        self.create_text(4, 4, anchor="nw", text=f"peak {human_size(peak)}/s", fill=MUTED, font=("TkDefaultFont", 7))
+        self.create_text(4, 4, anchor="nw", text=f"peak {human_size(peak)}/s", fill=MUTED, font=("TkDefaultFont", 8))
 
 
 class ActivityFeed:
@@ -366,7 +366,7 @@ class Tooltip:
             self.tip.overrideredirect(True)
             self.tip.configure(fg_color=ACCENT_HI)
             label = ctk.CTkLabel(self.tip, text=self.text, fg_color=ACCENT_HI, text_color="white",
-                                 font=("TkDefaultFont", 8, "bold"), padx=8, pady=4)
+                                  font=("TkDefaultFont", 9, "bold"), padx=8, pady=4)
             label.pack()
         except tk.TclError:
             self.tip = None

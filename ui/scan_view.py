@@ -108,7 +108,7 @@ class ScanView(ctk.CTkFrame):
 
         # Library folder
         CTkLabel(cfg, text="GAMES DIRECTORY", fg_color=PANEL, text_color=MUTED,
-                 font=("TkDefaultFont", 8, "bold")).grid(row=0, column=0, padx=14, pady=(10, 2), sticky="w")
+                 font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, padx=14, pady=(10, 2), sticky="w")
         self.lib_label = CTkLabel(cfg, text="Not set", fg_color=PANEL, text_color=TEXT,
                                   font=("TkDefaultFont", 10))
         self.lib_label.grid(row=1, column=0, columnspan=3, padx=14, pady=(0, 4), sticky="w")
@@ -121,7 +121,7 @@ class ScanView(ctk.CTkFrame):
         mode_row.grid(row=2, column=0, columnspan=3, sticky="ew", padx=14, pady=(4, 10))
         mode_row.columnconfigure(1, weight=1)
         CTkLabel(mode_row, text="SCAN MODE", fg_color=PANEL, text_color=MUTED,
-                 font=("TkDefaultFont", 8, "bold")).grid(row=0, column=0, sticky="w")
+                 font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="w")
         self.mode_combo = ctk.CTkOptionMenu(mode_row, variable=self.mode_var,
                                             values=["New Only", "All Archives"],
                                             fg_color=PANEL2, button_color=PANEL3,
@@ -170,12 +170,12 @@ class ScanView(ctk.CTkFrame):
                                  font=("TkDefaultFont", 9), height=28, width=70)
         self.api_btn.grid(row=1, column=2, sticky="e", pady=(0, 2))
         self.api_status = CTkLabel(api_row, text="", fg_color=PANEL, text_color=MUTED,
-                                   font=("TkDefaultFont", 8))
+                                   font=("TkDefaultFont", 9))
         self.api_status.grid(row=2, column=0, columnspan=3, sticky="w", pady=(2, 4))
 
         # ── Phases timeline ─────────────────────────────────────────────────
         CTkLabel(self, text="SCAN PHASES", fg_color=BG, text_color=MUTED,
-                 font=("TkDefaultFont", 8, "bold")).grid(row=2, column=0, sticky="w", padx=16, pady=(0, 4))
+                 font=("TkDefaultFont", 9, "bold")).grid(row=2, column=0, sticky="w", padx=16, pady=(0, 4))
         self.timeline = PhaseTimeline(self, SCAN_PHASES)
         self.timeline.grid(row=3, column=0, sticky="ew", padx=16, pady=(0, 8))
 
@@ -187,10 +187,10 @@ class ScanView(ctk.CTkFrame):
         self.progress.grid(row=0, column=0, sticky="ew", padx=(0, 8), pady=(6, 2))
         self.progress.set(0)
         self.stage_label = CTkLabel(prog, text="Idle", fg_color=BG, text_color=MUTED,
-                                    font=("TkDefaultFont", 8))
+                                    font=("TkDefaultFont", 9))
         self.stage_label.grid(row=1, column=0, sticky="w", pady=(0, 2))
         self.eta_label = CTkLabel(prog, text="", fg_color=BG, text_color=MUTED,
-                                  font=("TkDefaultFont", 8))
+                                  font=("TkDefaultFont", 9))
         self.eta_label.grid(row=1, column=1, sticky="e", pady=(0, 2))
 
         # ── Body: activity feed left, stats right ───────────────────────────
@@ -210,7 +210,7 @@ class ScanView(ctk.CTkFrame):
         hdr.columnconfigure(0, weight=1)
         CTkLabel(hdr, text="SCAN ACTIVITY", fg_color=PANEL, text_color=ACCENT_HI,
                  font=("TkDefaultFont", 9, "bold")).pack(side="left", padx=10, pady=(6, 2))
-        CTkLabel(hdr, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8)).pack(side="right", padx=10, pady=(6, 2))
+        CTkLabel(hdr, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9)).pack(side="right", padx=10, pady=(6, 2))
         self.activity = CTkTextbox(left, width=420, height=260, fg_color=ENTRY_BG, text_color=TEXT,
                                    font=("TkDefaultFont", 9), corner_radius=6, border_width=0)
         self.activity.grid(row=1, column=0, sticky="nsew", padx=0, pady=(0, 0))

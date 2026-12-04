@@ -27,7 +27,7 @@ def pill(parent, text, kind="accent"):
     """Pill-shaped label matching the HTML catalog's data-tip callout."""
     bg, fg = PILL_COLOURS.get(kind, PILL_COLOURS["accent"])
     return ctk.CTkLabel(parent, text=text, fg_color=bg, text_color=fg, corner_radius=12,
-                        font=("TkDefaultFont", 8, "bold"), padx=9, pady=4)
+                        font=("TkDefaultFont", 9, "bold"), padx=9, pady=4)
 
 
 class PhaseTimeline(ctk.CTkFrame):

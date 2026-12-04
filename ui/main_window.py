@@ -134,7 +134,7 @@ class MainWindow:
             b.bind("<Return>", lambda e, k=key: self._nav(k))
             b.bind("<KP_Enter>", lambda e, k=key: self._nav(k))
             self.nav_buttons[key] = b
-        self.nav_summary = CTkLabel(nav, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8, "bold"), anchor="e")
+        self.nav_summary = CTkLabel(nav, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9, "bold"), anchor="e")
         self.nav_summary.pack(side="right", padx=14)
         self.body = CTkFrame(outer, fg_color=BG)
         self.body.grid(row=2, column=0, sticky="nsew")
@@ -160,7 +160,7 @@ class MainWindow:
             config=self.config)
         foot = CTkFrame(outer, fg_color=BG)
         foot.grid(row=3, column=0, sticky="ew", pady=(4, 0))
-        self.status = CTkLabel(foot, text="Ready — configure options and scan your Games directory.", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 8), anchor="w")
+        self.status = CTkLabel(foot, text="Ready — configure options and scan your Games directory.", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9), anchor="w")
         self.status.pack(side="left", fill="x", expand=True)
         self.setup_btn = CTkButton(foot, text="Setup", command=self.open_setup, fg_color=PANEL2, text_color=TEXT,
             font=("TkDefaultFont", 9), hover_color=PANEL3, height=32, width=80)
@@ -179,7 +179,7 @@ class MainWindow:
             font=("TkDefaultFont", 9), hover_color=PANEL3, height=32)
         diag_btn.pack(side="right", padx=(6, 0))
         tooltip(diag_btn, "Full diagnostic report for troubleshooting")
-        self.runtime = CTkLabel(foot, text="READY", fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 8, "bold"), anchor="w")
+        self.runtime = CTkLabel(foot, text="READY", fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold"), anchor="w")
         self.runtime.pack(side="right", padx=(0, 6))
         self.show("scan")
 

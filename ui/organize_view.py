@@ -101,7 +101,7 @@ class OrganizeView(ctk.CTkFrame):
         self.card.columnconfigure(0, weight=1)
 
         CTkLabel(self.card, text="PLAN", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="w", padx=18, pady=(14, 6))
-        self.list = CTkTextbox(self.card, fg_color=ENTRY_BG, text_color=TEXT, font=("TkDefaultFont", 9), corner_radius=6, border_width=0, width=1, height=8)
+        self.list = CTkTextbox(self.card, fg_color=ENTRY_BG, text_color=TEXT, font=("TkDefaultFont", 9), corner_radius=6, border_width=0, width=1, height=200)
         self.list.grid(row=1, column=0, sticky="nsew", padx=18, pady=(0, 10))
         self.list.configure(state="disabled")
 
@@ -128,7 +128,7 @@ class OrganizeView(ctk.CTkFrame):
         feed_frame.grid(row=2, column=0, sticky="nsew", padx=12, pady=(6, 10))
         feed_frame.rowconfigure(0, weight=1)
         feed_frame.columnconfigure(0, weight=1)
-        self.feed = CTkTextbox(feed_frame, fg_color=ENTRY_BG, text_color=TEXT, font=("TkDefaultFont", 8), corner_radius=6, border_width=0, height=90)
+        self.feed = CTkTextbox(feed_frame, fg_color=ENTRY_BG, text_color=TEXT, font=("TkDefaultFont", 9), corner_radius=6, border_width=0, height=120)
         self.feed.grid(row=0, column=0, sticky="nsew")
         self.feed.configure(state="disabled")
         self.feed.clear = self._clear_feed
