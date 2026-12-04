@@ -64,18 +64,19 @@ Scans a user's game library (a folder full of `.zip/.rar/.7z` archives organized
 
 ## 🔄 Data flow
 
-A run walks the library through six phases:
+A scan walks the library through eight phases:
 
 | Phase | What happens | Code |
 |-------|--------------|------|
-| **1. Discover** | [`CatalogService._collect`](services/catalog_service.py) walks category folders under the library root, skips anything without an archive, skips the app's own project folder, reads `.game-info.json` sidecars, records banner art and installer signature per game. | [`services/catalog_service.py`](services/catalog_service.py) |
-| **2. Organize** | [`AppController.organize`](app/controller.py) / [`OrganizerService.move`](services/organizer_service.py) groups archives by identity key, promotes the newest version, archives older copies and re-categorized leftovers to `Archive/`, repacks `.zip/.rar` → `.7z` (adaptive compression level against real memory headroom), writes metadata + Steam shortcut + artwork into each game folder. | [`services/organizer_service.py`](services/organizer_service.py) — [`app/controller.py`](app/controller.py) |
-| **3. Catalog** | [`CatalogService.generate`](services/catalog_service.py) writes `Game Library.html` plus `Game Library.status.js` beside the library root; retains a `LibrarySummary` index (categories, genres, developers, archive sizes) so screens can ask placement questions without re-walking. | [`services/catalog_service.py`](services/catalog_service.py) — [`services/catalog_status.py`](services/catalog_status.py) |
-| **4. Done screen** | Reports what a run moved/failed/skipped; buttons open library folder or game folder. | [`ui/done_view.py`](ui/done_view.py) |
-| **5. Undo** | [`RollbackService`](services/rollback_service.py) reads `config/last-organization.json`, restores each archived file to its source, prunes emptied folders this run created into `Archive/` (never deletes a folder it didn't make). | [`services/rollback_service.py`](services/rollback_service.py) |
-| **6. Batch extract** | [`services/batch_extract_service.py`](services/batch_extract_service.py) unpacks archives to user-chosen folders outside the library, relocates installer layouts to `Needs Install`, writes per-result status next to the catalog. | [`services/batch_extract_service.py`](services/batch_extract_service.py) — [`ui/batch_extract_window.py`](ui/batch_extract_window.py) |
+| **1. Cleanup** | Reclaims stranded temp/extraction folders left by crashed conversions. | [`app/controller.py`](app/controller.py) — [`services/library_service.py`](services/library_service.py) |
+| **2. Dedupe** | Collapses duplicate archives in a game folder to one copy, journaled for undo. | [`app/controller.py`](app/controller.py) — [`services/organizer_service.py`](services/organizer_service.py) |
+| **3. Repair** | Converts `.zip/.rar` → `.7z` inside already-organized folders. Skipped unless conversion is enabled. | [`app/controller.py`](app/controller.py) — [`services/library_service.py`](services/library_service.py) |
+| **4. Discover** | [`services/archive_service.py`](services/archive_service.py) walks category folders, skips non-archives and the app's own project folder, reads `.game-info.json` sidecars, builds `GameArchive` objects with `normalize_name()` titles. | [`services/archive_service.py`](services/archive_service.py) |
+| **5. Audit** | Walks every game folder, refreshes artwork and metadata, reports files checked/refreshed. | [`services/library_service.py`](services/library_service.py) — [`services/artwork_service.py`](services/artwork_service.py) |
+| **6. Catalog** | [`CatalogService.generate`](services/catalog_service.py) writes `Game Library.html` plus `Game Library.status.js` beside the library root; retains a `LibrarySummary` index so screens can ask placement questions without re-walking. | [`services/catalog_service.py`](services/catalog_service.py) — [`services/catalog_status.py`](services/catalog_status.py) |
+| **7. Verify (Steam)** | Looks up every archive against Steam's store API by normalized title, records AppID/name/confidence per archive, reports match rate live. Skipped in Preview Only mode. | [`services/steam_service.py`](services/steam_service.py) — [`app/controller.py`](app/controller.py) |
 
-Phases run in order: Discover → Organize → Catalog → Done. Undo and Batch extract are independent entry points (Undo reads `last-organization.json`; Batch extract is triggered from the catalog page via `steamgameorganizer://` URI).
+Phases run in order: Cleanup → Dedupe → Repair → Discover → Audit → Catalog → Verify. Organize is a separate screen action (not part of scan). Undo and Batch extract are independent entry points (Undo reads `last-organization.json`; Batch extract is triggered from the catalog page via `steamgameorganizer://` URI).
 
 > [!IMPORTANT]
 > See the [mermaid workflow diagram](README.md#-app-workflow-end-to-end) in [`README.md`](README.md) for a visual representation of this flow.

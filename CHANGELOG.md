@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — docs: Update project_overview.md with corrected scan data flow
+- project_overview.md: Rewrote the Data flow section to reflect the actual eight-phase scan pipeline (Cleanup → Dedupe → Repair → Discover → Audit → Catalog → Verify), including the new Steam verification phase. Added category scoring rules section documenting the three-pass scoring system used by `core/suggest_category_with_evidence.py`.
+
 ### 2026-12-04 — fix: Scan now runs Steam verification during scan (not just scan+artwork)
 - app/controller.py: `scan()` now accepts `verify_progress` and runs Steam identification for every discovered archive during a regular scan (previously only `scan_new_artwork()` did this). Each archive is looked up against Steam and `verify_progress` is called per archive, so the UI shows live match progress instead of a silent wait.
 - ui/main_window.py: `scan()` now passes `verify_progress=self.verification_progress` to `controller.scan()`, wiring up live verification updates to the scan screen.
