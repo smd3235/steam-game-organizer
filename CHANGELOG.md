@@ -23,7 +23,8 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-### 2026-12-04 — fix: Start Scan finds and matches the game but never advances to Review
+### 2026-12-04 — fix: Text and artwork microscopic on high-DPI displays
+- core/main.py: Added DPI awareness (`SetProcessDpiAwareness` / `SetProcessDPIAware`) before `tk.Tk()` is created, and set CustomTkinter widget/window scaling from Windows' scale factor (`GetScaleFactorForDevice`). Without this, a 150%/200% scaled Windows monitor made every font, button, and image read as microscopic — including artwork thumbnails and all text on the Review screen.
 - ui/main_window.py: `scan_done()` stayed on the Scan screen (`self.show("scan")`) after the scan job completed. Verification now completes synchronously inside `controller.scan()`, so `verification_done()` — which auto-advances to Review via `on_verification_done` — was never called. Now `scan_done()` calls `self.views["scan"].verification_done(result.archives)` so the user lands on Review with all archives matched, instead of being stuck on Scan with no Continue button.
 - ui/controller.py: `scan()` now downloads artwork for every Steam-matched archive during the scan job (previously only `scan_new_artwork()` did this), so the Review screen has artwork to show immediately instead of re-running lookups asynchronously.
 - ui/review_view.py: `load()` no longer calls `verify_all()` — verification and artwork already completed inside `controller.scan()`. Calling `verify_all()` again re-ran Steam lookups (risking a failed second lookup overwriting a good match) and re-downloaded artwork on a background thread with no screen refresh when done.

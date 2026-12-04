@@ -7,6 +7,7 @@
 
 from pathlib import Path
 import argparse
+import ctypes
 from core.constants import APP_NAME
 from core.config import AppConfig
 from core.logger import AppLogger
@@ -15,6 +16,23 @@ from debug.diagnostics import Diagnostics
 from steam_game_organizer import _extract_to_disk
 from steam_game_organizer import _needs_setup
 from steam_game_organizer import _open_setup
+
+def _dpi_aware() -> None:
+    """Make Tk coordinates and widget fonts match the display's DPI scale.
+
+    Without this on a high-DPI Windows monitor (150%/200% scaling), Windows
+    virtualizes Tk's pixel coordinates and every font, button and image reads
+    as microscopic. Must run before tk.Tk() is created.
+    """
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        return
+    except Exception:
+        pass
+    try:
+        ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
 
 def main():
     parser = argparse.ArgumentParser(description=APP_NAME)
@@ -112,6 +130,7 @@ def main():
             logger.warning("SETUP", f"CATALOG_REGEN_FAILED error={type(exc).__name__}: {exc}")
     try:
         import tkinter as tk
+        import customtkinter as ctk
         from app.application import Application
     except ModuleNotFoundError as exc:
         if exc.name == "tkinter":
@@ -120,5 +139,15 @@ def main():
             # so a missing tkinter produced instructions for a different operating system.
             parser.error("Tkinter is required for the GUI. Re-run the Python installer and tick 'tcl/tk and IDLE'.")
         raise
+    # Windows high-DPI: make Tk coordinates match device pixels so fonts, buttons and images
+    # are not microscopic on 150%/200% scaled displays.
+    _dpi_aware()
     root = tk.Tk()
+    try:
+        # Windows reports scale as a percentage (100, 125, 150, 200, ...); customtkinter expects a float (1.0, 1.25, 1.5, 2.0).
+        scale = ctypes.windll.shcore.GetScaleFactorForDevice(0) / 100.0
+        ctk.set_widget_scaling(scale)
+        ctk.set_window_scaling(scale)
+    except Exception:
+        pass
     return Application(root, args.mock, config=config).run()
