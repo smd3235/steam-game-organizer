@@ -167,8 +167,9 @@ class AppController:
         except Exception:
             pass
 
-    def scan(self, root, done, progress=None, new_only=False, unlock_zip=False, preview_only=False, download_artwork=True):
+    def scan(self, root, done, progress=None, new_only=False, unlock_zip=False, preview_only=False, download_artwork=True, verify_progress=None):
         self._scan_progress_sink = progress
+        self._verify_progress_sink = verify_progress
 
         # The scan runs several distinct phases and only discovery reported itself, so cleanup, dedupe,
         # repair, audit and catalog all looked like a single silent wait. Every phase now announces itself
@@ -295,6 +296,7 @@ class AppController:
             # positional argument while discovery called it with seven, which raised a TypeError and killed
             # discovery progress for the entire run.
             wrapped_progress = (lambda *event: self.dispatch(lambda event=event: progress(event))) if progress else None
+            wrapped_verify_progress = (lambda ix, t, a, m, art=None: self.dispatch(lambda: verify_progress(ix, t, a, m, art))) if verify_progress else None
             result = self.services.archive.discover(root, ctx, wrapped_progress, new_only=new_only, unlock_zip=unlock_zip, preview_only=preview_only)
             self.services.library.apply_outcomes(result.archives, getattr(self, "_pending_repair_outcomes", None) or [])
             phase("discover_done", f"Found {len(result.archives)} archive(s)")
@@ -358,6 +360,28 @@ class AppController:
             except Exception as exc:
                 self.logger.warning("APPLICATION", f"CATALOG_GENERATE_FAILED error={type(exc).__name__}")
                 phase("catalog_done", f"Catalog skipped: {type(exc).__name__}", failed=True)
+            # Steam identification + artwork for every discovered archive, so the user sees live match
+            # progress instead of a silent wait before Review. Skipped under Preview Only since
+            # that mode promises no network lookups.
+            if not result.archives:
+                phase("verification_done", "No new archives found — nothing to verify")
+                return result
+            if not preview_only:
+                steam_service = getattr(self.services, "steam", None)
+                if steam_service is not None:
+                    phase("verification", f"Identifying {len(result.archives)} archive(s) against Steam")
+                    total = len(result.archives)
+                    for i, archive in enumerate(result.archives, 1):
+                        if ctx:
+                            ctx.checkpoint()
+                        steam_match = steam_service.lookup(archive.normalized_title, ctx, archive_path=archive.path)
+                        archive.steam = steam_match
+                        wrapped_verify_progress(i, total, archive, steam_match)
+                    phase("verification_done", f"Steam identification complete — {len(result.archives)} archive(s) identified")
+                else:
+                    phase("verification_done", "Skipped — Steam service not available")
+            else:
+                phase("verification_done", "Skipped in Preview Only — no Steam lookups", skipped=True)
             return result
 
         return self._submit("scanning", work, lambda r: self._scan_ok(r, done), lambda e: self._failed("scan", e))

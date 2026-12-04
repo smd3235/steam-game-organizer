@@ -23,6 +23,10 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — fix: Scan now runs Steam verification during scan (not just scan+artwork)
+- app/controller.py: `scan()` now accepts `verify_progress` and runs Steam identification for every discovered archive during a regular scan (previously only `scan_new_artwork()` did this). Each archive is looked up against Steam and `verify_progress` is called per archive, so the UI shows live match progress instead of a silent wait.
+- ui/main_window.py: `scan()` now passes `verify_progress=self.verification_progress` to `controller.scan()`, wiring up live verification updates to the scan screen.
+
 ### 2026-12-04 — fix: Live verification progress now shows during scan
 - ui/main_window.py: `scan()` was not passing `verify_progress=self.verification_progress` to `controller.scan()`, so `verification_update()` was never called during a regular scan. The user saw "Scan complete" with no live feedback as each archive was matched to Steam. Wired `verify_progress` so each archive verification updates the live stats (matched count, match rate) and activity feed as it happens.
 
