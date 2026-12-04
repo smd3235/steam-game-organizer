@@ -140,9 +140,9 @@ def main():
             parser.error("Tkinter is required for the GUI. Re-run the Python installer and tick 'tcl/tk and IDLE'.")
         raise
     # Windows high-DPI: make Tk coordinates match device pixels so fonts, buttons and images
-    # are not microscopic on 150%/200% scaled displays.
+    # are not microscopic on 150%/200% scaled displays. Must run before tk.Tk() and before any
+    # CustomTkinter widgets are created so scaling applies to everything.
     _dpi_aware()
-    root = tk.Tk()
     try:
         # Windows reports scale as a percentage (100, 125, 150, 200, ...); customtkinter expects a float (1.0, 1.25, 1.5, 2.0).
         scale = ctypes.windll.shcore.GetScaleFactorForDevice(0) / 100.0
@@ -150,4 +150,5 @@ def main():
         ctk.set_window_scaling(scale)
     except Exception:
         pass
+    root = tk.Tk()
     return Application(root, args.mock, config=config).run()

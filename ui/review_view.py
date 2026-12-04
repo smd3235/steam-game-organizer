@@ -127,7 +127,7 @@ class ReviewView(ctk.CTkFrame):
         self.status_badge.pack(anchor="w", padx=14, pady=(0, 8))
 
         self.artwork_panel = ArtworkPanel(detail_frame)
-        self.artwork_panel.pack(anchor="w", padx=14, pady=(0, 8))
+        self.artwork_panel.pack(fill="x", padx=14, pady=(0, 8))
 
         self.meta_panel = MetadataPanel(detail_frame)
         self.meta_panel.pack(fill="x", padx=14, pady=(0, 8))

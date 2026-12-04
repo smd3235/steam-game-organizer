@@ -14,9 +14,9 @@ class ArtworkPanel(ctk.CTkFrame):
     def __init__(self, parent):
         super().__init__(parent, fg_color=PANEL2, border_color=BORDER, border_width=1)
         self.photo = None
-        # Reduced padding and more compact loading text
-        self.label = CTkLabel(self, text="ARTWORK\nLoading…", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 8, "bold"), justify="center")
-        self.label.pack(expand=True, padx=2, pady=2)
+        self.label = CTkLabel(self, text="ARTWORK", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 10, "bold"), justify="center")
+        self.label.pack(expand=True, padx=4, pady=4)
+        self.configure(height=200)
 
     def show(self, result):
         if not result:
@@ -61,10 +61,13 @@ class ArtworkPanel(ctk.CTkFrame):
                 img = Image.open(path)
                 w = self.winfo_width()
                 h = self.winfo_height()
-                if w < 2:
-                    w = self.winfo_reqwidth() or 870
-                if h < 2:
-                    h = self.winfo_reqheight() or 420
+                # The panel may not be laid out yet when show() is called from select(),
+                # so winfo_width()/winfo_height() can return 1. Use a sane minimum so the
+                # thumbnail is never microscopic.
+                if w < 200:
+                    w = max(self.winfo_reqwidth() or 870, 200)
+                if h < 200:
+                    h = max(self.winfo_reqheight() or 420, 200)
                 img.thumbnail((max(20, w - 2), max(20, h - 2)))
                 ctk_img = ctk.CTkImage(light_image=img, dark_image=img, size=(img.width, img.height))
                 self.photo = ctk_img
