@@ -626,23 +626,22 @@ class ScanView(ctk.CTkFrame):
         self.scan_result = result
         archives = list(getattr(result, "archives", []) or [])
         total = len(archives)
-        matched = sum(1 for a in archives if getattr(a.steam, "found", False))
-        self._feed(f"Scan complete — {total} archive(s) found, {matched} matched on Steam", tag="good")
-        self.current.configure(text=f"Scan complete — {total} archive(s)", text_color=GREEN)
+        self._feed(f"Scan complete — {total} archive(s) found. Verifying against Steam…", tag="good")
+        self.current.configure(text=f"Scan complete — {total} archive(s) found. Verifying against Steam…", text_color=GREEN)
         try:
             self.progress.set(1.0)
         except tk.TclError:
             pass
 
-        # Update stats with discovery numbers
+        # Update stats: archives found is known now, but match counts are unknown
+        # until Steam verification completes. verification_update() will update them live.
         self.stats_archives.configure(text=f"Archives found: {total}")
-        self.stats_matched.configure(text=f"Steam matched: {matched}")
-        self.stats_unmatched.configure(text=f"No match: {total - matched}")
-        if total > 0:
-            rate = int((matched / total) * 100)
-            self.stats_match_rate.configure(text=f"Match rate: {rate}%")
+        self.stats_matched.configure(text="Steam matched: verifying…")
+        self.stats_unmatched.configure(text="No match: —")
+        self.stats_match_rate.configure(text="Match rate: —%")
 
-        # Count categories
+        # Count categories (decision.category may not be set yet if verification hasn't run,
+        # so count what we can)
         categories = set()
         for a in archives:
             cat = getattr(a.decision, "category", None) or getattr(a, "category", None)

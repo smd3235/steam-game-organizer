@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — fix: Scan no longer shows "0 matched" during discovery
+- ui/scan_view.py: `set_result()` now shows "Verifying against Steam…" instead of "0 matched on Steam" because verification hasn't run yet at discovery time. Match counts are updated live by `verification_update()` as each archive is checked against Steam, so the user sees real progress instead of a misleading "0 matched".
+
 ### 2026-12-04 — fix: Review auto-advances to Organize when all archives are decided and matched
 - ui/review_view.py: `_commit_and_advance()`, `approve_all()`, and `use_all_suggestions()` now call `_try_auto_advance()` which calls `on_next()` when every archive is accepted or skipped AND every accepted archive has a Steam match. If any accepted archive lacks a match, the user stays on Review with a warning instead of being blocked at the Continue button. The manual "CONTINUE TO ORGANIZATION" button remains as a fallback.
 
