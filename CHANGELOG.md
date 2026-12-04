@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — docs: forbid PowerShell bulk file edits in AGENTS.md
+- AGENTS.md: Added a non-negotiable rule to "Rules at a Glance" — never use PowerShell `Get-Content`/`Set-Content` (or any shell `sed`/bulk-replace) to edit text files. PowerShell rewrites files with its own encoding and corrupts UTF-8 multi-byte characters (em-dashes, bullets, ellipses, quotes) into mojibake. Use the `edit`/`write`/`read` tools or a Python script that explicitly reads/writes `encoding="utf-8"`. Verify no `\xc3\xa2` or `\xc3\x83` sequences remain after any bulk change.
+
 ### 2026-12-04 — fix: Non-English characters / mojibake throughout UI text
 - All UI files: PowerShell `Set-Content -Encoding UTF8` during the bulk font bump corrupted UTF-8 multi-byte characters (em-dashes `—`, bullets `•`, ellipses `…`, quotes `"`) into mojibake (`â€"`, `â€¢`, etc.) across 15 UI files. Re-decoded the double-encoded UTF-8 sequences back to proper characters. No logic changed, only text rendering restored.
 - app/controller.py: `scan()` ran Steam lookup and downloaded artwork but never called `suggest_category_with_evidence()`, so every archive's `decision.category` stayed at its default "Unsorted" even when Steam metadata was found. Previously `review.load()` called `verify_all()` which computed categories, but that call was removed when verification was moved into `scan()`. Now `scan()` computes `decision.category` and `decision.evidence` from Steam genres/description/tags/categories right after the Steam lookup, matching what `verify_all()` did. Includes the same CATEGORY debug logging.
