@@ -58,7 +58,7 @@ class ArtworkView(ctk.CTkFrame):
         actions.grid(row=3, column=0, sticky="ew", pady=(10, 0))
         self.summary = CTkLabel(actions, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 16), anchor="w")
         self.summary.pack(side="left", fill="x", expand=True)
-        CTkButton(actions, text="CONTINUE TO DONE  â€º", fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color=TEXT,
+        CTkButton(actions, text="CONTINUE TO DONE  »", fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color=TEXT,
                   font=("TkDefaultFont", 16, "bold"), command=self.on_done).pack(side="right")
 
     def _wheel(self, event):
@@ -109,7 +109,7 @@ class ArtworkView(ctk.CTkFrame):
             CTkLabel(empty_frame, text="No organized games have artwork to review.", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16), justify="center").pack()
             CTkLabel(empty_frame, text="Return to Review, accept a verified game, and organize it first.", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16), justify="center").pack(pady=(6, 14))
             if self.on_review:
-                CTkButton(empty_frame, text="â† Go to Review", fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color="white",
+                CTkButton(empty_frame, text=" Go to Review", fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color="white",
                           font=("TkDefaultFont", 16, "bold"), command=self.on_review).pack()
         for archive in self.archives:
             if not archive.decision.accepted:
@@ -154,7 +154,7 @@ class ArtworkView(ctk.CTkFrame):
                       font=("TkDefaultFont", 16), command=lambda path=archive.path.parent: self._open_folder(path)).grid(
                         row=0, column=2, rowspan=3, padx=(0, 12), pady=10)
         self._bind_content_wheel(self.inner)
-        self.summary.configure(text=f"{artwork_count} primary artwork files â€¢ {asset_count} additional Steam assets â€¢ {accepted_count} organized games")
+        self.summary.configure(text=f"{artwork_count} primary artwork files • {asset_count} additional Steam assets • {accepted_count} organized games")
         self.inner.update_idletasks()
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
         pin_bottom(self.canvas)

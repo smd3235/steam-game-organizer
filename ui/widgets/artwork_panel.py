@@ -1,4 +1,4 @@
-"""Artwork panel on the Review screen â€” shows the matched game's Steam artwork
+"""Artwork panel on the Review screen — shows the matched game's Steam artwork
 (primary hero/grid logo/icon) with fallback to placeholder text."""
 
 from __future__ import annotations
@@ -100,7 +100,7 @@ class ArtworkPanel(ctk.CTkFrame):
         Every candidate was readable and every decoder was tried and failed, so the cause is the toolchain,
         not the file.
 
-        The result.reason field describes where the artwork came from ("Cache hit", "Downloaded from â€¦"),
+        The result.reason field describes where the artwork came from ("Cache hit", "Downloaded from …"),
         not why it cannot be displayed, so it is deliberately not returned here: a cached JPEG that Pillow
         cannot decode would otherwise show "Cache hit" as its error text.
         """

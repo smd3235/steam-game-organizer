@@ -5,7 +5,7 @@ console vanishes before the reader can see the outcome, so this dialog does two 
 progress bar while 7z runs, then flips to a result view with the archive name, destination, and
 action buttons so the reader always knows what happened.
 
-The single-extract result is NOT written to the catalog's status file â€” that file feeds only the
+The single-extract result is NOT written to the catalog's status file — that file feeds only the
 batch "Last run" banner, and writing a single-archive outcome there would make the banner show
 "Last run: 1 of 1 extracted" after every click, redundant with this dialog.
 
@@ -40,7 +40,7 @@ class ExtractProgressDialog(ctk.CTkToplevel):
         self._result = None
         self.transient(master)
 
-        self.title("Extracting installerâ€¦" if needs_install else "Extracting")
+        self.title("Extracting installer…" if needs_install else "Extracting")
         self.configure(fg_color=BG)
         self.resizable(True, True)
         self.grab_set()
@@ -55,7 +55,7 @@ class ExtractProgressDialog(ctk.CTkToplevel):
         self._file_label.pack(anchor="w", padx=24, pady=(10, 4))
 
         self._bar = CTkProgressBar(outer, mode="determinate")
-        # 2026-12-02: removed maximum=100 â€” CTkProgressBar (customtkinter 6.0.0) does not accept
+        # 2026-12-02: removed maximum=100 — CTkProgressBar (customtkinter 6.0.0) does not accept
         # "maximum" as a constructor kwarg; it raised ValueError and crashed ExtractProgressDialog.
         # CTkProgressBar uses set(0-1) for the value, so maximum is not needed.
         self._bar.pack(fill="x", padx=24, pady=(0, 8))

@@ -1,4 +1,4 @@
-"""The metadata panel on the Review screen â€” shows Steam match details (title, AppID,
+"""The metadata panel on the Review screen — shows Steam match details (title, AppID,
 release date, confidence, score, suggested category) and artwork-related metadata (genres,
 tags, source, publisher, archive path/size) beneath the game card."""
 
@@ -27,9 +27,9 @@ class MetadataPanel(ctk.CTkFrame):
         identity.columnconfigure(7, weight=1)
         identity.columnconfigure(9, weight=1)
         identity.columnconfigure(11, weight=1)
-        vals = [("Steam Title", s.name or "Unresolved"), ("AppID", s.appid or "â€”"),
-            ("Release", s.release_date or "â€”"), ("Confidence", s.confidence or "â€”"),
-            ("Score", f"{s.score:.0%}" if s.score else "â€”"),
+        vals = [("Steam Title", s.name or "Unresolved"), ("AppID", s.appid or "—"),
+            ("Release", s.release_date or "—"), ("Confidence", s.confidence or "—"),
+            ("Score", f"{s.score:.0%}" if s.score else "—"),
             ("Suggested", a.decision.suggested_category or a.decision.category)]
         for i, (key, value) in enumerate(vals):
             column = i * 2
@@ -38,21 +38,21 @@ class MetadataPanel(ctk.CTkFrame):
         own = int(getattr(a, "size", 0) or 0)
         group = list(copies) if copies else [a]
         total = sum(int(getattr(c, "size", 0) or 0) for c in group)
-        size_text = human_size(own) if own else "â€”"
+        size_text = human_size(own) if own else "—"
         if len(group) > 1:
-            size_text = f"{size_text}  â€¢  {human_size(total)} across {len(group)} copies"
-        rows = [("Genres", ", ".join(s.genres) or "â€”"), ("Steam Categories", ", ".join(s.categories) or "â€”")]
+            size_text = f"{size_text}  •  {human_size(total)} across {len(group)} copies"
+        rows = [("Genres", ", ".join(s.genres) or "—"), ("Steam Categories", ", ".join(s.categories) or "—")]
         if s.tags:
-            rows.append(("Tags", ", ".join(s.tags) or "â€”"))
+            rows.append(("Tags", ", ".join(s.tags) or "—"))
         rows.extend([
-            ("Source / Developer", f"{s.source or chr(8212)}  â€¢  {s.developer or chr(8212)}"),
-            ("Publisher", s.publisher or "â€”"),
-            ("Archive / Detected", f"{a.path.name}  â€¢  {a.normalized_title}"),
+            ("Source / Developer", f"{s.source or chr(8212)}  •  {s.developer or chr(8212)}"),
+            ("Publisher", s.publisher or "—"),
+            ("Archive / Detected", f"{a.path.name}  •  {a.normalized_title}"),
             ("Archive Size", size_text)])
         detail = CTkFrame(self, fg_color=PANEL)
         detail.pack(fill="x", padx=14, pady=(0, 6))
         detail.columnconfigure(1, weight=1)
-        # Steam description â€” shown full width below the compact identity grid so a long description
+        # Steam description — shown full width below the compact identity grid so a long description
         # doesn't crowd the AppID / release / score row.
         desc = (s.description or "").strip()
         if desc:

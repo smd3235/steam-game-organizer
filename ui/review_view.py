@@ -171,7 +171,7 @@ class ReviewView(ctk.CTkFrame):
 
         Steam verification and artwork download already completed inside controller.scan()'s work
         function before scan_done() called this, so the archives already carry steam and artwork
-        data. We do NOT call verify_all() here â€” that would re-run Steam lookups (risking a failed
+        data. We do NOT call verify_all() here — that would re-run Steam lookups (risking a failed
         second lookup overwriting a good match) and re-download artwork on a background thread with
         no callback to refresh the screen when it finishes.
         """
@@ -186,7 +186,7 @@ class ReviewView(ctk.CTkFrame):
             self.continue_button.configure(state="normal")
         self._refresh_buttons()
         if not self.archives:
-            self.subtitle.configure(text="The run is done â€” verification already ran and nothing new was found.  CONTINUE TO ORGANIZATION when ready.")
+            self.subtitle.configure(text="The run is done — verification already ran and nothing new was found.  CONTINUE TO ORGANIZATION when ready.")
             self.status_badge.configure(text="")
             self._no_selection.pack(expand=True)
 
@@ -195,7 +195,7 @@ class ReviewView(ctk.CTkFrame):
         verified = sum(1 for a in self.archives if a.steam.found)
         accepted = sum(1 for a in self.archives if a.decision.accepted)
         skipped = sum(1 for a in self.archives if a.decision.skipped)
-        self.summary.configure(text=f"{total} total  â€¢  {verified} verified  â€¢  {accepted} accepted  â€¢  {skipped} skipped")
+        self.summary.configure(text=f"{total} total  •  {verified} verified  •  {accepted} accepted  •  {skipped} skipped")
 
     def _refresh_buttons(self):
         have = self.selected is not None
@@ -237,17 +237,17 @@ class ReviewView(ctk.CTkFrame):
                 total_bytes += getattr(other, "size", 0) or 0
                 copies_list.append(other)
         size_text = f"{copies} copies, {human_size(total_bytes)} total" if copies > 1 else human_size(size) if size else "size unknown"
-        self.subtitle.configure(text=f"{title}  â€¢  {size_text}")
+        self.subtitle.configure(text=f"{title}  •  {size_text}")
 
         # Status badge
         if decision and decision.skipped:
-            self.status_badge.configure(text="SKIPPED â€” archive will remain untouched", fg_color=PANEL3, text_color=MUTED)
+            self.status_badge.configure(text="SKIPPED — archive will remain untouched", fg_color=PANEL3, text_color=MUTED)
         elif steam and steam.found:
-            self.status_badge.configure(text=f"STEAM MATCH â€” {steam.name} (AppID {steam.appid})", fg_color=PANEL2, text_color=GREEN)
+            self.status_badge.configure(text=f"STEAM MATCH — {steam.name} (AppID {steam.appid})", fg_color=PANEL2, text_color=GREEN)
         else:
-            self.status_badge.configure(text="NO STEAM MATCH â€” review before organizing", fg_color=PANEL2, text_color=ORANGE)
+            self.status_badge.configure(text="NO STEAM MATCH — review before organizing", fg_color=PANEL2, text_color=ORANGE)
 
-        # Artwork panel â€” shows the matched game's Steam artwork if any was downloaded during the scan
+        # Artwork panel — shows the matched game's Steam artwork if any was downloaded during the scan
         artwork = getattr(archive, "artwork", None)
         if artwork:
             self.artwork_panel.show(artwork)
@@ -322,7 +322,7 @@ class ReviewView(ctk.CTkFrame):
         a.decision.accepted = False
         a.decision.skipped = False
         a.decision.changed_from_suggestion = False
-        self.logger.info("REVIEW", f"WRONG_MATCH identity=[{a.identity_key}] title=[{a.display_name}] â€” cleared Steam match, re-verifying")
+        self.logger.info("REVIEW", f"WRONG_MATCH identity=[{a.identity_key}] title=[{a.display_name}] — cleared Steam match, re-verifying")
         controller = getattr(self, "controller", None)
         if controller is not None and hasattr(controller, "verify_one"):
             controller.verify_one(a, a.normalized_title, lambda result: self.select(result))

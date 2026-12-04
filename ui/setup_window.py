@@ -136,7 +136,7 @@ class SetupWindow(ctk.CTkToplevel):
                 font=("TkDefaultFont", 16), border_width=0, corner_radius=6)
             entry.grid(row=0, column=0, sticky="ew", padx=(0, 8))
 
-            browse_btn = CTkButton(input_frame, text="Browseâ€¦", command=self._browse_for(variable),
+            browse_btn = CTkButton(input_frame, text="Browse…", command=self._browse_for(variable),
                 width=80, height=40)
             browse_btn.grid(row=0, column=1, sticky="e")
 

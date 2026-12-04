@@ -23,14 +23,14 @@ from .custom_theme import CTkEntry, CTkFrame, CTkLabel, CTkButton, CTkTextbox, C
 from .phase_timeline import PhaseTimeline
 from .theme import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ACCENT, RED, ENTRY_BG, GREEN, ORANGE
 
-# 2026-11-20: Bandit B310 â€” validate URL scheme before urlopen to prevent
+# 2026-11-20: Bandit B310 — validate URL scheme before urlopen to prevent
 # file:// or custom scheme attacks. The SteamGridDB URL is hardcoded https,
 # but bandit cannot statically confirm this.
 def _safe_urlopen(req, timeout=12):
     parsed = urlparse(req.full_url)
     if parsed.scheme not in ("http", "https"):
         raise ValueError(f"Unsafe URL scheme: {parsed.scheme}")
-    return urlopen(req, timeout=timeout)  # nosec B310 â€” scheme validated above
+    return urlopen(req, timeout=timeout)  # nosec B310 — scheme validated above
 
 # Every phase a scan runs through, in order. Shown as a live timeline so the user can always see which step
 # is running, which already finished, and which were skipped (Preview Only). Verification is included because
@@ -90,7 +90,7 @@ class ScanView(ctk.CTkFrame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(4, weight=1)
 
-        # â”€â”€ Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        # ”€”€ Header ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
         header = CTkFrame(self, fg_color=PANEL, corner_radius=8)
         header.grid(row=0, column=0, sticky="ew", padx=16, pady=(16, 8))
         header.columnconfigure(1, weight=1)
@@ -101,7 +101,7 @@ class ScanView(ctk.CTkFrame):
         CTkLabel(header, text="Scan archives, match them to Steam, and prepare them for organization.",
                  fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16)).grid(row=2, column=0, padx=16, pady=(0, 10), sticky="w")
 
-        # â”€â”€ Configuration panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        # ”€”€ Configuration panel ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
         cfg = panel(self)
         cfg.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 8))
         cfg.columnconfigure(1, weight=1)
@@ -173,13 +173,13 @@ class ScanView(ctk.CTkFrame):
                                    font=("TkDefaultFont", 16))
         self.api_status.grid(row=2, column=0, columnspan=3, sticky="w", pady=(2, 4))
 
-        # â”€â”€ Phases timeline â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        # ”€”€ Phases timeline ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
         CTkLabel(self, text="SCAN PHASES", fg_color=BG, text_color=MUTED,
                  font=("TkDefaultFont", 16, "bold")).grid(row=2, column=0, sticky="w", padx=16, pady=(0, 4))
         self.timeline = PhaseTimeline(self, SCAN_PHASES)
         self.timeline.grid(row=3, column=0, sticky="ew", padx=16, pady=(0, 8))
 
-        # â”€â”€ Progress bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        # ”€”€ Progress bar ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
         prog = CTkFrame(self, fg_color=BG)
         prog.grid(row=4, column=0, sticky="ew", padx=16, pady=(0, 8))
         prog.columnconfigure(0, weight=1)
@@ -193,7 +193,7 @@ class ScanView(ctk.CTkFrame):
                                   font=("TkDefaultFont", 16))
         self.eta_label.grid(row=1, column=1, sticky="e", pady=(0, 2))
 
-        # â”€â”€ Body: activity feed left, stats right â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        # ”€”€ Body: activity feed left, stats right ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
         body = CTkFrame(self, fg_color=BG)
         body.grid(row=5, column=0, sticky="nsew", padx=16, pady=(0, 8))
         body.columnconfigure(0, weight=3)
@@ -245,7 +245,7 @@ class ScanView(ctk.CTkFrame):
                                       font=("TkDefaultFont", 16))
         self.stats_elapsed.grid(row=8, column=0, padx=14, pady=(0, 12), sticky="w")
 
-        # â”€â”€ Unmatched archives (collapsible) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        # ”€”€ Unmatched archives (collapsible) ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
         self._unmatched_frame = CTkFrame(body, fg_color=PANEL, corner_radius=8)
         self._unmatched_frame.grid(row=1, column=0, columnspan=2, sticky="ew", padx=0, pady=(8, 0))
         self._unmatched_frame.columnconfigure(0, weight=1)
@@ -259,7 +259,7 @@ class ScanView(ctk.CTkFrame):
         self._unmatched_list.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 8))
         self._unmatched_list.configure(state="disabled")
 
-        # â”€â”€ Runtime button row (hidden until scanning starts) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        # ”€”€ Runtime button row (hidden until scanning starts) ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
         self._run_controls = CTkFrame(self, fg_color=BG)
         self._run_controls.grid(row=6, column=0, sticky="ew", padx=16, pady=(0, 8))
         self._run_controls.grid_remove()
@@ -275,8 +275,8 @@ class ScanView(ctk.CTkFrame):
         self.continue_btn.pack(side="left", padx=(10, 0))
         self.continue_btn.pack_forget()
 
-        # â”€â”€ Status line â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        self.current = CTkLabel(self, text="Idle â€” ready to scan", fg_color=BG, text_color=TEXT,
+        # ”€”€ Status line ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
+        self.current = CTkLabel(self, text="Idle — ready to scan", fg_color=BG, text_color=TEXT,
                                 font=("TkDefaultFont", 16))
         self.current.grid(row=7, column=0, sticky="ew", padx=16, pady=(0, 12))
 
@@ -338,7 +338,7 @@ class ScanView(ctk.CTkFrame):
 
         # Reset UI
         self.progress.set(0)
-        self.stage_label.configure(text="Startingâ€¦", text_color=MUTED)
+        self.stage_label.configure(text="Starting…", text_color=MUTED)
         self.eta_label.configure(text="")
         self.stats_archives.configure(text="Archives found: 0")
         self.stats_matched.configure(text="Steam matched: 0")
@@ -347,7 +347,7 @@ class ScanView(ctk.CTkFrame):
         self.stats_category_count.configure(text="Categories: 0")
         self.stats_eta.configure(text="Est. time: --")
         self.stats_elapsed.configure(text="Elapsed: --")
-        self.current.configure(text="Initializing scanâ€¦")
+        self.current.configure(text="Initializing scan…")
         self.activity.configure(state="normal")
         self.activity.delete("1.0", "end")
         self.activity.configure(state="disabled")
@@ -408,7 +408,7 @@ class ScanView(ctk.CTkFrame):
         self.cancelled = True
         if self._stop_event:
             self._stop_event.set()
-        self.current.configure(text="Cancel requested â€” stopping safelyâ€¦", text_color=ORANGE)
+        self.current.configure(text="Cancel requested — stopping safely…", text_color=ORANGE)
 
     def _continue_to_review(self):
         """User pressed Continue to Review after scan + verification completes."""
@@ -463,8 +463,8 @@ class ScanView(ctk.CTkFrame):
         self.stats_category_count.configure(text=f"Categories: {len(categories)}")
 
         # Auto-advance to Review
-        self.current.configure(text=f"Verification complete â€” {total} archive(s)", text_color=GREEN)
-        self._feed(f"Verification complete â€” {matched} of {total} matched on Steam", tag="good")
+        self.current.configure(text=f"Verification complete — {total} archive(s)", text_color=GREEN)
+        self._feed(f"Verification complete — {matched} of {total} matched on Steam", tag="good")
         try:
             self.progress.set(1.0)
         except tk.TclError:
@@ -522,11 +522,11 @@ class ScanView(ctk.CTkFrame):
             return
         candidates, index, total, total_size, supported, skipped, path = event[:7]
         name = str(Path(path).name) if path else ""
-        msg = f"Discovered {index} of {total}  â€¢  {supported} supported  â€¢  {skipped} skipped"
+        msg = f"Discovered {index} of {total}  •  {supported} supported  •  {skipped} skipped"
         if name:
-            msg += f"  â€¢  {name}"
+            msg += f"  •  {name}"
         self._feed(msg)
-        self.current.configure(text=f"Discovering: {name}" if name else "Discoveringâ€¦")
+        self.current.configure(text=f"Discovering: {name}" if name else "Discovering…")
         try:
             self.progress.set((index / total) if total else 0)
         except tk.TclError:
@@ -574,10 +574,10 @@ class ScanView(ctk.CTkFrame):
         name = getattr(archive, "display_name", None) or str(archive.path.name)
         steam = getattr(archive, "steam", None)
         if steam and steam.found:
-            self._feed(f"Verified [{index} of {total}] {name} â†’ {steam.name} (AppID {steam.appid})", tag="good")
+            self._feed(f"Verified [{index} of {total}] {name}  {steam.name} (AppID {steam.appid})", tag="good")
             self._matched_count += 1
         else:
-            self._feed(f"Verified [{index} of {total}] {name} â†’ no Steam match", tag="warn")
+            self._feed(f"Verified [{index} of {total}] {name}  no Steam match", tag="warn")
             appid = getattr(steam, "appid", None) if steam else None
             self._unmatched_archives.append((name, appid))
         self._total_count = index
@@ -598,8 +598,8 @@ class ScanView(ctk.CTkFrame):
         """Called when a quick artwork scan finishes."""
         self.timeline.done("artwork")
         count = len(archives or [])
-        self._feed(f"Artwork scan complete â€” {count} archive(s) processed")
-        self.current.configure(text=f"Artwork scan complete â€” {count} archive(s)")
+        self._feed(f"Artwork scan complete — {count} archive(s) processed")
+        self.current.configure(text=f"Artwork scan complete — {count} archive(s)")
         try:
             self.progress.set(1.0)
         except tk.TclError:
@@ -615,14 +615,14 @@ class ScanView(ctk.CTkFrame):
         Steam verification already completed synchronously inside controller.scan()'s work function,
         so the final matched/unmatched counts are known here. verification_update() already updated
         them live as each archive was checked; set_result() previously overwrote them with
-        "verifyingâ€¦" placeholders, wiping out the live numbers the user just saw.
+        "verifying…" placeholders, wiping out the live numbers the user just saw.
         """
         self.scan_result = result
         archives = list(getattr(result, "archives", []) or [])
         total = len(archives)
         matched = sum(1 for a in archives if getattr(a.steam, "found", False))
-        self._feed(f"Scan complete â€” {total} archive(s) found.", tag="good")
-        self.current.configure(text=f"Scan complete â€” {total} archive(s) found.", text_color=GREEN)
+        self._feed(f"Scan complete — {total} archive(s) found.", tag="good")
+        self.current.configure(text=f"Scan complete — {total} archive(s) found.", text_color=GREEN)
         try:
             self.progress.set(1.0)
         except tk.TclError:

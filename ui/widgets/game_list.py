@@ -1,4 +1,4 @@
-"""The vertical game list on the Review screen â€” one GameCard per archive with filtering,
+"""The vertical game list on the Review screen — one GameCard per archive with filtering,
 scrolling, selection tracking, and auto-scroll to newest when running."""
 
 from __future__ import annotations

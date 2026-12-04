@@ -48,7 +48,7 @@ def _saved_label(note):
 
     Positive deltas show as 'saved', negative ones as 'expanded by' (an archive that
     grew is worth flagging rather than hiding), and a zero or no-data conversion
-    yields nothing â€” inventing a number there would be worse than silence.
+    yields nothing — inventing a number there would be worse than silence.
     """
     saved = _saved_bytes(note)
     before = int(getattr(note, "source_size", 0) or 0)
@@ -108,7 +108,7 @@ class DoneView(ctk.CTkFrame):
         ]):
             ct = col * 2
             CTkLabel(facts, text=label_text.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16, "bold")).grid(row=0, column=ct, sticky="w", padx=(14, 6))
-            val = CTkLabel(facts, text="â€”", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 16), anchor="w")
+            val = CTkLabel(facts, text="—", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 16), anchor="w")
             val.grid(row=0, column=ct + 1, sticky="w", padx=(0, 14))
             self.facts[key] = val
 
@@ -149,7 +149,7 @@ class DoneView(ctk.CTkFrame):
                 artwork_count += len(artwork.files())
 
         lines = [
-            f"Run complete â€” {total} game(s) organized: {converted} converted, {rebuilt} rebuilt, {skipped} skipped, {not_needed} already correct",
+            f"Run complete — {total} game(s) organized: {converted} converted, {rebuilt} rebuilt, {skipped} skipped, {not_needed} already correct",
             f"{failed} failed, {artwork_count} artwork file(s) copied.",
             "",
         ]
@@ -160,7 +160,7 @@ class DoneView(ctk.CTkFrame):
             label, color = badge_for(status)
             name = getattr(game, "display_name", None) or str(game.path.name)
             saved = _saved_label(note) if note else ""
-            line = f"{name}  â€¢  {label}" + (f"  â€”  {saved}" if saved else "")
+            line = f"{name}  •  {label}" + (f"  —  {saved}" if saved else "")
             lines.append(line)
         self.result_list.configure(state="normal")
         self.result_list.delete("1.0", "end")
@@ -185,10 +185,10 @@ class DoneView(ctk.CTkFrame):
             try:
                 self.facts["free"].configure(text=human_size(shutil.disk_usage(str(library_root)).free))
             except Exception:
-                self.facts["free"].configure(text="â€”")
+                self.facts["free"].configure(text="—")
         else:
-            self.facts["where"].configure(text="â€”")
-            self.facts["free"].configure(text="â€”")
+            self.facts["where"].configure(text="—")
+            self.facts["free"].configure(text="—")
 
     def _undo(self):
         if self.on_undo is not None:

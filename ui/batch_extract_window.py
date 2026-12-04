@@ -114,7 +114,7 @@ class BatchExtractWindow(ctk.CTkToplevel):
             count = len(self.plan.items)
             already = getattr(self.plan, "already_done", 0)
             if already:
-                self.header_count.configure(text=f"{already} already unpacked  â€¢  Extracting {count} games")
+                self.header_count.configure(text=f"{already} already unpacked  •  Extracting {count} games")
             else:
                 self.header_count.configure(text=f"Extracting {count} games")
             self.header_dest = CTkLabel(head, text=str(self.plan.destination), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16), anchor="e")

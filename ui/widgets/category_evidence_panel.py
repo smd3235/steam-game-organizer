@@ -1,4 +1,4 @@
-"""The category evidence panel on the Review screen â€” shows why Steam suggested
+"""The category evidence panel on the Review screen — shows why Steam suggested
 a particular category, what terms fired, and how runners-up scored.
 
 Rendered against `decision.suggested_category`, never `decision.category`: a remembered

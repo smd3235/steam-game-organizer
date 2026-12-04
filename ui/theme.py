@@ -33,7 +33,7 @@ from .palette import (
     ACCENT, ACCENT_HI, ACCENT_HOVER, BG, BORDER, CHART_COLORS, CYAN, DANGER,
     DANGER_HOVER, DANGER_TEXT, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2,
     PANEL3, PILL_KINDS, PINK, RED, SKY, TEXT)
-# PhaseTimeline extracted to ui/phase_timeline.py â€” see that module for its definition.
+# PhaseTimeline extracted to ui/phase_timeline.py — see that module for its definition.
 # Imported after pill (below) to avoid a circular import: phase_timeline imports pill from theme.
 
 __all__ = [

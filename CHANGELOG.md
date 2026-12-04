@@ -23,7 +23,8 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-### 2026-12-04 — fix: Steam matches showing as Unsorted with no category
+### 2026-12-04 — fix: Non-English characters / mojibake throughout UI text
+- All UI files: PowerShell `Set-Content -Encoding UTF8` during the bulk font bump corrupted UTF-8 multi-byte characters (em-dashes `—`, bullets `•`, ellipses `…`, quotes `"`) into mojibake (`â€"`, `â€¢`, etc.) across 15 UI files. Re-decoded the double-encoded UTF-8 sequences back to proper characters. No logic changed, only text rendering restored.
 - app/controller.py: `scan()` ran Steam lookup and downloaded artwork but never called `suggest_category_with_evidence()`, so every archive's `decision.category` stayed at its default "Unsorted" even when Steam metadata was found. Previously `review.load()` called `verify_all()` which computed categories, but that call was removed when verification was moved into `scan()`. Now `scan()` computes `decision.category` and `decision.evidence` from Steam genres/description/tags/categories right after the Steam lookup, matching what `verify_all()` did. Includes the same CATEGORY debug logging.
 - services/steam_service.py: `_details()` cached empty results (`{}`) for 1 hour. When Steam's appdetails API returned `{"success": false}` for an appid, the empty result was cached and every later scan of the same game reported no genres, categories, or description → category showed as "Unsorted". Empty results are no longer cached.
 - services/steam_service.py: `_request_json()` capped rate-limit sleep at 5 seconds (`min(remaining, 5.0)`) then made the request anyway even if Steam was still rate-limiting → HTTP 429. Now sleeps the full remaining time.

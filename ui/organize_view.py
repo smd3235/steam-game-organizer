@@ -111,7 +111,7 @@ class OrganizeView(ctk.CTkFrame):
         self.work.grid(row=2, column=0, sticky="ew", padx=18, pady=(0, 14))
         self.work.grid_remove()
 
-        # â”€â”€ HEADER â”€â”€ Stage pill + file name + game name
+        # ”€”€ HEADER ”€”€ Stage pill + file name + game name
         header_frame = CTkFrame(self.work, fg_color=PANEL2)
         header_frame.grid(row=0, column=0, sticky="ew", padx=(12, 0), pady=(10, 0))
         header_frame.columnconfigure(1, weight=1)
@@ -195,7 +195,7 @@ class OrganizeView(ctk.CTkFrame):
             size = getattr(archive, "size", 0) or 0
             artwork = getattr(archive, "artwork", None)
             has_art = artwork is not None and len(getattr(artwork, "files", lambda: [])()) > 0
-            lines.append(f"{name}  â€¢  {steam_name}  â€¢  {category}  â€¢  {size:,} bytes  â€¢  {'artwork included' if has_art else 'artwork unavailable'}")
+            lines.append(f"{name}  •  {steam_name}  •  {category}  •  {size:,} bytes  •  {'artwork included' if has_art else 'artwork unavailable'}")
         self.list.configure(state="normal")
         self.list.delete("1.0", "end")
         if lines:
@@ -203,7 +203,7 @@ class OrganizeView(ctk.CTkFrame):
         else:
             self.list.insert("end", "No accepted games yet. Review games on the Review page, then return here.")
         self.list.configure(state="disabled")
-        self.plan_label.configure(text=f"{len(accepted)} game(s) accepted and ready to organize" if accepted else "No accepted games yet â€” review games first.")
+        self.plan_label.configure(text=f"{len(accepted)} game(s) accepted and ready to organize" if accepted else "No accepted games yet — review games first.")
         self.start_btn.configure(state="normal" if accepted else "disabled")
 
     def start_organize(self):
@@ -228,7 +228,7 @@ class OrganizeView(ctk.CTkFrame):
             messagebox.showinfo("Library folder required", "Choose a valid Games library folder before organizing.", parent=self.winfo_toplevel())
             return
         if self.on_start is not None:
-            self.on_start("Organizingâ€¦")
+            self.on_start("Organizing…")
         self.started_at = time.monotonic()
         self.work.grid()
         self.start_btn.configure(state="disabled")
@@ -258,7 +258,7 @@ class OrganizeView(ctk.CTkFrame):
                 pass
         if self.on_cancel is not None:
             self.on_cancel()
-        self.cancel_btn.configure(state="disabled", text="Stoppingâ€¦")
+        self.cancel_btn.configure(state="disabled", text="Stopping…")
 
     def _organize_done(self, archives):
         """Called by the controller when the organize run completes."""

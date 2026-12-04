@@ -67,7 +67,7 @@ class PhaseTimeline(ctk.CTkFrame):
         kind_colors = {"muted": MUTED, "active": ACCENT_HI, "good": GREEN, "bad": RED, "skipped": MUTED, "skipped_soft": MUTED}
         color = kind_colors.get(kind, MUTED)
         chip.configure(text_color=color)
-        mark = {"done": "âœ“ ", "failed": "âœ— ", "active": "â–¸ ", "skipped": "â€“ "}.get(state, "")
+        mark = {"done": " ", "failed": " ", "active": " ", "skipped": "“ "}.get(state, "")
         timing = ""
         if self.show_timing and key in self.elapsed and state in ("done", "failed"):
             timing = f"  {human_duration(self.elapsed[key])}"
