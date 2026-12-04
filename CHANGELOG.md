@@ -23,7 +23,10 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-### 2026-12-04 — fix: UI fonts and artwork still too small on all screens
+### 2026-12-04 — fix: Steam matches showing as Unsorted with no description or genres
+- services/steam_service.py: `_details()` cached empty results (`{}`) for 1 hour. When Steam's appdetails API returned `{"success": false}` for an appid, the empty result was cached and every later scan of the same game reported no genres, categories, or description → category showed as "Unsorted". Empty results are no longer cached.
+- services/steam_service.py: `_request_json()` capped rate-limit sleep at 5 seconds (`min(remaining, 5.0)`) then made the request anyway even if Steam was still rate-limiting → HTTP 429. Now sleeps the full remaining time.
+- services/steam_service.py: `_lookup_store()` returned `found=False` immediately on any HTTP/transport error, aborting all remaining search variants. Errors are now tracked per-variant and the lookup continues to the next variant; the last error is only returned if all variants fail.
 - All UI files: bumped every font size from 7-10pt to 11-16pt minimum (body text 11pt, labels 12pt, headings 14-16pt, page titles 18-26pt). Button heights raised from 28-34 to 40-44. Panel heights raised (artwork panel 200→300, organize feed 90→160, done results 10→300). DPI scaling already moved before tk.Tk() creation in core/main.py.
 - core/main.py: Added DPI awareness before `tk.Tk()` creation; moved CustomTkinter scaling setup before root creation so it applies to all widgets.
 - ui/theme.py: `radio()`, `pill()`, `Tooltip`, `Sparkline` fonts raised from 7-8 to 8-9.

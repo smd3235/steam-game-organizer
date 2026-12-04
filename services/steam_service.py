@@ -178,7 +178,7 @@ class SteamService:
             self.logger.debug("STEAM", f"RATE_LIMITED url=[{url}] sleeping_for={remaining:.1f}s")
             if ctx:
                 ctx.checkpoint()
-            time.sleep(min(remaining, 5.0))
+            time.sleep(min(remaining, _MAX_BACKOFF))
             if ctx:
                 ctx.checkpoint()
         # Use shared connection pool for keep-alive
@@ -454,52 +454,64 @@ class SteamService:
         return steam_match
 
     def _lookup_store(self, title, ctx):
-        try:
-            query = normalize_name(title)
-            items = []
-            seen = set()
-            variants = self._query_variants(query, title, ctx)
-            self.logger.debug("STEAM", f"LOOKUP_VARIANTS title=[{title}] query=[{query}] variants=[{' | '.join(variants)}]")
-            for variant in variants:
+        global _backoff_delay
+        query = normalize_name(title)
+        items = []
+        seen = set()
+        variants = self._query_variants(query, title, ctx)
+        self.logger.debug("STEAM", f"LOOKUP_VARIANTS title=[{title}] query=[{query}] variants=[{' | '.join(variants)}]")
+        last_error = None
+        for variant in variants:
+            try:
                 url = "https://store.steampowered.com/api/storesearch/?term=" + quote(variant) + "&cc=US&l=english"
                 data = self._request_json(url, ctx)
-                for item in (data.get("items") or [])[:100]:
-                    appid = str(item.get("id") or item.get("appid") or "")
-                    if appid and appid not in seen:
-                        seen.add(appid)
-                        items.append(item)
-                # Early exit: if we have enough candidates, check if we can already pick a high-confidence match
-                if len(items) >= 5:
-                    chosen, score = self._choose(items, query)
-                    if chosen and score >= 0.95:
-                        self.logger.debug("STEAM", f"EARLY_EXIT title=[{title}] score={score:.3f} after {len(items)} candidates")
-                        appid = str(chosen.get("id") or chosen.get("appid") or "")
-                        details = self._details(appid, ctx)
-                        steam_match = self._build_match(appid, chosen, details)
-                        steam_match.confidence = "High"
-                        steam_match.score = score
-                        steam_match.reason = f"Steam Store match score={score:.3f}"
-                        return steam_match
-            if not items:
-                self.logger.info("STEAM", f"LOOKUP_NO_ITEMS title=[{title}] query=[{query}] variants={len(variants)}")
-                return SteamMatch(found=False, source="steam_store", reason="No Steam Store search result")
-            chosen, score = self._choose(items, query)
-            if not chosen:
-                self.logger.info("STEAM", f"LOOKUP_LOW_CONFIDENCE title=[{title}] query=[{query}] candidates={len(items)}")
-                return SteamMatch(found=False, source="steam_store", reason="No confident Steam Store match")
-            appid = str(chosen.get("id") or chosen.get("appid") or "")
-            details = self._details(appid, ctx)
-            steam_match = self._build_match(appid, chosen, details)
-            steam_match.confidence = "High" if score >= 0.95 else "Medium"
-            steam_match.score = score
-            steam_match.reason = f"Steam Store match score={score:.3f}"
-            return steam_match
-        except HTTPError as exc:
-            self.logger.warning("STEAM", f"LOOKUP_HTTP_ERROR title=[{title}] code={exc.code}")
-            return SteamMatch(found=False, source="steam_store", reason=f"Steam Store HTTP {exc.code}")
-        except (URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
-            self.logger.warning("STEAM", f"LOOKUP_ERROR title=[{title}] error={type(exc).__name__}")
-            return SteamMatch(found=False, source="steam_store", reason=f"Steam Store lookup failed: {type(exc).__name__}")
+            except HTTPError as exc:
+                last_error = f"Steam Store HTTP {exc.code}"
+                self.logger.warning("STEAM", f"LOOKUP_HTTP_ERROR title=[{title}] variant=[{variant}] code={exc.code}")
+                continue
+            except (URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
+                last_error = f"Steam Store lookup failed: {type(exc).__name__}"
+                self.logger.warning("STEAM", f"LOOKUP_ERROR title=[{title}] variant=[{variant}] error={type(exc).__name__}")
+                continue
+            except RuntimeError:
+                # Rate-limited: _request_json already slept and raised. Back off longer
+                # and try the next variant instead of aborting the whole lookup.
+                _backoff_delay = min(_backoff_delay * 2, _MAX_BACKOFF)
+                continue
+            for item in (data.get("items") or [])[:100]:
+                appid = str(item.get("id") or item.get("appid") or "")
+                if appid and appid not in seen:
+                    seen.add(appid)
+                    items.append(item)
+            # Early exit: if we have enough candidates, check if we can already pick a high-confidence match
+            if len(items) >= 5:
+                chosen, score = self._choose(items, query)
+                if chosen and score >= 0.95:
+                    self.logger.debug("STEAM", f"EARLY_EXIT title=[{title}] score={score:.3f} after {len(items)} candidates")
+                    appid = str(chosen.get("id") or chosen.get("appid") or "")
+                    details = self._details(appid, ctx)
+                    steam_match = self._build_match(appid, chosen, details)
+                    steam_match.confidence = "High"
+                    steam_match.score = score
+                    steam_match.reason = f"Steam Store match score={score:.3f}"
+                    return steam_match
+        if not items:
+            if last_error:
+                self.logger.info("STEAM", f"LOOKUP_NO_ITEMS title=[{title}] query=[{query}] variants={len(variants)} last_error=[{last_error}]")
+                return SteamMatch(found=False, source="steam_store", reason=last_error)
+            self.logger.info("STEAM", f"LOOKUP_NO_ITEMS title=[{title}] query=[{query}] variants={len(variants)}")
+            return SteamMatch(found=False, source="steam_store", reason="No Steam Store search result")
+        chosen, score = self._choose(items, query)
+        if not chosen:
+            self.logger.info("STEAM", f"LOOKUP_LOW_CONFIDENCE title=[{title}] query=[{query}] candidates={len(items)}")
+            return SteamMatch(found=False, source="steam_store", reason="No confident Steam Store match")
+        appid = str(chosen.get("id") or chosen.get("appid") or "")
+        details = self._details(appid, ctx)
+        steam_match = self._build_match(appid, chosen, details)
+        steam_match.confidence = "High" if score >= 0.95 else "Medium"
+        steam_match.score = score
+        steam_match.reason = f"Steam Store match score={score:.3f}"
+        return steam_match
 
     def _query_variants(self, query, title, ctx):
         variants = []
@@ -634,8 +646,11 @@ class SteamService:
             url = f"https://store.steampowered.com/api/appdetails?appids={quote(appid)}&cc=us&l=en"
             data = self._request_json(url, ctx)
             details = ((data.get(appid) or {}).get("data") or {}) if isinstance(data, dict) else {}
-            # Cache the response (even empty) to avoid repeat network calls
-            _details_cache[appid] = (now, details)
+            # Only cache non-empty results. Steam's appdetails API can return {"success": false}
+            # for an appid (no data available), and caching that empty result for an hour would
+            # make every later scan of the same appid report no genres, categories, or description.
+            if details:
+                _details_cache[appid] = (now, details)
             return details
         except CancellationError:
             raise
