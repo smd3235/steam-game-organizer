@@ -33,8 +33,10 @@ def _safe_urlopen(req, timeout=12):
     return urlopen(req, timeout=timeout)  # nosec B310 — scheme validated above
 
 # Every phase a scan runs through, in order. Shown as a live timeline so the user can always see which step
-# is running, which already finished, and which were skipped (Preview Only).
-SCAN_PHASES = (("cleanup", "Cleanup"), ("dedupe", "Dedupe"), ("repair", "Repair"), ("discover", "Discover"), ("audit", "Audit"), ("catalog", "Catalog"))
+# is running, which already finished, and which were skipped (Preview Only). Verification is included because
+# controller.scan() runs Steam identification inline during the scan job and emits verification/verification_done
+# phase events; without it here those events fall through to repair_update() and are mislabeled "Repair ...".
+SCAN_PHASES = (("cleanup", "Cleanup"), ("dedupe", "Dedupe"), ("repair", "Repair"), ("discover", "Discover"), ("audit", "Audit"), ("catalog", "Catalog"), ("verification", "Verification"))
 
 # Each stage owns a slice of ONE archive's conversion, so the bar can place the tool's own percentage inside
 # it and move continuously. Extraction is cheap against compression at level 9, so it gets the first quarter
@@ -610,39 +612,37 @@ class ScanView(ctk.CTkFrame):
     def set_result(self, result):
         """Keep the last scan result so MainWindow can hand it to Review/Done after verification.
 
-        2026-12-04: Do NOT show the Continue button here. Discovery has finished but Steam
-        verification is still running in the background. If the user clicked Continue now,
-        they'd land on Review with unmatched archives. Instead, verification_done() is called
-        by MainWindow when Steam matching finishes, which auto-advances to Review.
+        Steam verification already completed synchronously inside controller.scan()'s work function,
+        so the final matched/unmatched counts are known here. verification_update() already updated
+        them live as each archive was checked; set_result() previously overwrote them with
+        "verifying…" placeholders, wiping out the live numbers the user just saw.
         """
         self.scan_result = result
         archives = list(getattr(result, "archives", []) or [])
         total = len(archives)
-        self._feed(f"Scan complete — {total} archive(s) found. Verifying against Steam…", tag="good")
-        self.current.configure(text=f"Scan complete — {total} archive(s) found. Verifying against Steam…", text_color=GREEN)
+        matched = sum(1 for a in archives if getattr(a.steam, "found", False))
+        self._feed(f"Scan complete — {total} archive(s) found.", tag="good")
+        self.current.configure(text=f"Scan complete — {total} archive(s) found.", text_color=GREEN)
         try:
             self.progress.set(1.0)
         except tk.TclError:
             pass
 
-        # Update stats: archives found is known now, but match counts are unknown
-        # until Steam verification completes. verification_update() will update them live.
+        # Update stats with final numbers (verification already completed inside the scan job).
         self.stats_archives.configure(text=f"Archives found: {total}")
-        self.stats_matched.configure(text="Steam matched: verifying…")
-        self.stats_unmatched.configure(text="No match: —")
-        self.stats_match_rate.configure(text="Match rate: —%")
+        self.stats_matched.configure(text=f"Steam matched: {matched}")
+        self.stats_unmatched.configure(text=f"No match: {total - matched}")
+        if total > 0:
+            rate = int((matched / total) * 100)
+            self.stats_match_rate.configure(text=f"Match rate: {rate}%")
 
-        # Count categories (decision.category may not be set yet if verification hasn't run,
-        # so count what we can)
+        # Count categories
         categories = set()
         for a in archives:
             cat = getattr(a.decision, "category", None) or getattr(a, "category", None)
             if cat:
                 categories.add(cat)
         self.stats_category_count.configure(text=f"Categories: {len(categories)}")
-
-        # Do NOT show Continue button here — verification is still running.
-        # verification_done() will auto-advance to Review when it completes.
 
         self.scanning = False
         self.scan_btn.configure(state="normal")

@@ -25,6 +25,11 @@ Each entry starts with a type prefix:
 
 ### 2026-12-04 — fix: Start Scan button leaves progress section frozen (no archive discovery progress)
 - app/controller.py: `scan()` now accepts and forwards `use_cache` to `archive.discover()`. `main_window.py` passes `use_cache=False` (commit 61feb0e) so a regular scan discovers every archive, but `scan()` did not accept the argument, raising `TypeError` synchronously on the main thread after `begin_scan()` had already disabled the Start Scan button and set "Starting…". No background job was ever submitted, so the progress bar, activity feed, and phase timeline stayed frozen with no archive discovery lines.
+- ui/main_window.py: `scan_done()` now calls `_end()` after the scan job completes. Previously it never cleared `self.busy`, so the user was stuck on the Scan screen unable to navigate to Review after a scan finished.
+- ui/main_window.py: `scan_done()` no longer re-enables Cancel or claims "verification running in background" — Steam verification completes synchronously inside the scan job before `scan_done` runs.
+- ui/scan_view.py: Added `("verification", "Verification")` to `SCAN_PHASES` so the verification phase events emitted by `controller.scan()` route to `phase_update()` (timeline + feed) instead of falling through to `repair_update()` where they were mislabeled "Repair verification: …".
+- ui/scan_view.py: `set_result()` no longer overwrites the live Steam match counts with "verifying…" placeholders. Verification completes synchronously inside the scan job, so the final matched/unmatched/match-rate numbers are shown. Previously `set_result()` wiped out the live counts `verification_update()` had just displayed.
+- tests/test_known_regression_cases.py: `test_scan_done_keeps_scan_visible_until_verification_finishes` now mocks `window._end` and asserts it is called, reflecting that `scan_done` clears the busy state.
 
 ### 2026-12-04 — fix: Scan UI simplified — merged Scan + Artwork into single Scan button
 - ui/scan_view.py: Removed the separate "Scan + Artwork" button. The Download Artwork checkbox now defaults to checked, so every scan downloads artwork by default. Users who don't want artwork downloads uncheck the box.

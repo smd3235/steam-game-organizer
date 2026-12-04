@@ -72,11 +72,13 @@ class TestKnownRegressionCases(unittest.TestCase):
         window.views["scan"].art_var = SimpleNamespace(get=lambda: True)
         window.show = Mock()
         window.status = Mock()
+        window._end = Mock()
         result = SimpleNamespace(archives=[object()])
 
         MainWindow.scan_done(window, result)
 
         window.views["scan"].set_result.assert_called_once_with(result)
+        window._end.assert_called_once()  # scan_done now clears busy state after scan completes
         window.views["review"].load.assert_called_once_with(result.archives, download_artwork=True)
         window.status.configure.assert_called_once()
         window.show.assert_called_once_with("scan")

@@ -429,11 +429,13 @@ class MainWindow:
             return
         self.run_archives = None
         self.views["scan"].set_result(result)
-        # set_result() disables cancel for the hand-off; re-enable it because verification is about to start
-        # in the background and the user must be able to stop it.
-        self.views["scan"].cancel_btn.configure(state="normal")
+        # Verification already completed synchronously inside the scan job (controller.scan() runs Steam
+        # lookups before returning the result). Nothing is left running, so clear the busy state and let
+        # the user navigate to Review. Previously _end() was never called here, so self.busy stayed True
+        # forever and the user was stuck on the Scan screen with a frozen progress section.
+        self._end(f"Scan complete  •  {len(result.archives)} archives")
         self.views["review"].load(result.archives, download_artwork=self.views["scan"].art_var.get())
-        self.status.configure(text=f"Scan complete  •  {len(result.archives)} archives  •  verification running in background")
+        self.status.configure(text=f"Scan complete  •  {len(result.archives)} archives")
         self.show("scan")
 
     def verification_done(self, archives):
