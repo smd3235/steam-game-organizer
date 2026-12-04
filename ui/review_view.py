@@ -8,6 +8,7 @@ Actions: Accept, Skip, Wrong Match, Approve All Verified, Use All Suggestions, C
 from __future__ import annotations
 
 import customtkinter as ctk
+import webbrowser
 from tkinter import messagebox
 
 from .custom_theme import CTkFrame, CTkLabel, CTkButton, CTkEntry, CTkComboBox, panel
@@ -149,6 +150,9 @@ class ReviewView(ctk.CTkFrame):
         self.wrong_match_detail_btn = CTkButton(actions, text="Wrong Match", command=self.wrong_match_current, fg_color=PANEL2, text_color=TEXT,
             font=("TkDefaultFont", 16), height=30, width=100)
         self.wrong_match_detail_btn.grid(row=0, column=2, sticky="w")
+        self.open_steam_btn = CTkButton(actions, text="Open Steam Page", command=self.open_steam_page, fg_color=PANEL2, text_color=TEXT,
+            font=("TkDefaultFont", 16), height=30, width=110)
+        self.open_steam_btn.grid(row=0, column=3, sticky="w", padx=(6, 0))
 
         # Edit row: title + category
         edit = CTkFrame(detail_frame, fg_color=BG)
@@ -157,7 +161,7 @@ class ReviewView(ctk.CTkFrame):
         self.title_entry = CTkEntry(edit, fg_color=ENTRY_BG, text_color=TEXT, border_width=0, corner_radius=6, width=260)
         self.title_entry.pack(side="left", padx=(8, 12), fill="x", expand=True)
         CTkLabel(edit, text="CATEGORY", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 16, "bold")).pack(side="left")
-        self.category_combo = CTkComboBox(edit, values=[], width=150)
+        self.category_combo = CTkComboBox(edit, values=[], width=150, command=self._category_changed)
         self.category_combo.pack(side="left")
 
         self._no_selection = CTkLabel(detail_frame, text="No game selected.", fg_color=BG, text_color=MUTED,
@@ -205,6 +209,7 @@ class ReviewView(ctk.CTkFrame):
         self.accept_detail_btn.configure(state="normal" if have else "disabled")
         self.skip_detail_btn.configure(state="normal" if have else "disabled")
         self.wrong_match_detail_btn.configure(state="normal" if have else "disabled")
+        self.open_steam_btn.configure(state="normal" if (have and getattr(self.selected, "steam", None) and self.selected.steam.found) else "disabled")
         if have:
             a = self.selected
             if a.decision.accepted or a.decision.skipped:
@@ -274,6 +279,19 @@ class ReviewView(ctk.CTkFrame):
 
         self._refresh_buttons()
 
+    def _category_changed(self, _value):
+        """Apply a category chosen from the dropdown to the selected archive."""
+        if not self.selected:
+            return
+        new_cat = self.category_combo.get()
+        d = self.selected.decision
+        d.category = new_cat
+        d.changed_from_suggestion = True
+        self.logger.info("REVIEW", f"CATEGORY_CHANGED identity=[{self.selected.identity_key}] category=[{new_cat}]")
+        self.game_list.refresh()
+        self._update_summary()
+        self._refresh_buttons()
+
     # ------------------------------------------------------------------ actions on the current game
 
     def _next_unreviewed(self):
@@ -328,6 +346,17 @@ class ReviewView(ctk.CTkFrame):
             controller.verify_one(a, a.normalized_title, lambda result: self.select(result))
         self._refresh_buttons()
         self.select(a)
+
+    def open_steam_page(self):
+        """Open the matched game's Steam store page in the default browser."""
+        if not self.selected:
+            return
+        steam = getattr(self.selected, "steam", None)
+        if not steam or not steam.found or not steam.appid:
+            return
+        url = f"https://store.steampowered.com/app/{steam.appid}/"
+        self.logger.info("REVIEW", f"OPEN_STEAM_PAGE identity=[{self.selected.identity_key}] url=[{url}]")
+        webbrowser.open(url)
 
     def _commit_and_advance(self):
         """Persist the current decision, refresh the list, and move to the next unreviewed game."""

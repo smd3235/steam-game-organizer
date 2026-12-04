@@ -14,9 +14,9 @@ class ArtworkPanel(ctk.CTkFrame):
     def __init__(self, parent):
         super().__init__(parent, fg_color=PANEL2, border_color=BORDER, border_width=1)
         self.photo = None
-        self.label = CTkLabel(self, text="ARTWORK", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 16, "bold"), justify="center")
+        self.label = CTkLabel(self, text="ARTWORK", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 18, "bold"), justify="center")
         self.label.pack(expand=True, padx=4, pady=4)
-        self.configure(height=300)
+        self.configure(height=700)
 
     def show(self, result):
         if not result:
@@ -64,11 +64,11 @@ class ArtworkPanel(ctk.CTkFrame):
                 # The panel may not be laid out yet when show() is called from select(),
                 # so winfo_width()/winfo_height() can return 1. Use a sane minimum so the
                 # thumbnail is never microscopic.
-                if w < 200:
-                    w = max(self.winfo_reqwidth() or 870, 200)
-                if h < 200:
-                    h = max(self.winfo_reqheight() or 420, 200)
-                img.thumbnail((max(20, w - 2), max(20, h - 2)))
+                if w < 1200:
+                    w = max(self.winfo_reqwidth() or 1400, 1200)
+                if h < 700:
+                    h = max(self.winfo_reqheight() or 700, 700)
+                img.thumbnail((max(200, w - 4), max(200, h - 4)))
                 ctk_img = ctk.CTkImage(light_image=img, dark_image=img, size=(img.width, img.height))
                 self.photo = ctk_img
                 self.label.configure(image=self.photo, compound="center", text="", text_color=ACCENT)
@@ -79,14 +79,14 @@ class ArtworkPanel(ctk.CTkFrame):
                 ffmpeg = shutil.which("ffmpeg")
                 if ffmpeg:
                     converted = subprocess.run([ffmpeg, "-v", "error", "-i", str(path),
-                        "-vf", "scale=230:230:force_original_aspect_ratio=crop",
+                        "-vf", "scale=600:600:force_original_aspect_ratio=crop",
                         "-f", "image2pipe", "-vcodec", "png", "pipe:1"],
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10,
                         check=False)
                     if converted.returncode == 0 and converted.stdout:
                         ctk_img = ctk.CTkImage(light_image=Image.open(__import__('io').BytesIO(converted.stdout)),
                                                dark_image=Image.open(__import__('io').BytesIO(converted.stdout)),
-                                               size=(230, 230))
+                                               size=(600, 600))
                         self.photo = ctk_img
                         self.label.configure(image=self.photo, compound="center", text="", text_color=ACCENT)
                         return

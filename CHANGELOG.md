@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — fix: Review UI — category dropdown, Steam page button, larger artwork
+- ui/review_view.py: The category dropdown existed but had no command handler, so picking a different category did nothing. Added `_category_changed()` to apply the chosen category to the selected archive's `decision.category` and mark it `changed_from_suggestion`.
+- ui/review_view.py: Added an "Open Steam Page" button to the detail actions row that opens `https://store.steampowered.com/app/{appid}/` in the default browser. Disabled when no Steam match exists.
+- ui/widgets/artwork_panel.py: Artwork panel height 300→700, minimum thumbnail dimensions 200×200→1200×700, ffmpeg fallback scale 230×230→600×600. Artwork now renders roughly 3× larger on the Review screen.
+
 ### 2026-12-04 — docs: add mojibake detection rule and quality gate step
 - AGENTS.md: Added "Catch non-English / mojibake characters" rule to "Rules at a Glance" — scan all changed `.py`, `.md`, `.txt` for mojibake (corrupted UTF-8 characters that render as strange symbols) after any bulk edit and never commit mojibake. Added a mojibake scan step (step 2) to the Quality Gate table that fails the gate if signatures are found.
 
