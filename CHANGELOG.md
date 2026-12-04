@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — fix: Review auto-advances to Organize when all archives are decided and matched
+- ui/review_view.py: `_commit_and_advance()`, `approve_all()`, and `use_all_suggestions()` now call `_try_auto_advance()` which calls `on_next()` when every archive is accepted or skipped AND every accepted archive has a Steam match. If any accepted archive lacks a match, the user stays on Review with a warning instead of being blocked at the Continue button. The manual "CONTINUE TO ORGANIZATION" button remains as a fallback.
+
 ### 2026-12-04 — fix: Scan auto-advances to Review after Steam verification; shows match rate and unmatched archives
 - ui/scan_view.py: Fixed the core bug where pressing "Continue to Review" before Steam verification finished showed 0 matched games. The Continue button no longer appears immediately after discovery — `verification_done()` now auto-advances to Review via `on_verification_done` only after all archives are matched. Added `Steam match rate` percentage to the stats panel. Added an "Archives without Steam match" collapsible list showing every archive that couldn't be identified (name + AppID if available), so the user can see exactly which games need manual review.
 

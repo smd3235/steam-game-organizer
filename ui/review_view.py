@@ -323,11 +323,30 @@ class ReviewView(ctk.CTkFrame):
             self.select(nxt)
         else:
             self.selected = None
-            self.subtitle.configure(text="All games reviewed.  CONTINUE TO ORGANIZATION when ready.")
+            self.subtitle.configure(text="All games reviewed.", text_color=TEXT)
             self.status_badge.configure(text="")
             self._no_selection.pack(expand=True)
         self._update_summary()
         self._refresh_buttons()
+        # Auto-advance to Organize when every archive is decided AND every accepted archive
+        # has a Steam match. If any accepted archive lacks a match, keep the user on Review
+        # so they can fix it before organizing.
+        self._try_auto_advance()
+
+    def _try_auto_advance(self):
+        """If all archives are reviewed and every accepted archive has a Steam match,
+        auto-advance to Organize instead of making the user click Continue."""
+        if not self.archives:
+            return
+        unreviewed = [a for a in self.archives if not a.decision.accepted and not a.decision.skipped]
+        if unreviewed:
+            return
+        unresolved = [a for a in self.archives if a.decision.accepted and not getattr(getattr(a, "steam", None), "found", False)]
+        if unresolved:
+            self.subtitle.configure(text=f"All games reviewed, but {len(unresolved)} accepted game(s) lack a Steam match. Fix them first, then CONTINUE TO ORGANIZATION.", text_color=ORANGE)
+            return
+        if self.on_next is not None:
+            self.on_next()
 
     def use_all_suggestions(self):
         """Apply every suggested category to the archives that still need one."""
@@ -342,6 +361,7 @@ class ReviewView(ctk.CTkFrame):
         self.game_list.refresh()
         self._update_summary()
         self._refresh_buttons()
+        self._try_auto_advance()
 
     def approve_all(self):
         """Accept every verified game that has not been decided yet."""
@@ -356,6 +376,7 @@ class ReviewView(ctk.CTkFrame):
         self.game_list.refresh()
         self._update_summary()
         self._refresh_buttons()
+        self._try_auto_advance()
 
     # ------------------------------------------------------------------ filtering
 
