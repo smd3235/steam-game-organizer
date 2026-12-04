@@ -52,7 +52,16 @@ class MetadataPanel(ctk.CTkFrame):
         detail = CTkFrame(self, fg_color=PANEL)
         detail.pack(fill="x", padx=14, pady=(0, 6))
         detail.columnconfigure(1, weight=1)
-        for row, (key, value) in enumerate(rows):
+        # Steam description — shown full width below the compact identity grid so a long description
+        # doesn't crowd the AppID / release / score row.
+        desc = (s.description or "").strip()
+        if desc:
+            CTkLabel(detail, text="DESCRIPTION", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 7, "bold")).grid(row=0, column=0, sticky="nw", padx=(0, 8), pady=2)
+            CTkLabel(detail, text=desc, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 8), anchor="w", wraplength=760, justify="left").grid(row=0, column=1, sticky="ew", pady=2)
+            row_start = 1
+        else:
+            row_start = 0
+        for row, (key, value) in enumerate(rows, start=row_start):
             CTkLabel(detail, text=key.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 7, "bold")).grid(row=row, column=0, sticky="nw", padx=(0, 8), pady=2)
             CTkLabel(detail, text=value, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 8), anchor="w", wraplength=760, justify="left").grid(row=row, column=1, sticky="ew", pady=2)
         if s.source or s.confidence or s.reason:

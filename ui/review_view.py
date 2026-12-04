@@ -15,6 +15,7 @@ from .theme import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOV
 from ui.widgets.game_list import GameList
 from ui.widgets.metadata_panel import MetadataPanel
 from ui.widgets.category_evidence_panel import CategoryEvidencePanel
+from ui.widgets.artwork_panel import ArtworkPanel
 
 
 # 2026-11-24: rebuilt ReviewView on the GameList/GameCard widgets that were built during the CustomTkinter
@@ -125,6 +126,9 @@ class ReviewView(ctk.CTkFrame):
                                      font=("TkDefaultFont", 9, "bold"), corner_radius=8, padx=10, pady=4)
         self.status_badge.pack(anchor="w", padx=14, pady=(0, 8))
 
+        self.artwork_panel = ArtworkPanel(detail_frame)
+        self.artwork_panel.pack(anchor="w", padx=14, pady=(0, 8))
+
         self.meta_panel = MetadataPanel(detail_frame)
         self.meta_panel.pack(fill="x", padx=14, pady=(0, 8))
         self.meta = self.meta_panel  # backward-compatible alias for tests that read self.view.meta
@@ -163,7 +167,14 @@ class ReviewView(ctk.CTkFrame):
     # ------------------------------------------------------------------ loading
 
     def load(self, archives, download_artwork=True):
-        """Start verification for the given archives and render the review queue."""
+        """Render the review queue for archives already verified by the scan job.
+
+        Steam verification and artwork download already completed inside controller.scan()'s work
+        function before scan_done() called this, so the archives already carry steam and artwork
+        data. We do NOT call verify_all() here — that would re-run Steam lookups (risking a failed
+        second lookup overwriting a good match) and re-download artwork on a background thread with
+        no callback to refresh the screen when it finishes.
+        """
         self.archives = list(archives or [])
         self.game_list.set_items(self.archives)
         self._update_summary()
@@ -171,10 +182,6 @@ class ReviewView(ctk.CTkFrame):
         if self.selected is not None:
             self.game_list.select_archive(self.selected)
             self.select(self.selected)
-        controller = getattr(self, "controller", None)
-        if controller is not None and hasattr(controller, "verify_all"):
-            self.verify_ctx = controller.verify_all(
-                self.archives, lambda *a, **k: None, lambda *a, **k: None, download_artwork=download_artwork)
         if self.continue_button is not None:
             self.continue_button.configure(state="normal")
         self._refresh_buttons()
@@ -239,6 +246,13 @@ class ReviewView(ctk.CTkFrame):
             self.status_badge.configure(text=f"STEAM MATCH — {steam.name} (AppID {steam.appid})", fg_color=PANEL2, text_color=GREEN)
         else:
             self.status_badge.configure(text="NO STEAM MATCH — review before organizing", fg_color=PANEL2, text_color=ORANGE)
+
+        # Artwork panel — shows the matched game's Steam artwork if any was downloaded during the scan
+        artwork = getattr(archive, "artwork", None)
+        if artwork:
+            self.artwork_panel.show(artwork)
+        else:
+            self.artwork_panel.show(None)
 
         # Metadata panel
         self.meta_panel.show(archive, copies=copies_list if copies > 1 else None)

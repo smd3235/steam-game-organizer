@@ -381,7 +381,20 @@ class AppController:
                             ctx.checkpoint()
                         steam_match = steam_service.lookup(archive.normalized_title, ctx, archive_path=archive.path)
                         archive.steam = steam_match
-                        wrapped_verify_progress(i, total, archive, steam_match)
+                        # Download artwork for matched archives so the Review screen can show it immediately
+                        # instead of re-running verification asynchronously inside review.load().
+                        if steam_match.found and download_artwork:
+                            def asset_progress(event, ix=i, a=archive, m=steam_match, t=total):
+                                if verify_progress:
+                                    self.dispatch(lambda ev=event: verify_progress(ix, t, a, m, None, ev))
+                            archive.artwork = self.services.artwork.download_assets(
+                                steam_match.appid, steam_match.asset_urls, ctx,
+                                steam_match.artwork_url, steam_match.name, on_progress=asset_progress)
+                        elif steam_match.found:
+                            archive.artwork = self.services.artwork.lookup(steam_match.appid, archive.path.parent)
+                        else:
+                            archive.artwork = self.services.artwork.lookup("")
+                        wrapped_verify_progress(i, total, archive, steam_match, art=archive.artwork)
                     phase("verification_done", f"Steam identification complete — {len(result.archives)} archive(s) identified")
                 else:
                     phase("verification_done", "Skipped — Steam service not available")

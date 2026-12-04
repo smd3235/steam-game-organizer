@@ -119,8 +119,9 @@ class ThePopulatedReviewScreenTests(unittest.TestCase):
             self.assertGreaterEqual(panel.winfo_height(), 1, f"{panel.__class__.__name__} collapsed at the minimum size")
 
     def test_load_starts_verification_and_holds_the_context_so_it_can_be_cancelled(self):
-        """load() is what puts the screen to work. Reading that it returns without verifying is not a
-        failure anyone notices - the list simply sits on "Verifying 0 of n" until the screen is reloaded."""
+        """load() renders archives already verified by the scan job. Verification completes synchronously
+        inside controller.scan() before scan_done() calls load(), so load() no longer calls verify_all().
+        The screen just displays the archives with their Steam data and artwork already attached."""
         review = self.app.window.views["review"]
         self.app.window.show("review")
         archive = GameArchive(Path("Alpha Quest.7z"), "Alpha Quest", "Alpha Quest", "alpha quest", ".7z")
@@ -137,10 +138,6 @@ class ThePopulatedReviewScreenTests(unittest.TestCase):
         review.controller.verify_all = lambda archives, progress, done, download_artwork=True: calls.append((list(archives), download_artwork)) or ctx
         review.load([archive], download_artwork=False)
         self.root.update()
-        self.assertEqual(len(calls), 1, "load() did not start a verification pass")
-        self.assertEqual(calls[0][0], [archive], "verification was handed a different set of archives")
-        self.assertFalse(calls[0][1], "download_artwork=False was not passed through")
-        self.assertIs(review.verify_ctx, ctx, "verify_ctx does not hold the context, so cancel_lookup cannot cancel")
-        review.cancel_lookup()
-        self.assertTrue(_Ctx.cancelled, "cancel_lookup did not cancel the running verification")
-        self.assertIsNone(review.verify_ctx, "verify_ctx was left set after cancelling")
+        self.assertEqual(len(calls), 0, "load() no longer starts verification — scan() already did it synchronously")
+        self.assertEqual(review.archives, [archive], "archives were stored for rendering")
+        self.assertIs(review.selected, archive, "first archive selected by default")
