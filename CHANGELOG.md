@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-04 — fix: Start Scan re-verifies every archive on every launch (300+ games, extremely slow)
+- ui/main_window.py: `scan()` was forcing `new_only=False` and `use_cache=False`, ignoring the SCAN MODE dropdown and re-walking + re-verifying every archive every launch. Now honors the "New Only" / "All Archives" dropdown (skips already-managed archives via `_is_managed`) and leaves `use_cache` on so unchanged directories are skipped by directory mtime instead of re-stat'd file by file.
+
 ### 2026-12-04 — fix: Start Scan button leaves progress section frozen (no archive discovery progress)
 - app/controller.py: `scan()` now accepts and forwards `use_cache` to `archive.discover()`. `main_window.py` passes `use_cache=False` (commit 61feb0e) so a regular scan discovers every archive, but `scan()` did not accept the argument, raising `TypeError` synchronously on the main thread after `begin_scan()` had already disabled the Start Scan button and set "Starting…". No background job was ever submitted, so the progress bar, activity feed, and phase timeline stayed frozen with no archive discovery lines.
 - ui/main_window.py: `scan_done()` now calls `_end()` after the scan job completes. Previously it never cleared `self.busy`, so the user was stuck on the Scan screen unable to navigate to Review after a scan finished.

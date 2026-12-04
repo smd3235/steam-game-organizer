@@ -395,17 +395,19 @@ class MainWindow:
         self.views["scan"].begin_scan()
         self._start("Scanning Games…")
         self.show("scan")
-        # The regular Scan button discovers ALL archives (not just new ones). The "New Only" mode
-        # only applies to Scan + Artwork, which is a quick incremental scan. The regular scan must
-        # see every archive so the Review screen can show the complete library.
-        new_only = False
+        # Honor the SCAN MODE dropdown: "New Only" skips archives already managed
+        # (have Steam link files beside them) so a re-scan of a 300+ game library
+        # only touches new archives instead of re-verifying everything every launch.
+        # use_cache is left on (default True) so unchanged directories are skipped
+        # by directory mtime instead of being re-walked file by file.
+        new_only = self.views["scan"].mode_var.get() == "New Only"
         self.logger.info(
             "UI",
             f"SCAN_REQUEST root=[{self.config.library_root}] mode=[{'new' if new_only else 'all'}] "
             f"preview_only={int(self.run_preview_only)} unlock_zip={int(self.run_unlock_zip)} "
             f"convert_archives={int(self.config.convert_archives)} "
             f"artwork={int(self.views['scan'].art_var.get())}")
-        self.controller.scan(self.config.library_root, self.scan_done, self._scan_progress, verify_progress=self.verification_progress, new_only=False, unlock_zip=self.run_unlock_zip, preview_only=self.run_preview_only, download_artwork=self.views["scan"].art_var.get(), use_cache=False)
+        self.controller.scan(self.config.library_root, self.scan_done, self._scan_progress, verify_progress=self.verification_progress, new_only=new_only, unlock_zip=self.run_unlock_zip, preview_only=self.run_preview_only, download_artwork=self.views["scan"].art_var.get())
 
     def _scan_progress(self, event):
         """Scan telemetry arrives in three shapes: positional discovery counts, a structured conversion-repair
