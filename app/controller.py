@@ -381,6 +381,29 @@ class AppController:
                             ctx.checkpoint()
                         steam_match = steam_service.lookup(archive.normalized_title, ctx, archive_path=archive.path)
                         archive.steam = steam_match
+                        # Compute the suggested category from Steam evidence, same as verify_all() does,
+                        # so the Review screen shows a category instead of leaving everything "Unsorted".
+                        if steam_match.found:
+                            archive.decision.category, archive.decision.evidence = (
+                                suggest_category_with_evidence(
+                                    steam_match.genres,
+                                    steam_match.name,
+                                    steam_match.description,
+                                    steam_match.tags,
+                                    steam_match.categories,
+                                )
+                            )
+                        else:
+                            archive.decision.category, archive.decision.evidence = (
+                                "Unsorted", UNSORTED_EVIDENCE
+                            )
+                        if steam_match.found:
+                            evidence = archive.decision.evidence
+                            runners = ",".join(f"{name}:{score}" for name, score in evidence.runners_up)
+                            self.logger.debug(
+                                "CATEGORY",
+                                f"SUGGEST title=[{steam_match.name}] category=[{archive.decision.category}] basis=[{evidence.basis}] score=[{evidence.score}] terms=[{'|'.join(evidence.terms)}] runners_up=[{runners}]",
+                            )
                         # Download artwork for matched archives so the Review screen can show it immediately
                         # instead of re-running verification asynchronously inside review.load().
                         if steam_match.found and download_artwork:
