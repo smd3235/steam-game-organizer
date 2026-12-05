@@ -40,6 +40,10 @@ class SteamMatch:
     score: float = 0.0
     artwork_url: str = ""
     asset_urls: dict[str, str] = field(default_factory=dict)
+    alternatives: list[dict] = field(default_factory=list)
+    """Alternative Steam matches when the best match is below high-confidence threshold
+    but above the alternative threshold. Each dict: {appid, name, score, source, reason}.
+    The Review screen can offer these as "Did you mean?" choices."""
 
 
 @dataclass

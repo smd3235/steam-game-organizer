@@ -137,7 +137,7 @@ class ReviewView(ctk.CTkFrame):
         self.artwork_panel = ArtworkPanel(detail_frame)
         self.artwork_panel.pack(fill="both", expand=True, padx=14, pady=(0, 8))
 
-        self.meta_panel = MetadataPanel(detail_frame)
+        self.meta_panel = MetadataPanel(detail_frame, on_alt_select=self._apply_alt_match)
         self.meta_panel.pack(fill="x", padx=14, pady=(0, 8))
         self.meta = self.meta_panel  # backward-compatible alias for tests that read self.view.meta
 
@@ -284,7 +284,10 @@ class ReviewView(ctk.CTkFrame):
         if decision and decision.skipped:
             self.status_badge.configure(text="SKIPPED — archive will remain untouched", fg_color=PANEL3, text_color=MUTED)
         elif steam and steam.found:
-            self.status_badge.configure(text=f"STEAM MATCH — {steam.name} (AppID {steam.appid})", fg_color=PANEL2, text_color=GREEN)
+            alt_text = f"  ({len(steam.alternatives)} other match{'es' if len(steam.alternatives) != 1 else ''} available)" if steam.alternatives else ""
+            self.status_badge.configure(text=f"STEAM MATCH — {steam.name} (AppID {steam.appid}){alt_text}", fg_color=PANEL2, text_color=GREEN)
+        elif steam and getattr(steam, "alternatives", None):
+            self.status_badge.configure(text="STEAM MATCH — possible matches found, pick one below", fg_color=PANEL2, text_color=ORANGE)
         else:
             self.status_badge.configure(text="NO STEAM MATCH — review before organizing", fg_color=PANEL2, text_color=ORANGE)
 
@@ -342,6 +345,31 @@ class ReviewView(ctk.CTkFrame):
         self.game_list.refresh()
         self._update_summary()
         self._refresh_buttons()
+
+    def _apply_alt_match(self, alt):
+        """Apply an alternative Steam match chosen from the "Did you mean?" list."""
+        if not self.selected:
+            return
+        steam = self.selected.steam
+        steam.found = True
+        steam.appid = str(alt.get("appid", ""))
+        steam.name = str(alt.get("name", ""))
+        steam.confidence = "Medium"
+        steam.score = float(alt.get("score", 0.0))
+        steam.source = alt.get("source", "steam_store")
+        steam.reason = alt.get("reason", "User-selected alternative match")
+        steam.genres = []
+        steam.categories = []
+        steam.tags = []
+        steam.description = ""
+        steam.release_date = ""
+        steam.developer = ""
+        steam.publisher = ""
+        steam.artwork_url = ""
+        steam.asset_urls = {}
+        self.logger.info("REVIEW", f"ALT_MATCH_APPLIED identity=[{self.selected.identity_key}] appid={steam.appid} name=[{steam.name}] score={steam.score:.3f}")
+        # Refresh the detail pane so the new match info shows
+        self.select(self.selected)
 
     def deselect(self):
         """Clear the current selection and return to the no-selection state."""

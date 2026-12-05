@@ -2185,10 +2185,10 @@ class TestServices(unittest.TestCase):
 
     def test_steam_candidate_scoring_rejects_unrelated_results(self):
         service = _steam(self)
-        chosen, score = service._choose([{"id": "1", "name": "Alpha Forge"}, {"id": "2", "name": "Industry Giant"}], "Alpha Forge")
+        chosen, score, _alt = service._choose([{"id": "1", "name": "Alpha Forge"}, {"id": "2", "name": "Industry Giant"}], "Alpha Forge")
         self.assertEqual(chosen["id"], "1")
         self.assertEqual(score, 1.0)
-        chosen, score = service._choose([{"id": "2", "name": "Industry Giant"}], "Alpha Forge")
+        chosen, score, _alt = service._choose([{"id": "2", "name": "Industry Giant"}], "Alpha Forge")
         self.assertIsNone(chosen)
         self.assertEqual(score, 0.0)
 

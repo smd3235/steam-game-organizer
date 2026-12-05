@@ -130,7 +130,7 @@ class TestStoreApiInsteadOfScrapedHtml(unittest.TestCase):
             service = self.service(d)
             self.assertEqual(service._score("", "Sir Beats Alot"), 0.0)
             self.assertEqual(service._score("Sir Beats Alot", ""), 0.0)
-            chosen, score = service._choose([{"id": "1", "name": ""}], "Sir Beats Alot")
+            chosen, score, _alt = service._choose([{"id": "1", "name": ""}], "Sir Beats Alot")
             self.assertIsNone(chosen, "an unnamed store row was accepted as the match")
 
     def test_a_numeral_beyond_the_conversion_table_is_refused(self):
@@ -151,7 +151,7 @@ class TestStoreApiInsteadOfScrapedHtml(unittest.TestCase):
             service = self.service(d)
             name = "Star Horizon Voyager - Across the Unknown"
             self.assertGreater(service._score("Star Horizon Voyager AtU", name), 0.78, "abbreviation token should not sink a match the search already found")
-            chosen, score = service._choose([{"id": "2643390", "name": name}], "Star Horizon Voyager AtU")
+            chosen, score, _alt = service._choose([{"id": "2643390", "name": name}], "Star Horizon Voyager AtU")
             self.assertIsNotNone(chosen, "the right game was ranked out by an abbreviation token")
 
     def test_a_short_trailing_abbreviation_still_rejects_unrelated_games(self):

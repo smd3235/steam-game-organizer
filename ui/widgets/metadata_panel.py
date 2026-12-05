@@ -6,15 +6,16 @@ from __future__ import annotations
 
 import customtkinter as ctk
 import tkinter as tk
-from ui.theme import ACCENT_HI, MUTED, PANEL, TEXT, human_size, pill
-from ui.custom_theme import CTkFrame, CTkLabel
+from ui.theme import ACCENT_HI, ACCENT_HOVER, MUTED, PANEL, PANEL2, TEXT, human_size, pill
+from ui.custom_theme import CTkFrame, CTkLabel, CTkButton
 
 
 class MetadataPanel(ctk.CTkFrame):
-    def __init__(self, parent):
+    def __init__(self, parent, on_alt_select=None):
         super().__init__(parent, fg_color=PANEL)
         self.cells = []
         self._wrap_labels = []
+        self.on_alt_select = on_alt_select
 
     def _update_wraplength(self, event=None):
         """Adjust wraplength on full-width labels so text uses the available panel width
@@ -103,6 +104,33 @@ class MetadataPanel(ctk.CTkFrame):
                 reason_label.pack(fill="x", pady=(2, 0))
                 self._wrap_labels.append(reason_label)
             trust.bind("<Configure>", self._update_wraplength)
+        # Alternative Steam matches — shown when no high-confidence match was found but
+        # the store search returned close candidates. Clicking one applies that match.
+        alts = getattr(s, "alternatives", None) or []
+        if not s.found and alts:
+            alts_frame = CTkFrame(self, fg_color=PANEL)
+            alts_frame.pack(fill="x", padx=14, pady=(0, 6))
+            CTkLabel(alts_frame, text="DID YOU MEAN?", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 12, "bold")).pack(anchor="w", padx=(0, 4), pady=(0, 4))
+            for alt in alts:
+                alt_name = alt.get("name", "")
+                alt_appid = alt.get("appid", "")
+                alt_score = alt.get("score", 0.0)
+                btn = CTkButton(
+                    alts_frame,
+                    text=f"{alt_name}  (AppID {alt_appid}, score {alt_score:.0%})",
+                    command=lambda a=alt: self._select_alt(a),
+                    fg_color=PANEL2,
+                    text_color=TEXT,
+                    hover_color=ACCENT_HOVER,
+                    font=("TkDefaultFont", 14),
+                    height=30,
+                )
+                btn.pack(fill="x", pady=2)
+
+    def _select_alt(self, alt):
+        """Apply an alternative Steam match and notify the parent screen."""
+        if self.on_alt_select:
+            self.on_alt_select(alt)
 
 
 

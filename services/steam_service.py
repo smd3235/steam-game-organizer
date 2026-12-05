@@ -44,6 +44,11 @@ ARCHIVE_APPID_MIN_SCORE = 0.55
 # Minimum score for Steam Store search match acceptance. Lowered from 0.78 to catch more valid matches
 # while still filtering out noise. Can be overridden per-game via pre-seed cache.
 STORE_MATCH_MIN_SCORE = 0.72
+# Matches at or above this score but below STORE_MATCH_MIN_SCORE are returned as
+# alternatives so the user can confirm a close match instead of getting no match at all.
+STORE_MATCH_ALT_SCORE = 0.60
+# Maximum number of alternative matches to return.
+STORE_MATCH_MAX_ALTERNATIVES = 5
 
 
 class SteamService:
@@ -485,7 +490,7 @@ class SteamService:
                     items.append(item)
             # Early exit: if we have enough candidates, check if we can already pick a high-confidence match
             if len(items) >= 5:
-                chosen, score = self._choose(items, query)
+                chosen, score, _alt = self._choose(items, query)
                 if chosen and score >= 0.95:
                     self.logger.debug("STEAM", f"EARLY_EXIT title=[{title}] score={score:.3f} after {len(items)} candidates")
                     appid = str(chosen.get("id") or chosen.get("appid") or "")
@@ -501,9 +506,13 @@ class SteamService:
                 return SteamMatch(found=False, source="steam_store", reason=last_error)
             self.logger.info("STEAM", f"LOOKUP_NO_ITEMS title=[{title}] query=[{query}] variants={len(variants)}")
             return SteamMatch(found=False, source="steam_store", reason="No Steam Store search result")
-        chosen, score = self._choose(items, query)
+        chosen, score, alternatives = self._choose(items, query)
         if not chosen:
             self.logger.info("STEAM", f"LOOKUP_LOW_CONFIDENCE title=[{title}] query=[{query}] candidates={len(items)}")
+            # Return alternatives so the Review screen can offer "Did you mean?" choices
+            # when the best match is below STORE_MATCH_MIN_SCORE but above ALT_SCORE.
+            if alternatives:
+                return SteamMatch(found=False, source="steam_store", reason="No confident Steam Store match", alternatives=alternatives)
             return SteamMatch(found=False, source="steam_store", reason="No confident Steam Store match")
         appid = str(chosen.get("id") or chosen.get("appid") or "")
         details = self._details(appid, ctx)
@@ -629,9 +638,30 @@ class SteamService:
 
     def _choose(self, items, title):
         ranked = sorted(((self._score(title, str(item.get("name", ""))), item) for item in items), key=lambda row: row[0], reverse=True)
-        if not ranked or ranked[0][0] < STORE_MATCH_MIN_SCORE:
-            return None, 0.0
-        return ranked[0][1], ranked[0][0]
+        if not ranked:
+            return None, 0.0, []
+        best_score = ranked[0][0]
+        if best_score >= STORE_MATCH_MIN_SCORE:
+            return ranked[0][1], best_score, []
+        # No high-confidence match. Collect alternatives above the alternative threshold
+        # so the user can pick a close match instead of getting no match at all.
+        alternatives = []
+        for score_val, item in ranked:
+            if score_val >= STORE_MATCH_ALT_SCORE:
+                alternatives.append({
+                    "appid": str(item.get("id") or item.get("appid") or ""),
+                    "name": str(item.get("name") or ""),
+                    "score": round(score_val, 3),
+                    "source": "steam_store",
+                    "reason": f"Steam Store match score={score_val:.3f}",
+                })
+            else:
+                break
+            if len(alternatives) >= STORE_MATCH_MAX_ALTERNATIVES:
+                break
+        if alternatives:
+            return None, best_score, alternatives
+        return None, 0.0, []
 
     def _details(self, appid: str, ctx=None) -> dict:
         if not appid:
@@ -696,7 +726,7 @@ class SteamService:
         self._warned_no_tags = True
         self.logger.warning("STEAM", f"TAGS_UNAVAILABLE source=[steam_appdetails] field=[tags] appid={appid or '-'}; this payload has no tags field, so every game matched from it gets an empty tag list. Genres and categories come from the same payload and are unaffected. Steam serves user tags on the store page itself, which this app does not read.")
 
-    def _build_match(self, appid, chosen, details):
+    def _build_match(self, appid, chosen, details, alternatives=None):
         genres = [x.get("description", "") for x in details.get("genres", []) if x.get("description")]
         cats = [x.get("description", "") for x in details.get("categories", []) if x.get("description")]
         tags = self._steam_tags(details, appid)
@@ -720,6 +750,7 @@ class SteamService:
             publisher=publishers,
             artwork_url=details.get("library_capsule") or f"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{appid}/library_600x900.jpg",
             asset_urls=asset_urls,
+            alternatives=alternatives or [],
         )
 
     def _mock(self, title):

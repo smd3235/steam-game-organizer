@@ -13,6 +13,17 @@ from difflib import SequenceMatcher
 from utils.filename_utils import identity_key
 
 
+# Minimum score for Steam Store search match acceptance. Matches at or above this
+# are accepted outright. Matches between STORE_MATCH_ALT_SCORE and this value are
+# returned as alternatives for the user to pick from.
+STORE_MATCH_MIN_SCORE = 0.72
+# Matches at or above this score but below STORE_MATCH_MIN_SCORE are returned as
+# alternatives so the user can confirm a close match instead of getting no match at all.
+STORE_MATCH_ALT_SCORE = 0.60
+# Maximum number of alternative matches to return.
+STORE_MATCH_MAX_ALTERNATIVES = 5
+
+
 def expand_acronyms(title: str) -> str:
     """Expand common gaming acronyms that appear in filenames but not Steam titles.
 

@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — feat: Steam matching — alternative match suggestions for near-misses
+- services/steam_service.py: `_lookup_store()` now returns alternative Steam matches when the best match score is below STORE_MATCH_MIN_SCORE (0.72) but above STORE_MATCH_ALT_SCORE (0.60). `_choose()` returns up to 5 alternatives sorted by score. SteamMatch gained an `alternatives` list field carrying {appid, name, score, source, reason} dicts.
+- core/steam_query_utils.py: Added STORE_MATCH_ALT_SCORE (0.60) and STORE_MATCH_MAX_ALTERNATIVES (5) constants. `_choose()` returns (chosen, score, alternatives) triples.
+- ui/review_view.py: Review screen shows "Did you mean?" alternative matches when Steam identification found close but not confident candidates. Clicking an alternative applies that match to the archive.
+- ui/widgets/metadata_panel.py: Displays alternative match buttons under "DID YOU MEAN?" when no confident match exists but alternatives are available.
+
 ### 2026-12-05 — fix: Batch Extract window quit() bug closes entire app
 - ui/batch_extract_window.py: `_on_close()` called `self.master.quit()` after closing the batch window, which terminated the entire Tk mainloop and closed the whole application instead of just the dialog window. Removed the `quit()` call — `self.destroy()` is sufficient to close just the batch window.
 
