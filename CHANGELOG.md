@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: Scan completes but never advances to Review — _feed() tag=None TypeError
+- ui/scan_view.py: `_feed()` now defensively handles `tag=None` by omitting the tag argument from `Text.insert()` entirely, and wraps the `insert()` call in try/except `tk.TclError`. All untagged `_feed()` call sites (phase_update, artwork_update, artwork_scan_done) now pass explicit `tag="info"` tags. This fixes the `TypeError: attribute name must be string, not 'NoneType'` that killed the UI pump after `OPERATION_END`, preventing auto-advance to Review.
+
 ### 2026-12-05 — fix: Review UI metadata panel uses full width for description and value text
 - ui/widgets/metadata_panel.py: Steam description, genre/tags/source/value labels, and match trust reason used fixed wraplength=760/400px, leaving most of the detail panel empty on wide windows. Wraplength now adjusts dynamically to the panel width via a `<Configure>` binding.
 - ui/review_view.py: Subtitle wraplength increased from 900 to 1400px so it uses more of the detail panel width.

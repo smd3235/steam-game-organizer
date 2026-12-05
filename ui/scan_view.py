@@ -503,18 +503,23 @@ class ScanView(ctk.CTkFrame):
             else:
                 self.timeline.start(key)
         if message:
-            self._feed(message)
+            self._feed(message, tag="info")
 
     def _feed(self, text, tag=None):
         """Add a line to the activity feed, optionally color-coded by tag."""
         self.activity.configure(state="normal")
-        # tag may be None when called from progress_update() without a tag — passing None as a Tkinter
-        # tag name raises TypeError: attribute name must be string, not 'NoneType', which killed the
-        # UI pump and left the scan stuck without advancing to Review.
-        if tag:
-            self.activity.insert("end", text + "\n", tag)
-        else:
-            self.activity.insert("end", text + "\n")
+        # tag may be None when called without a tag — passing None as a Tkinter tag name raises
+        # TclError: attribute name must be string, not 'NoneType', which killed the UI pump and
+        # left the scan stuck without advancing to Review. Always omit the tag argument when None.
+        if text is None:
+            text = ""
+        try:
+            if tag:
+                self.activity.insert("end", str(text) + "\n", tag)
+            else:
+                self.activity.insert("end", str(text) + "\n")
+        except tk.TclError:
+            pass
         if tag == "good":
             self.activity.tag_config("good", foreground=GREEN)
         elif tag == "warn":
@@ -585,9 +590,9 @@ class ScanView(ctk.CTkFrame):
             elif state == "failed":
                 self._feed(f"Artwork [{index} of {total}] {name}  {appid}: failed {asset} ({detail})", tag="warn")
             else:
-                self._feed(f"Artwork [{index} of {total}] {name}  {appid}: {state} {asset} ({detail})")
+                self._feed(f"Artwork [{index} of {total}] {name}  {appid}: {state} {asset} ({detail})", tag="info")
         else:
-            self._feed(f"Artwork [{index} of {total}] {name}: {asset_event}")
+            self._feed(f"Artwork [{index} of {total}] {name}: {asset_event}", tag="info")
         self.current.configure(text=f"Artwork: {name}")
         try:
             if total:
@@ -633,7 +638,7 @@ class ScanView(ctk.CTkFrame):
         """Called when a quick artwork scan finishes."""
         self.timeline.done("artwork")
         count = len(archives or [])
-        self._feed(f"Artwork scan complete — {count} archive(s) processed")
+        self._feed(f"Artwork scan complete — {count} archive(s) processed", tag="info")
         self.current.configure(text=f"Artwork scan complete — {count} archive(s)")
         try:
             self.progress.set(1.0)
