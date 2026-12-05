@@ -111,7 +111,7 @@ class OrganizeView(ctk.CTkFrame):
         self.work.grid(row=2, column=0, sticky="ew", padx=18, pady=(0, 14))
         self.work.grid_remove()
 
-        # ”€”€ HEADER ”€”€ Stage pill + file name + game name
+        # "" HEADER "" Stage pill + file name + game name
         header_frame = CTkFrame(self.work, fg_color=PANEL2)
         header_frame.grid(row=0, column=0, sticky="ew", padx=(12, 0), pady=(10, 0))
         header_frame.columnconfigure(1, weight=1)

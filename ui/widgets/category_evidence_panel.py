@@ -35,7 +35,7 @@ class CategoryEvidencePanel(ctk.CTkFrame):
         if not isinstance(evidence, CategoryEvidence):
             self._line("No category reasoning was recorded for this game.", fg=MUTED)
             return
-        self._line(f"{suggested or evidence.chosen}  Â·  {self._reason(evidence, genres)}", bold=True)
+        self._line(f"{suggested or evidence.chosen}  •  {self._reason(evidence, genres)}", bold=True)
         if suggested and remembered and remembered != suggested:
             self._line(f"Remembered as {remembered} instead. The suggestion is recomputed from this game, and the remembered value is what an earlier decision stored.", fg=ORANGE, pady=(2, 0))
         if evidence.runners_up:

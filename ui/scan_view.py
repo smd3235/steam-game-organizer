@@ -90,7 +90,7 @@ class ScanView(ctk.CTkFrame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(4, weight=1)
 
-        # ”€”€ Header ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
+        # "" Header """"""""""""""""""""""""""""""""""""""""""""""""""""""""""
         header = CTkFrame(self, fg_color=PANEL, corner_radius=8)
         header.grid(row=0, column=0, sticky="ew", padx=16, pady=(16, 8))
         header.columnconfigure(1, weight=1)
@@ -101,7 +101,7 @@ class ScanView(ctk.CTkFrame):
         CTkLabel(header, text="Scan archives, match them to Steam, and prepare them for organization.",
                  fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16)).grid(row=2, column=0, padx=16, pady=(0, 10), sticky="w")
 
-        # ”€”€ Configuration panel ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
+        # "" Configuration panel """""""""""""""""""""""""""""""""""""""""""""
         cfg = panel(self)
         cfg.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 8))
         cfg.columnconfigure(1, weight=1)
@@ -173,13 +173,13 @@ class ScanView(ctk.CTkFrame):
                                    font=("TkDefaultFont", 16))
         self.api_status.grid(row=2, column=0, columnspan=3, sticky="w", pady=(2, 4))
 
-        # ”€”€ Phases timeline ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
+        # "" Phases timeline """""""""""""""""""""""""""""""""""""""""""""""""
         CTkLabel(self, text="SCAN PHASES", fg_color=BG, text_color=MUTED,
                  font=("TkDefaultFont", 16, "bold")).grid(row=2, column=0, sticky="w", padx=16, pady=(0, 4))
         self.timeline = PhaseTimeline(self, SCAN_PHASES)
         self.timeline.grid(row=3, column=0, sticky="ew", padx=16, pady=(0, 8))
 
-        # ”€”€ Progress bar ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
+        # "" Progress bar """"""""""""""""""""""""""""""""""""""""""""""""""""
         prog = CTkFrame(self, fg_color=BG)
         prog.grid(row=4, column=0, sticky="ew", padx=16, pady=(0, 8))
         prog.columnconfigure(0, weight=1)
@@ -193,7 +193,7 @@ class ScanView(ctk.CTkFrame):
                                   font=("TkDefaultFont", 16))
         self.eta_label.grid(row=1, column=1, sticky="e", pady=(0, 2))
 
-        # ”€”€ Body: activity feed left, stats right ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
+        # "" Body: activity feed left, stats right """""""""""""""""""""""""""
         body = CTkFrame(self, fg_color=BG)
         body.grid(row=5, column=0, sticky="nsew", padx=16, pady=(0, 8))
         body.columnconfigure(0, weight=3)
@@ -245,7 +245,7 @@ class ScanView(ctk.CTkFrame):
                                       font=("TkDefaultFont", 16))
         self.stats_elapsed.grid(row=8, column=0, padx=14, pady=(0, 12), sticky="w")
 
-        # ”€”€ Unmatched archives (collapsible) ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
+        # "" Unmatched archives (collapsible) """"""""""""""""""""""""""""""""
         self._unmatched_frame = CTkFrame(body, fg_color=PANEL, corner_radius=8)
         self._unmatched_frame.grid(row=1, column=0, columnspan=2, sticky="ew", padx=0, pady=(8, 0))
         self._unmatched_frame.columnconfigure(0, weight=1)
@@ -259,7 +259,7 @@ class ScanView(ctk.CTkFrame):
         self._unmatched_list.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 8))
         self._unmatched_list.configure(state="disabled")
 
-        # ”€”€ Runtime button row (hidden until scanning starts) ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
+        # "" Runtime button row (hidden until scanning starts) """""""""""""""
         self._run_controls = CTkFrame(self, fg_color=BG)
         self._run_controls.grid(row=6, column=0, sticky="ew", padx=16, pady=(0, 8))
         self._run_controls.grid_remove()
@@ -275,7 +275,7 @@ class ScanView(ctk.CTkFrame):
         self.continue_btn.pack(side="left", padx=(10, 0))
         self.continue_btn.pack_forget()
 
-        # ”€”€ Status line ”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€”€
+        # "" Status line """""""""""""""""""""""""""""""""""""""""""""""""""""
         self.current = CTkLabel(self, text="Idle — ready to scan", fg_color=BG, text_color=TEXT,
                                 font=("TkDefaultFont", 16))
         self.current.grid(row=7, column=0, sticky="ew", padx=16, pady=(0, 12))

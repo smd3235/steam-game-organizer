@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: Removed remaining mojibake from source files
+- ui/widgets/category_evidence_panel.py: Fixed double-encoded bullet character (shown as mojibake) → proper bullet on line 38.
+- ui/organize_view.py, ui/scan_view.py: Fixed double-encoded quote characters (shown as mojibake) → standard double quotes in section separator comments throughout both files.
+- Full project scan of all `.py`, `.md`, `.txt` files confirms no mojibake remains.
+
 ### 2026-12-05 — fix: Review UI — all categories in dropdown, artwork 3-5x larger
 - ui/review_view.py: The category dropdown only listed categories already used by archives in the library, so with 1 game it showed 1-2 options. Now lists all DEFAULT_CATEGORIES from core.constants so every category choice is available. Imported DEFAULT_CATEGORIES.
 - ui/widgets/artwork_panel.py: Artwork panel height 700→1000, minimum thumbnail dimensions 1200×700→1600×1000, ffmpeg fallback scale 600×600→1200×1200. Panel packed with fill="both", expand=True so it takes available vertical space. Artwork renders roughly 3-5× larger.
