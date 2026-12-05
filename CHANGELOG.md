@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: Scan UI layout — dead space between phases/progress/activity, taller activity feed
+- ui/scan_view.py: Row 5 (body/activity feed) now has weight=1 so it expands vertically instead of only row 4 (progress bar). Reduced pady between SCAN PHASES label, PhaseTimeline, progress bar, and body from 8px to 2-4px to close dead space. Bottom buttons now have consistent width=150 and padx=(0, 8) between them so they don't overlap or crowd.
+
 ### 2026-12-05 — fix: Scan completes but never advances to Review — _feed() tag=None TypeError
 - ui/scan_view.py: `_feed()` now defensively handles `tag=None` by omitting the tag argument from `Text.insert()` entirely, and wraps the `insert()` call in try/except `tk.TclError`. All untagged `_feed()` call sites (phase_update, artwork_update, artwork_scan_done) now pass explicit `tag="info"` tags. This fixes the `TypeError: attribute name must be string, not 'NoneType'` that killed the UI pump after `OPERATION_END`, preventing auto-advance to Review.
 

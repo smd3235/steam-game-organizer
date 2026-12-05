@@ -88,7 +88,7 @@ class ScanView(ctk.CTkFrame):
     def _build_ui(self):
         """Build the scan view UI with clear sections: header, config, phases, progress, activity, status."""
         self.columnconfigure(0, weight=1)
-        self.rowconfigure(4, weight=1)
+        self.rowconfigure(5, weight=1)
 
         # "" Header """"""""""""""""""""""""""""""""""""""""""""""""""""""""""
         header = CTkFrame(self, fg_color=PANEL, corner_radius=8)
@@ -180,13 +180,13 @@ class ScanView(ctk.CTkFrame):
 
         # "" Phases timeline """""""""""""""""""""""""""""""""""""""""""""""""
         CTkLabel(self, text="SCAN PHASES", fg_color=BG, text_color=MUTED,
-                 font=("TkDefaultFont", 16, "bold")).grid(row=2, column=0, sticky="w", padx=16, pady=(0, 4))
+                 font=("TkDefaultFont", 16, "bold")).grid(row=2, column=0, sticky="w", padx=16, pady=(0, 2))
         self.timeline = PhaseTimeline(self, SCAN_PHASES)
-        self.timeline.grid(row=3, column=0, sticky="ew", padx=16, pady=(0, 8))
+        self.timeline.grid(row=3, column=0, sticky="ew", padx=16, pady=(0, 4))
 
         # "" Progress bar """"""""""""""""""""""""""""""""""""""""""""""""""""
         prog = CTkFrame(self, fg_color=BG)
-        prog.grid(row=4, column=0, sticky="ew", padx=16, pady=(0, 8))
+        prog.grid(row=4, column=0, sticky="ew", padx=16, pady=(0, 4))
         prog.columnconfigure(0, weight=1)
         self.progress = CTkProgressBar(prog, width=400, height=18)
         self.progress.grid(row=0, column=0, sticky="ew", padx=(0, 8), pady=(6, 2))
@@ -200,7 +200,7 @@ class ScanView(ctk.CTkFrame):
 
         # "" Body: activity feed left, stats right """""""""""""""""""""""""""
         body = CTkFrame(self, fg_color=BG)
-        body.grid(row=5, column=0, sticky="nsew", padx=16, pady=(0, 8))
+        body.grid(row=5, column=0, sticky="nsew", padx=16, pady=(0, 4))
         body.columnconfigure(0, weight=3)
         body.columnconfigure(1, weight=2)
         body.rowconfigure(0, weight=1)
@@ -266,24 +266,24 @@ class ScanView(ctk.CTkFrame):
 
         # "" Runtime button row (hidden until scanning starts) """""""""""""""
         self._run_controls = CTkFrame(self, fg_color=BG)
-        self._run_controls.grid(row=6, column=0, sticky="ew", padx=16, pady=(0, 8))
+        self._run_controls.grid(row=6, column=0, sticky="ew", padx=16, pady=(0, 4))
         self._run_controls.grid_remove()
         self.cancel_btn = CTkButton(self._run_controls, text="Cancel Scan", command=self.cancel_run,
                                     fg_color=RED, hover_color="#c0392b", text_color="white",
-                                    font=("TkDefaultFont", 16, "bold"), height=44)
-        self.cancel_btn.pack(side="left")
+                                    font=("TkDefaultFont", 16, "bold"), height=44, width=150)
+        self.cancel_btn.pack(side="left", padx=(0, 8))
         # Continue to Review only appears after verification finishes (on_verification_done).
         self.continue_btn = CTkButton(self._run_controls, text="Continue to Review",
                                       command=self._continue_to_review,
                                       fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color=TEXT,
-                                      font=("TkDefaultFont", 16, "bold"), height=44)
-        self.continue_btn.pack(side="left", padx=(10, 0))
+                                      font=("TkDefaultFont", 16, "bold"), height=44, width=150)
+        self.continue_btn.pack(side="left")
         self.continue_btn.pack_forget()
 
         # "" Status line """""""""""""""""""""""""""""""""""""""""""""""""""""
         self.current = CTkLabel(self, text="Idle — ready to scan", fg_color=BG, text_color=TEXT,
                                 font=("TkDefaultFont", 16))
-        self.current.grid(row=7, column=0, sticky="ew", padx=16, pady=(0, 12))
+        self.current.grid(row=7, column=0, sticky="ew", padx=16, pady=(0, 8))
 
     # ------------------------------------------------------------------ behaviour
 
