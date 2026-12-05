@@ -503,7 +503,13 @@ class ScanView(ctk.CTkFrame):
     def _feed(self, text, tag=None):
         """Add a line to the activity feed, optionally color-coded by tag."""
         self.activity.configure(state="normal")
-        self.activity.insert("end", text + "\n", tag)
+        # tag may be None when called from progress_update() without a tag — passing None as a Tkinter
+        # tag name raises TypeError: attribute name must be string, not 'NoneType', which killed the
+        # UI pump and left the scan stuck without advancing to Review.
+        if tag:
+            self.activity.insert("end", text + "\n", tag)
+        else:
+            self.activity.insert("end", text + "\n")
         if tag == "good":
             self.activity.tag_config("good", foreground=GREEN)
         elif tag == "warn":
@@ -525,7 +531,8 @@ class ScanView(ctk.CTkFrame):
         msg = f"Discovered {index} of {total}  •  {supported} supported  •  {skipped} skipped"
         if name:
             msg += f"  •  {name}"
-        self._feed(msg)
+        self._feed(msg, tag="info")
+        # tag="info" prevents None being passed as a Tkinter tag name (see _feed comment)
         self.current.configure(text=f"Discovering: {name}" if name else "Discovering…")
         try:
             self.progress.set((index / total) if total else 0)

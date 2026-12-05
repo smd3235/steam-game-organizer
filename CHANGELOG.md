@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: Scan completes but never advances to Review screen
+- ui/scan_view.py: `_feed()` passed `tag=None` to Tkinter's `Text.insert()` when called from `progress_update()` without a tag, raising `TypeError: attribute name must be string, not 'NoneType'`. This error was caught by the UI pump and logged as `UI_UPDATE_FAILED`, but it killed the callback that should have called `scan_done()` → `verification_done()` → `show("review")`, leaving the user stuck on the Scan screen after the scan completed. `_feed()` now skips the tag argument when `tag` is None, and `progress_update()` passes `tag="info"`.
+
 ### 2026-12-05 — fix: Removed remaining mojibake from source files
 - ui/widgets/category_evidence_panel.py: Fixed double-encoded bullet character (shown as mojibake) → proper bullet on line 38.
 - ui/organize_view.py, ui/scan_view.py: Fixed double-encoded quote characters (shown as mojibake) → standard double quotes in section separator comments throughout both files.
