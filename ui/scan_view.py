@@ -216,7 +216,7 @@ class ScanView(ctk.CTkFrame):
         CTkLabel(hdr, text="SCAN ACTIVITY", fg_color=PANEL, text_color=ACCENT_HI,
                  font=("TkDefaultFont", 16, "bold")).pack(side="left", padx=10, pady=(6, 2))
         CTkLabel(hdr, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16)).pack(side="right", padx=10, pady=(6, 2))
-        self.activity = CTkTextbox(left, width=420, height=260, fg_color=ENTRY_BG, text_color=TEXT,
+        self.activity = CTkTextbox(left, fg_color=ENTRY_BG, text_color=TEXT,
                                    font=("TkDefaultFont", 16), corner_radius=6, border_width=0)
         self.activity.grid(row=1, column=0, sticky="nsew", padx=0, pady=(0, 0))
         self.activity.configure(state="disabled")
@@ -259,7 +259,7 @@ class ScanView(ctk.CTkFrame):
                                           fg_color=PANEL, text_color=ORANGE,
                                           font=("TkDefaultFont", 16, "bold"))
         self._unmatched_header.grid(row=0, column=0, padx=14, pady=(8, 4), sticky="w")
-        self._unmatched_list = CTkTextbox(self._unmatched_frame, width=600, height=120, fg_color=ENTRY_BG,
+        self._unmatched_list = CTkTextbox(self._unmatched_frame, fg_color=ENTRY_BG,
                                           text_color=TEXT, font=("TkDefaultFont", 16), corner_radius=6, border_width=0)
         self._unmatched_list.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 8))
         self._unmatched_list.configure(state="disabled")

@@ -393,7 +393,7 @@ class MainWindow:
             return
         self.save_api()
         self.run_preview_only = self.views["scan"].preview_var.get()
-        self.run_unlock_zip = self.views["scan"].convert_var.get()
+        self.run_unlock_zip = self.views["scan"].unlock_var.get()
         # Saved on every scan rather than on a change callback, so the stored value can never drift from
         # what the next run will actually do, and turning it off survives a restart.
         self.config.convert_archives = bool(self.views["scan"].convert_var.get())

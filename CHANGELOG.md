@@ -23,6 +23,14 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: Critical bugs blocking the app and Summary duplication
+- ui/main_window.py: `run_unlock_zip` was assigned from `convert_var` (the "Convert ZIP/RAR to 7z" checkbox) instead of `unlock_var` (the "Unlock ZIP" checkbox), so unlocking ZIP passwords never actually happened regardless of the checkbox state.
+- ui/extract_result_window.py: `_finish()` called `self.master.quit()` after closing the extraction result dialog, which terminated the entire Tk mainloop and closed the whole application instead of just the dialog. Removed the `quit()` call.
+- ui/done_view.py: The Done screen summary duplicated the "failed" and "artwork copied" counts — they appeared both in `lines[1]` and again appended to `lines[0]`. Fixed to join both lines once.
+
+### 2026-12-05 — fix: Scan UI — fixed-width widgets don't scale
+- ui/scan_view.py: Activity feed had hardcoded `width=420, height=260` so it never grew with the window. Removed fixed dimensions so it fills its container. Unmatched archives list had hardcoded `width=600` — removed so it stretches to the pane width.
+
 ### 2026-12-05 — fix: Review UI — Clear Selection, Accept All bulk action
 - ui/review_view.py: Added Escape key binding and a "Clear Selection" button in the detail actions row — deselects the current game and returns to the no-selection state. Added "Accept All" bulk action alongside "Approve All Verified" and "Skip All" — accepts every undecided archive, even ones without a Steam match.
 

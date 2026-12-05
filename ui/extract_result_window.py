@@ -140,7 +140,6 @@ class ExtractProgressDialog(ctk.CTkToplevel):
         self.withdraw()
         ExtractResultWindow(self.master, self._archive, result.destination, result.ok, result.message, needs_install=result.needs_install)
         self.destroy()
-        self.master.quit()
 
 
 class ExtractResultWindow(ctk.CTkToplevel):

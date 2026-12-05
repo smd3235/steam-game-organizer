@@ -158,7 +158,7 @@ class DoneView(ctk.CTkFrame):
             f"{failed} failed, {artwork_count} artwork file(s) copied.",
             "",
         ]
-        self.summary.configure(text=lines[0] + " " + f"{failed} failed, {artwork_count} artwork copied.")
+        self.summary.configure(text=lines[0] + " " + lines[1])
         for game in games:
             note = getattr(game, "conversion", None)
             status = getattr(note, "status", "pending") if note else "pending"
