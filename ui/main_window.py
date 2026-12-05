@@ -435,20 +435,40 @@ class MainWindow:
         if self.closing:
             return
         self.run_archives = None
-        self.views["scan"].set_result(result)
-        # Verification already completed synchronously inside the scan job (controller.scan() runs Steam
-        # lookups before returning the result). Nothing is left running, so clear the busy state and
-        # auto-advance to Review now that all archives are matched. Previously the user was left on the
-        # Scan screen with no Continue button and no way to proceed.
-        self._end(f"Scan complete  •  {len(result.archives)} archives")
-        self.views["review"].load(result.archives, download_artwork=self.views["scan"].art_var.get())
-        self.status.configure(text=f"Scan complete  •  {len(result.archives)} archives")
-        self.views["scan"].verification_done(result.archives)
+        try:
+            self.views["scan"].set_result(result)
+        except Exception as exc:
+            self.logger.warning("UI", f"scan_done set_result failed: {type(exc).__name__} {str(exc)[:200]}")
+        try:
+            self._end(f"Scan complete  •  {len(result.archives)} archives")
+        except Exception as exc:
+            self.logger.warning("UI", f"scan_done _end failed: {type(exc).__name__} {str(exc)[:200]}")
+        try:
+            self.views["review"].load(result.archives, download_artwork=self.views["scan"].art_var.get())
+        except Exception as exc:
+            self.logger.warning("UI", f"scan_done review.load failed: {type(exc).__name__} {str(exc)[:200]}")
+        try:
+            self.status.configure(text=f"Scan complete  •  {len(result.archives)} archives")
+        except Exception:
+            pass
+        # Always auto-advance to Review even if a step above failed — the user should never be
+        # stuck on the Scan screen after a scan completes.
+        try:
+            self.views["scan"].verification_done(result.archives)
+        except Exception as exc:
+            self.logger.warning("UI", f"scan_done verification_done failed: {type(exc).__name__} {str(exc)[:200]}")
+            self.show("review")
 
     def verification_done(self, archives):
         if not self.closing:
-            self._end(f"Verification complete  •  {len(archives)} archives reviewed")
-            self.show("review")
+            try:
+                self._end(f"Verification complete  •  {len(archives)} archives reviewed")
+            except Exception:
+                pass
+            try:
+                self.show("review")
+            except Exception as exc:
+                self.logger.warning("UI", f"verification_done show(review) failed: {type(exc).__name__} {str(exc)[:200]}")
 
     def verification_progress(self, index, total, archive, steam_match, artwork=None, asset_event=None):
         if self.closing:

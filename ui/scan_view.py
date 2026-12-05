@@ -476,7 +476,12 @@ class ScanView(ctk.CTkFrame):
             pass
 
         if self.on_verification_done is not None:
-            self.on_verification_done()
+            try:
+                self.on_verification_done()
+            except Exception as exc:
+                self.logger.warning("UI", f"verification_done callback failed: {type(exc).__name__} {str(exc)[:200]}")
+                self.scanning = False
+                self.scan_btn.configure(state="normal")
         elif self.on_continue is not None:
             # Fallback: show the Continue button so the user can advance manually
             self._run_controls.grid()

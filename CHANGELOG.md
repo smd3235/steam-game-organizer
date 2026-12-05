@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: Scan auto-advance to Review screen — bulletproof against UI pump exceptions
+- ui/main_window.py: `scan_done()` wrapped each step (set_result, _end, review.load, verification_done) in try/except so a single failing call no longer leaves the user stuck on the Scan screen. Always attempts `show("review")` even if a prior step failed.
+- ui/scan_view.py: `verification_done()` wraps `on_verification_done()` callback in try/except so a callback failure no longer silently prevents auto-advance to Review.
+- ui/main_window.py: `verification_done()` wraps `show("review")` in try/except as a final safety net.
+
 ### 2026-12-05 — feat: Steam matching — alternative match suggestions for near-misses
 - services/steam_service.py: `_lookup_store()` now returns alternative Steam matches when the best match score is below STORE_MATCH_MIN_SCORE (0.72) but above STORE_MATCH_ALT_SCORE (0.60). `_choose()` returns up to 5 alternatives sorted by score. SteamMatch gained an `alternatives` list field carrying {appid, name, score, source, reason} dicts.
 - core/steam_query_utils.py: Added STORE_MATCH_ALT_SCORE (0.60) and STORE_MATCH_MAX_ALTERNATIVES (5) constants. `_choose()` returns (chosen, score, alternatives) triples.
