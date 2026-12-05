@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: Batch Extract window quit() bug closes entire app
+- ui/batch_extract_window.py: `_on_close()` called `self.master.quit()` after closing the batch window, which terminated the entire Tk mainloop and closed the whole application instead of just the dialog window. Removed the `quit()` call — `self.destroy()` is sufficient to close just the batch window.
+
 ### 2026-12-05 — fix: DoneView — View Organized Games button added
 - ui/done_view.py: Added "View Organized Games" button to the Done screen action bar. Opens the library root folder so users can browse their organized games by category after an organize run completes.
 
