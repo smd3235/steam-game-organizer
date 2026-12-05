@@ -5,6 +5,7 @@ tags, source, publisher, archive path/size) beneath the game card."""
 from __future__ import annotations
 
 import customtkinter as ctk
+import tkinter as tk
 from ui.theme import ACCENT_HI, MUTED, PANEL, TEXT, human_size, pill
 from ui.custom_theme import CTkFrame, CTkLabel
 
@@ -13,6 +14,20 @@ class MetadataPanel(ctk.CTkFrame):
     def __init__(self, parent):
         super().__init__(parent, fg_color=PANEL)
         self.cells = []
+        self._wrap_labels = []
+
+    def _update_wraplength(self, event=None):
+        """Adjust wraplength on full-width labels so text uses the available panel width
+        instead of being clamped to a fixed 760px column."""
+        try:
+            avail = max(200, event.width - 130)
+        except AttributeError:
+            avail = 1200
+        for lbl in self._wrap_labels:
+            try:
+                lbl.configure(wraplength=avail)
+            except tk.TclError:
+                pass
 
     def show(self, a, copies=None):
         for w in self.winfo_children():
@@ -53,17 +68,22 @@ class MetadataPanel(ctk.CTkFrame):
         detail.pack(fill="x", padx=14, pady=(0, 6))
         detail.columnconfigure(1, weight=1)
         # Steam description — shown full width below the compact identity grid so a long description
-        # doesn't crowd the AppID / release / score row.
+        # doesn't crowd the AppID / release / score row. Wraplength adjusts dynamically to panel width.
         desc = (s.description or "").strip()
         if desc:
             CTkLabel(detail, text="DESCRIPTION", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 12, "bold")).grid(row=0, column=0, sticky="nw", padx=(0, 8), pady=2)
-            CTkLabel(detail, text=desc, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 16), anchor="w", wraplength=760, justify="left").grid(row=0, column=1, sticky="ew", pady=2)
+            desc_label = CTkLabel(detail, text=desc, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 16), anchor="w", wraplength=1200, justify="left")
+            desc_label.grid(row=0, column=1, sticky="ew", pady=2)
+            self._wrap_labels.append(desc_label)
             row_start = 1
         else:
             row_start = 0
         for row, (key, value) in enumerate(rows, start=row_start):
             CTkLabel(detail, text=key.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 12, "bold")).grid(row=row, column=0, sticky="nw", padx=(0, 8), pady=2)
-            CTkLabel(detail, text=value, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 16), anchor="w", wraplength=760, justify="left").grid(row=row, column=1, sticky="ew", pady=2)
+            val_label = CTkLabel(detail, text=value, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 16), anchor="w", wraplength=1200, justify="left")
+            val_label.grid(row=row, column=1, sticky="ew", pady=2)
+            self._wrap_labels.append(val_label)
+        detail.bind("<Configure>", self._update_wraplength)
         if s.source or s.confidence or s.reason:
             trust = CTkFrame(self, fg_color=PANEL)
             trust.pack(fill="x", padx=14, pady=(0, 6))
@@ -79,7 +99,10 @@ class MetadataPanel(ctk.CTkFrame):
             if s.score:
                 CTkLabel(chips, text=f"score {s.score:.0%}", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 16)).pack(side="left", padx=(0, 6))
             if s.reason:
-                CTkLabel(trust, text=s.reason, fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16), anchor="w", wraplength=400, justify="left").pack(fill="x", pady=(2, 0))
+                reason_label = CTkLabel(trust, text=s.reason, fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16), anchor="w", wraplength=1200, justify="left")
+                reason_label.pack(fill="x", pady=(2, 0))
+                self._wrap_labels.append(reason_label)
+            trust.bind("<Configure>", self._update_wraplength)
 
 
 

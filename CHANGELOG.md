@@ -23,6 +23,16 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: Review UI metadata panel uses full width for description and value text
+- ui/widgets/metadata_panel.py: Steam description, genre/tags/source/value labels, and match trust reason used fixed wraplength=760/400px, leaving most of the detail panel empty on wide windows. Wraplength now adjusts dynamically to the panel width via a `<Configure>` binding.
+- ui/review_view.py: Subtitle wraplength increased from 900 to 1400px so it uses more of the detail panel width.
+
+### 2026-12-05 — fix: Artwork panel constrained to 150x190 in ArtworkView card
+- ui/artwork_view.py: The artwork preview was forced to width=150,height=190 with grid_propagate(False), making it tiny regardless of panel size. Removed the fixed size constraint so the artwork panel uses its full configured size (1000px height, 1600x1000 thumbnail). Folder path and assets text wraplength increased from 700 to 1200px.
+
+### 2026-12-05 — fix: Extract result window text too narrow
+- ui/extract_result_window.py: Message and destination text used wraplength=420px, wasting space on wider dialogs. Increased to 700px.
+
 ### 2026-12-05 — fix: Batch Extract window Treeview uses dark theme
 - ui/batch_extract_window.py: The ttk.Treeview uses the native Windows theme by default, which shows a bright white table on light-themed Windows regardless of the app's dark theme. Forced it into the 'clam' theme and configured Treeview/Treeview.Heading colours (background=PANEL2, foreground=TEXT, bordercolor=BORDER, selected=ACCENT_HI) so it matches the dark theme.
 

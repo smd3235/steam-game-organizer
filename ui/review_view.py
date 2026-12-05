@@ -127,7 +127,7 @@ class ReviewView(ctk.CTkFrame):
         detail_frame.columnconfigure(0, weight=1)
 
         self.subtitle = CTkLabel(detail_frame, text="Select a game to review it.", fg_color=BG, text_color=MUTED,
-                                 font=("TkDefaultFont", 16, "bold"), wraplength=900, justify="left")
+                                 font=("TkDefaultFont", 16, "bold"), wraplength=1400, justify="left")
         self.subtitle.pack(anchor="w", padx=14, pady=(12, 4))
 
         self.status_badge = CTkLabel(detail_frame, text="", fg_color=PANEL2, text_color=MUTED,

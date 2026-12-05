@@ -164,15 +164,13 @@ class ArtworkView(ctk.CTkFrame):
             card.pack(fill="x", pady=(0, 6), padx=2)
             card.columnconfigure(1, weight=1)
             preview = ArtworkPanel(card)
-            preview.grid(row=0, column=0, rowspan=3, sticky="nw", padx=10, pady=10)
-            preview.configure(width=150, height=190)
-            preview.grid_propagate(False)
+            preview.grid(row=0, column=0, rowspan=3, sticky="nsew", padx=10, pady=10)
             preview.show(archive.artwork)
             CTkLabel(card, text=archive.steam.name or archive.display_name, fg_color=PANEL2, text_color=TEXT,
                      font=("TkDefaultFont", 16, "bold"), anchor="w").grid(row=0, column=1,
                      sticky="ew", padx=(0, 12), pady=(12, 3))
             CTkLabel(card, text=f"Folder: {archive.path.parent}", fg_color=PANEL2, text_color=MUTED,
-                     font=("TkDefaultFont", 16), anchor="w", wraplength=700,
+                     font=("TkDefaultFont", 16), anchor="w", wraplength=1200,
                      justify="left").grid(row=1, column=1, sticky="ew", padx=(0, 12), pady=2)
             prefix = _asset_prefix_for(archive)
             names = []
@@ -194,7 +192,7 @@ class ArtworkView(ctk.CTkFrame):
             link = "Steam Chrome shortcut created" if archive.steam.appid else "No Steam shortcut"
             CTkLabel(card, text=f"{link}\nAssets: {', '.join(names) if names else 'No artwork downloaded'}",
                      fg_color=PANEL2, text_color=GREEN if names else ORANGE, font=("TkDefaultFont", 16),
-                     anchor="w", wraplength=700, justify="left").grid(row=2, column=1,
+                     anchor="w", wraplength=1200, justify="left").grid(row=2, column=1,
                      sticky="ew", padx=(0, 12), pady=(2, 12))
             CTkButton(card, text="OPEN GAME FOLDER", fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
                       font=("TkDefaultFont", 16), command=lambda path=archive.path.parent: self._open_folder(path)).grid(
