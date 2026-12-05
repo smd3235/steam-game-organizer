@@ -13,6 +13,7 @@ from tkinter import messagebox
 
 from .custom_theme import CTkFrame, CTkLabel, CTkButton, CTkEntry, CTkComboBox, panel
 from .theme import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ENTRY_BG, BORDER, GREEN, ORANGE, human_size
+from core.constants import DEFAULT_CATEGORIES
 from ui.widgets.game_list import GameList
 from ui.widgets.metadata_panel import MetadataPanel
 from ui.widgets.category_evidence_panel import CategoryEvidencePanel
@@ -128,7 +129,7 @@ class ReviewView(ctk.CTkFrame):
         self.status_badge.pack(anchor="w", padx=14, pady=(0, 8))
 
         self.artwork_panel = ArtworkPanel(detail_frame)
-        self.artwork_panel.pack(fill="x", padx=14, pady=(0, 8))
+        self.artwork_panel.pack(fill="both", expand=True, padx=14, pady=(0, 8))
 
         self.meta_panel = MetadataPanel(detail_frame)
         self.meta_panel.pack(fill="x", padx=14, pady=(0, 8))
@@ -271,8 +272,7 @@ class ReviewView(ctk.CTkFrame):
         user_title = getattr(archive, "user_title", "") or ""
         self.title_entry.insert(0, user_title or title)
         self.title_entry.configure(state="normal")
-        cats = sorted({a.decision.category for a in self.archives if a.decision.category})
-        cats = ["Unsorted"] + [c for c in cats if c and c != "Unsorted"]
+        cats = ["Unsorted"] + [c for c in DEFAULT_CATEGORIES if c and c != "Unsorted"]
         self.category_combo.configure(values=cats)
         if decision:
             self.category_combo.set(decision.category or "Unsorted")
