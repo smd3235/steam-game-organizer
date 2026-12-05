@@ -23,6 +23,10 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: Review UI — re-search, Skip All, title edit persistence
+- ui/review_view.py: Added "Search Again" button and entry field in the detail actions row for games with no Steam match — lets the user retry lookup with a different search term instead of being stuck with a failed match. Added "Skip All" bulk action alongside "Approve All Verified" and "Use All Suggestions". Title edits in the TITLE field now persist back to the archive via `<FocusOut>` binding.
+- ui/review_view.py: The "Search Again" button and entry are enabled only when the selected game has no Steam match; the "Open Steam Page" button is enabled only when a match exists.
+
 ### 2026-12-05 — fix: Scan live feed shows Steam match and artwork detail per archive
 - ui/scan_view.py: `verification_update()` now shows match confidence, score, source, and reason for each Steam-matched archive (e.g. `conf=High score=100% src=steam_appid why=filename_appid`) instead of just name + AppID. `artwork_update()` was reading `message` from the asset event dict but the dict carries `asset`, `state`, `detail` — so artwork lines were always empty. Now shows which specific asset (cover, header_image, capsule_image, etc.) succeeded/cached/failed with its detail.
 

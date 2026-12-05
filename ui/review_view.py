@@ -95,8 +95,11 @@ class ReviewView(ctk.CTkFrame):
         self.approve_all_button = CTkButton(action_frame, text="Approve All Verified", command=self.approve_all, fg_color=ACCENT_HI, text_color=TEXT,
             font=("TkDefaultFont", 16, "bold"), hover_color=ACCENT_HOVER, height=32, width=120)
         self.approve_all_button.pack(side="left", padx=(4, 0))
+        self.skip_all_button = CTkButton(action_frame, text="Skip All", command=self.skip_all, fg_color=ORANGE, text_color="#211705",
+            font=("TkDefaultFont", 16), hover_color="#ffc474", height=32, width=90)
+        self.skip_all_button.pack(side="left", padx=(4, 0))
         self.continue_button = CTkButton(action_frame, text="CONTINUE TO ORGANIZATION", command=self.continue_to_organize, fg_color=ACCENT_HI, text_color="white",
-                                         font=("TkDefaultFont", 16, "bold"), hover_color=ACCENT_HOVER, height=32, width=170)
+            font=("TkDefaultFont", 16, "bold"), hover_color=ACCENT_HOVER, height=32, width=170)
         self.continue_button.pack(side="left", padx=(10, 0))
 
         # Body: game list on the left, per-archive detail on the right
@@ -154,6 +157,14 @@ class ReviewView(ctk.CTkFrame):
         self.open_steam_btn = CTkButton(actions, text="Open Steam Page", command=self.open_steam_page, fg_color=PANEL2, text_color=TEXT,
             font=("TkDefaultFont", 16), height=30, width=110)
         self.open_steam_btn.grid(row=0, column=3, sticky="w", padx=(6, 0))
+        # Re-search: only meaningful when there is no Steam match. Lets the user
+        # retry lookup with a different search term when the automatic match failed.
+        self.research_entry = CTkEntry(actions, fg_color=ENTRY_BG, text_color=TEXT, border_width=0,
+                                       corner_radius=6, width=160)
+        self.research_entry.grid(row=0, column=4, sticky="w", padx=(6, 0))
+        self.research_btn = CTkButton(actions, text="Search Again", command=self.research_current, fg_color=PANEL2, text_color=TEXT,
+            font=("TkDefaultFont", 16), height=30, width=100)
+        self.research_btn.grid(row=0, column=5, sticky="w", padx=(6, 0))
 
         # Edit row: title + category
         edit = CTkFrame(detail_frame, fg_color=BG)
@@ -161,6 +172,8 @@ class ReviewView(ctk.CTkFrame):
         CTkLabel(edit, text="TITLE", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 16, "bold")).pack(side="left")
         self.title_entry = CTkEntry(edit, fg_color=ENTRY_BG, text_color=TEXT, border_width=0, corner_radius=6, width=260)
         self.title_entry.pack(side="left", padx=(8, 12), fill="x", expand=True)
+        # Persist user title edits when the field loses focus.
+        self.title_entry.bind("<FocusOut>", lambda _e: self._save_title())
         CTkLabel(edit, text="CATEGORY", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 16, "bold")).pack(side="left")
         self.category_combo = CTkComboBox(edit, values=[], width=150, command=self._category_changed)
         self.category_combo.pack(side="left")
@@ -211,6 +224,11 @@ class ReviewView(ctk.CTkFrame):
         self.skip_detail_btn.configure(state="normal" if have else "disabled")
         self.wrong_match_detail_btn.configure(state="normal" if have else "disabled")
         self.open_steam_btn.configure(state="normal" if (have and getattr(self.selected, "steam", None) and self.selected.steam.found) else "disabled")
+        # Re-search is only useful when there is no Steam match to replace.
+        steam = getattr(self.selected, "steam", None) if have else None
+        research_enabled = have and not (steam and steam.found)
+        self.research_btn.configure(state="normal" if research_enabled else "disabled")
+        self.research_entry.configure(state="normal" if research_enabled else "disabled")
         if have:
             a = self.selected
             if a.decision.accepted or a.decision.skipped:
@@ -358,6 +376,27 @@ class ReviewView(ctk.CTkFrame):
         self.logger.info("REVIEW", f"OPEN_STEAM_PAGE identity=[{self.selected.identity_key}] url=[{url}]")
         webbrowser.open(url)
 
+    def research_current(self):
+        """Re-run Steam identification for the selected game with a user-supplied search term."""
+        if not self.selected:
+            return
+        term = self.research_entry.get().strip()
+        if not term:
+            term = self.selected.normalized_title
+        controller = getattr(self, "controller", None)
+        if controller is not None and hasattr(controller, "verify_one"):
+            controller.verify_one(self.selected, term, lambda result: self.select(result))
+        self._refresh_buttons()
+        self.select(self.selected)
+
+    def _save_title(self):
+        """Persist the user's title edit back to the selected archive."""
+        if not self.selected:
+            return
+        new_title = self.title_entry.get().strip()
+        self.selected.user_title = new_title or None
+        self.logger.info("REVIEW", f"TITLE_EDITED identity=[{self.selected.identity_key}] title=[{new_title}]")
+
     def _commit_and_advance(self):
         """Persist the current decision, refresh the list, and move to the next unreviewed game."""
         self.game_list.refresh()
@@ -416,6 +455,22 @@ class ReviewView(ctk.CTkFrame):
                 a.decision.changed_from_suggestion = True
                 count += 1
         self.logger.info("REVIEW", f"APPROVE_ALL_VERIFIED count={count}")
+        self.game_list.refresh()
+        self._update_summary()
+        self._refresh_buttons()
+        self._try_auto_advance()
+
+    def skip_all(self):
+        """Skip every undecided archive that lacks a Steam match."""
+        count = 0
+        for a in self.archives:
+            if not a.decision.accepted and not a.decision.skipped:
+                d = a.decision
+                d.skipped = True
+                d.accepted = False
+                d.changed_from_suggestion = True
+                count += 1
+        self.logger.info("REVIEW", f"SKIP_ALL count={count}")
         self.game_list.refresh()
         self._update_summary()
         self._refresh_buttons()
