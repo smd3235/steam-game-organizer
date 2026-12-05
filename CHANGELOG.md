@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: Scan live feed shows Steam match and artwork detail per archive
+- ui/scan_view.py: `verification_update()` now shows match confidence, score, source, and reason for each Steam-matched archive (e.g. `conf=High score=100% src=steam_appid why=filename_appid`) instead of just name + AppID. `artwork_update()` was reading `message` from the asset event dict but the dict carries `asset`, `state`, `detail` — so artwork lines were always empty. Now shows which specific asset (cover, header_image, capsule_image, etc.) succeeded/cached/failed with its detail.
+
 ### 2026-12-05 — fix: Scan completes but never advances to Review screen
 - ui/scan_view.py: `_feed()` passed `tag=None` to Tkinter's `Text.insert()` when called from `progress_update()` without a tag, raising `TypeError: attribute name must be string, not 'NoneType'`. This error was caught by the UI pump and logged as `UI_UPDATE_FAILED`, but it killed the callback that should have called `scan_done()` → `verification_done()` → `show("review")`, leaving the user stuck on the Scan screen after the scan completed. `_feed()` now skips the tag argument when `tag` is None, and `progress_update()` passes `tag="info"`.
 

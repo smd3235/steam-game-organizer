@@ -565,10 +565,24 @@ class ScanView(ctk.CTkFrame):
 
     def artwork_update(self, index, total, archive, asset_event):
         """Artwork download progress."""
-        message = asset_event.get("message", "") if isinstance(asset_event, dict) else str(asset_event)
         name = getattr(archive, "display_name", None) or str(archive.path.name)
-        if message:
-            self._feed(f"Artwork [{index} of {total}] {name}: {message}")
+        if isinstance(asset_event, dict):
+            asset = asset_event.get("asset", "")
+            state = asset_event.get("state", "")
+            detail = asset_event.get("detail", "")
+            appid = asset_event.get("appid", "")
+            if state == "start":
+                self._feed(f"Artwork [{index} of {total}] {name}  {appid}: downloading cover art")
+            elif state == "cached":
+                self._feed(f"Artwork [{index} of {total}] {name}  {appid}: cached {asset} ({detail})", tag="info")
+            elif state == "downloaded":
+                self._feed(f"Artwork [{index} of {total}] {name}  {appid}: downloaded {asset} ({detail})", tag="good")
+            elif state == "failed":
+                self._feed(f"Artwork [{index} of {total}] {name}  {appid}: failed {asset} ({detail})", tag="warn")
+            else:
+                self._feed(f"Artwork [{index} of {total}] {name}  {appid}: {state} {asset} ({detail})")
+        else:
+            self._feed(f"Artwork [{index} of {total}] {name}: {asset_event}")
         self.current.configure(text=f"Artwork: {name}")
         try:
             if total:
@@ -581,7 +595,16 @@ class ScanView(ctk.CTkFrame):
         name = getattr(archive, "display_name", None) or str(archive.path.name)
         steam = getattr(archive, "steam", None)
         if steam and steam.found:
-            self._feed(f"Verified [{index} of {total}] {name}  {steam.name} (AppID {steam.appid})", tag="good")
+            parts = [f"Verified [{index} of {total}] {name}  {steam.name} (AppID {steam.appid})"]
+            if steam.confidence:
+                parts.append(f"conf={steam.confidence}")
+            if steam.score:
+                parts.append(f"score={int(steam.score * 100)}%")
+            if steam.source:
+                parts.append(f"src={steam.source}")
+            if steam.reason:
+                parts.append(f"why={steam.reason}")
+            self._feed("  ".join(parts), tag="good")
             self._matched_count += 1
         else:
             self._feed(f"Verified [{index} of {total}] {name}  no Steam match", tag="warn")
