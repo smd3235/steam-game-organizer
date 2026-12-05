@@ -24,7 +24,7 @@ class GameList(ctk.CTkFrame):
         self.count.pack(side="right")
         wrap = CTkFrame(self, fg_color=BG)
         wrap.pack(fill="both", expand=True)
-        self.canvas = ctk.CTkCanvas(wrap, highlightthickness=0)
+        self.canvas = ctk.CTkCanvas(wrap, highlightthickness=0, bg=BG)
         self.scroll = CTkScrollbar(wrap, orientation="vertical", command=self.canvas.yview)
         self.inner = CTkFrame(self.canvas, fg_color=BG)
         self.win = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")

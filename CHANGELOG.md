@@ -23,6 +23,10 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: Bright white background in Review UI game list (left panel)
+- ui/widgets/game_list.py: The CTkCanvas backing the scrollable game list had no background color set, so it defaulted to white and showed through wherever the inner frame didn't fill the canvas. Set `bg=BG` so it matches the dark theme.
+- ui/artwork_view.py: Same white-canvas bleed-through in the ArtworkView scrollable canvas — set `bg=BG`.
+
 ### 2026-12-05 — fix: Critical bugs blocking the app and Summary duplication
 - ui/main_window.py: `run_unlock_zip` was assigned from `convert_var` (the "Convert ZIP/RAR to 7z" checkbox) instead of `unlock_var` (the "Unlock ZIP" checkbox), so unlocking ZIP passwords never actually happened regardless of the checkbox state.
 - ui/extract_result_window.py: `_finish()` called `self.master.quit()` after closing the extraction result dialog, which terminated the entire Tk mainloop and closed the whole application instead of just the dialog. Removed the `quit()` call.

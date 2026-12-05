@@ -44,7 +44,7 @@ class ArtworkView(ctk.CTkFrame):
         shell.grid(row=2, column=0, sticky="nsew", pady=(18, 0))
         shell.columnconfigure(0, weight=1)
         shell.rowconfigure(0, weight=1)
-        self.canvas = CTkCanvas(shell, highlightthickness=0)
+        self.canvas = CTkCanvas(shell, highlightthickness=0, bg=BG)
         self.scroll = CTkScrollbar(shell, orientation="vertical", command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self.scroll.set)
         self.canvas.grid(row=0, column=0, sticky="nsew", padx=(12, 0), pady=12)
