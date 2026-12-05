@@ -407,7 +407,7 @@ class MainWindow:
             f"preview_only={int(self.run_preview_only)} unlock_zip={int(self.run_unlock_zip)} "
             f"convert_archives={int(self.config.convert_archives)} "
             f"artwork={int(self.views['scan'].art_var.get())}")
-        self.controller.scan(self.config.library_root, self.scan_done, self._scan_progress, verify_progress=self.verification_progress, new_only=new_only, unlock_zip=self.run_unlock_zip, preview_only=self.run_preview_only, download_artwork=self.views["scan"].art_var.get())
+        self.controller.scan(self.config.library_root, self.scan_done, self._scan_progress, verify_progress=self.verification_progress, new_only=new_only, unlock_zip=self.views["scan"].unlock_var.get(), preview_only=self.views["scan"].preview_var.get(), download_artwork=self.views["scan"].art_var.get())
 
     def _scan_progress(self, event):
         """Scan telemetry arrives in three shapes: positional discovery counts, a structured conversion-repair

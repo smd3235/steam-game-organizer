@@ -135,7 +135,7 @@ class ScanView(ctk.CTkFrame):
                                   font=("TkDefaultFont", 16, "bold"), height=34, width=130)
         self.scan_btn.grid(row=0, column=2, padx=(16, 0), sticky="e")
 
-        # Convert Archives + Preview Only + Download Artwork
+        # Convert Archives + Preview Only + Download Artwork + Unlock ZIP
         opts_row = CTkFrame(cfg, fg_color=PANEL)
         opts_row.grid(row=3, column=0, columnspan=3, sticky="ew", padx=14, pady=(0, 10))
         self.convert_var = ctk.BooleanVar(value=self.config.convert_archives if self.config else False)
@@ -154,6 +154,11 @@ class ScanView(ctk.CTkFrame):
                                   fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
                                   font=("TkDefaultFont", 16))
         self.art_cb.grid(row=0, column=2, sticky="w")
+        self.unlock_var = ctk.BooleanVar(value=False)
+        self.unlock_cb = CTkCheckBox(opts_row, text="Unlock ZIP (remove password)", variable=self.unlock_var,
+                                     fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
+                                     font=("TkDefaultFont", 16))
+        self.unlock_cb.grid(row=0, column=3, sticky="w", padx=(16, 0))
 
         # API key (optional, for SteamGridDB artwork)
         api_row = CTkFrame(cfg, fg_color=PANEL)

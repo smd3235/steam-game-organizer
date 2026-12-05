@@ -23,6 +23,13 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: Review UI — Accept All bulk action added
+- ui/review_view.py: Added "Accept All" bulk action button alongside "Approve All Verified" and "Skip All". Accepts every undecided archive, even ones without a Steam match, so users don't have to click Accept one by one.
+
+### 2026-12-05 — fix: Scan UI — Unlock ZIP checkbox added
+- ui/scan_view.py: Added "Unlock ZIP (remove password)" checkbox to the scan options row. `controller.scan()` already accepted `unlock_zip` but `main_window.py` hardcoded it to `False` with no UI control. Now reads from the checkbox.
+- ui/main_window.py: `scan()` now reads `unlock_zip` and `preview_only` directly from the scan view's checkbox variables instead of stale main_window attributes (`run_unlock_zip` was always `False`, `run_preview_only` was never updated from the checkbox).
+
 ### 2026-12-05 — fix: Review UI — re-search, Skip All, title edit persistence
 - ui/review_view.py: Added "Search Again" button and entry field in the detail actions row for games with no Steam match — lets the user retry lookup with a different search term instead of being stuck with a failed match. Added "Skip All" bulk action alongside "Approve All Verified" and "Use All Suggestions". Title edits in the TITLE field now persist back to the archive via `<FocusOut>` binding.
 - ui/review_view.py: The "Search Again" button and entry are enabled only when the selected game has no Steam match; the "Open Steam Page" button is enabled only when a match exists.

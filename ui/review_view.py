@@ -95,6 +95,9 @@ class ReviewView(ctk.CTkFrame):
         self.approve_all_button = CTkButton(action_frame, text="Approve All Verified", command=self.approve_all, fg_color=ACCENT_HI, text_color=TEXT,
             font=("TkDefaultFont", 16, "bold"), hover_color=ACCENT_HOVER, height=32, width=120)
         self.approve_all_button.pack(side="left", padx=(4, 0))
+        self.accept_all_button = CTkButton(action_frame, text="Accept All", command=self.accept_all, fg_color=GREEN, text_color="#071b12",
+            font=("TkDefaultFont", 16, "bold"), hover_color="#3fb878", height=32, width=100)
+        self.accept_all_button.pack(side="left", padx=(4, 0))
         self.skip_all_button = CTkButton(action_frame, text="Skip All", command=self.skip_all, fg_color=ORANGE, text_color="#211705",
             font=("TkDefaultFont", 16), hover_color="#ffc474", height=32, width=90)
         self.skip_all_button.pack(side="left", padx=(4, 0))
@@ -455,6 +458,22 @@ class ReviewView(ctk.CTkFrame):
                 a.decision.changed_from_suggestion = True
                 count += 1
         self.logger.info("REVIEW", f"APPROVE_ALL_VERIFIED count={count}")
+        self.game_list.refresh()
+        self._update_summary()
+        self._refresh_buttons()
+        self._try_auto_advance()
+
+    def accept_all(self):
+        """Accept every undecided archive, even ones without a Steam match."""
+        count = 0
+        for a in self.archives:
+            if not a.decision.accepted and not a.decision.skipped:
+                d = a.decision
+                d.accepted = True
+                d.skipped = False
+                d.changed_from_suggestion = True
+                count += 1
+        self.logger.info("REVIEW", f"ACCEPT_ALL count={count}")
         self.game_list.refresh()
         self._update_summary()
         self._refresh_buttons()
