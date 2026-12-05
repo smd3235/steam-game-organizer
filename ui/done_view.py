@@ -137,6 +137,9 @@ class DoneView(ctk.CTkFrame):
         CTkButton(actions, text="Scan Again", command=self.on_scan, fg_color=ACCENT_HI, text_color=TEXT,
             font=("TkDefaultFont", 16), hover_color=ACCENT_HOVER, height=32, width=100, cursor="hand2").pack(side="left", padx=(0, 8))
 
+        CTkButton(actions, text="View Organized Games", command=self._view_organized, fg_color=ACCENT_HI, text_color=TEXT,
+            font=("TkDefaultFont", 16), hover_color=ACCENT_HOVER, height=32, width=140, cursor="hand2").pack(side="left", padx=(0, 8))
+
     def show(self, games):
         """Render the done summary: per-archive conversion results with badges, plus the facts rail."""
         self._paint_facts()
@@ -202,6 +205,14 @@ class DoneView(ctk.CTkFrame):
     def _open_library(self):
         if self.on_open_library is not None:
             self.on_open_library()
+
+    def _view_organized(self):
+        """Open the organized games folder, grouped by category."""
+        config = getattr(self, "config", None)
+        library_root = getattr(config, "library_root", None) if config is not None else None
+        if library_root is not None:
+            from utils.desktop import open_folder
+            open_folder(library_root)
 
 
 

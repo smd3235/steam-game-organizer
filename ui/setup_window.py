@@ -23,7 +23,7 @@ from tkinter import filedialog
 from core.constants import APP_NAME
 from core.uri_actions import SetupRequest
 from services.setup_service import SetupService
-from ui.custom_theme import ACCENT, ACCENT_HI, ACCENT_HOVER, BG, BORDER, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, RED, TEXT, Theme, CTkFrame, CTkLabel, CTkEntry, CTkButton, CTkTextbox
+from ui.custom_theme import ACCENT, ACCENT_HI, ACCENT_HOVER, BG, BORDER, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, Theme, CTkFrame, CTkLabel, CTkEntry, CTkButton, CTkTextbox
 
 
 class SetupWindow(ctk.CTkToplevel):
@@ -98,7 +98,7 @@ class SetupWindow(ctk.CTkToplevel):
             text="Three folders decide whether the catalog's Extract buttons work here. Set them "
                  "once; the choices are saved beside the app.",
             fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 16), anchor="w", justify="left",
-            wraplength=620)
+            wraplength=900)
         desc_label.grid(row=1, column=0, sticky="w", pady=(4, 12))
 
         # Visual separator
@@ -142,7 +142,7 @@ class SetupWindow(ctk.CTkToplevel):
 
             # Hint text
             hint_label = CTkLabel(field_container, text=hint, fg_color=BG, text_color=MUTED,
-                font=("TkDefaultFont", 16), anchor="w", justify="left", wraplength=600)
+                font=("TkDefaultFont", 16), anchor="w", justify="left", wraplength=900)
             hint_label.grid(row=2, column=0, sticky="w", pady=(2, 0))
 
             # Visual separator between fields (except after the last one)
@@ -208,6 +208,11 @@ class SetupWindow(ctk.CTkToplevel):
         CTkButton(button_frame, text="Save setup", command=self.save,
             fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color="white",
             font=("TkDefaultFont", 16, "bold")).grid(row=0, column=0, sticky="e")
+
+        CTkButton(button_frame, text="Close", command=self.destroy,
+            fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
+            font=("TkDefaultFont", 16), height=32, width=80,
+            cursor="hand2").grid(row=0, column=1, sticky="e", padx=(8, 0))
 
     # ------------------------------------------------------------------ behaviour
 

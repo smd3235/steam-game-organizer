@@ -182,7 +182,10 @@ class ReviewView(ctk.CTkFrame):
         self.title_entry.bind("<FocusOut>", lambda _e: self._save_title())
         CTkLabel(edit, text="CATEGORY", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 16, "bold")).pack(side="left")
         self.category_combo = CTkComboBox(edit, values=[], width=150, command=self._category_changed)
-        self.category_combo.pack(side="left")
+        self.category_combo.pack(side="left", padx=(8, 0))
+        self.reset_category_btn = CTkButton(edit, text="Reset to Suggested", command=self._reset_category, fg_color=PANEL2, text_color=TEXT,
+            font=("TkDefaultFont", 14), height=28, width=110)
+        self.reset_category_btn.pack(side="left", padx=(8, 0))
 
         self._no_selection = CTkLabel(detail_frame, text="No game selected.", fg_color=BG, text_color=MUTED,
                                       font=("TkDefaultFont", 16), justify="center")
@@ -241,6 +244,10 @@ class ReviewView(ctk.CTkFrame):
         self.clear_selection_btn.configure(state="normal" if have else "disabled")
         if have:
             a = self.selected
+            # Reset button only enabled when user has changed category from the suggested value.
+            suggested = getattr(a.decision, "suggested_category", None) or getattr(a.decision, "category", None)
+            changed = getattr(a.decision, "changed_from_suggestion", False)
+            self.reset_category_btn.configure(state="normal" if changed and suggested else "disabled")
             if a.decision.accepted or a.decision.skipped:
                 self.accept_btn.configure(state="disabled")
                 self.skip_btn.configure(state="disabled")
@@ -316,6 +323,22 @@ class ReviewView(ctk.CTkFrame):
         d.category = new_cat
         d.changed_from_suggestion = True
         self.logger.info("REVIEW", f"CATEGORY_CHANGED identity=[{self.selected.identity_key}] category=[{new_cat}]")
+        self.game_list.refresh()
+        self._update_summary()
+        self._refresh_buttons()
+
+    def _reset_category(self):
+        """Reset the category to the Steam-suggested value."""
+        if not self.selected:
+            return
+        suggested = getattr(self.selected.decision, "suggested_category", None) or getattr(self.selected.decision, "category", None)
+        if not suggested:
+            return
+        self.category_combo.set(suggested)
+        d = self.selected.decision
+        d.category = suggested
+        d.changed_from_suggestion = False
+        self.logger.info("REVIEW", f"CATEGORY_RESET identity=[{self.selected.identity_key}] category=[{suggested}]")
         self.game_list.refresh()
         self._update_summary()
         self._refresh_buttons()

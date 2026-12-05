@@ -23,6 +23,15 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: DoneView — View Organized Games button added
+- ui/done_view.py: Added "View Organized Games" button to the Done screen action bar. Opens the library root folder so users can browse their organized games by category after an organize run completes.
+
+### 2026-12-05 — fix: SetupWindow — Close button + dynamic wraplength
+- ui/setup_window.py: Added "Close" button next to "Save setup" so users can dismiss the wizard without launching the app. Fixed fixed wraplength=620/600px on description and hint labels — now 900px so text uses more of the dialog width on wider displays.
+
+### 2026-12-05 — fix: Review View — Reset to Suggested category button
+- ui/review_view.py: Added "Reset to Suggested" button next to the category dropdown. Restores the category to the Steam-suggested value and clears the changed_from_suggestion flag. Only enabled when the user has changed the category from the suggested value.
+
 ### 2026-12-05 — fix: Scan UI layout — dead space between phases/progress/activity, taller activity feed
 - ui/scan_view.py: Row 5 (body/activity feed) now has weight=1 so it expands vertically instead of only row 4 (progress bar). Reduced pady between SCAN PHASES label, PhaseTimeline, progress bar, and body from 8px to 2-4px to close dead space. Bottom buttons now have consistent width=150 and padx=(0, 8) between them so they don't overlap or crowd.
 
