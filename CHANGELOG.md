@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-05 — fix: Batch Extract window Treeview uses dark theme
+- ui/batch_extract_window.py: The ttk.Treeview uses the native Windows theme by default, which shows a bright white table on light-themed Windows regardless of the app's dark theme. Forced it into the 'clam' theme and configured Treeview/Treeview.Heading colours (background=PANEL2, foreground=TEXT, bordercolor=BORDER, selected=ACCENT_HI) so it matches the dark theme.
+
 ### 2026-12-05 — fix: Bright white background in Review UI game list (left panel)
 - ui/widgets/game_list.py: The CTkCanvas backing the scrollable game list had no background color set, so it defaulted to white and showed through wherever the inner frame didn't fill the canvas. Set `bg=BG` so it matches the dark theme.
 - ui/artwork_view.py: Same white-canvas bleed-through in the ArtworkView scrollable canvas — set `bg=BG`.

@@ -25,7 +25,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
-from ui.custom_theme import ACCENT, ACCENT_HOVER, BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, Theme, human_duration, human_size, pin_bottom, CTkFrame, CTkLabel, CTkButton, CTkProgressBar, CTkScrollbar
+from ui.custom_theme import ACCENT, ACCENT_HI, ACCENT_HOVER, BG, BORDER, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, Theme, human_duration, human_size, pin_bottom, CTkFrame, CTkLabel, CTkButton, CTkProgressBar, CTkScrollbar
 from services.batch_extract_service import CANCELLED, DONE, EXTRACTING, FAILED, QUEUED, SKIPPED, BatchExtractJob
 
 # The word shown for each state. The colour is not here: each state is a tag on the Treeview row,
@@ -90,6 +90,33 @@ class BatchExtractWindow(ctk.CTkToplevel):
 
         self.bind("<Escape>", lambda e: self._on_close())
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+        _style = ttk.Style()
+        try:
+            _style.theme_use("clam")
+        except tk.TclError:
+            pass
+        _style.configure("Treeview",
+            background=PANEL2,
+            fieldbackground=PANEL2,
+            foreground=TEXT,
+            bordercolor=BORDER,
+            lightcolor=BORDER,
+            darkcolor=BORDER,
+            insertcolor=TEXT,
+            selectbackground=ACCENT_HI,
+            selectforeground="white",
+        )
+        _style.configure("Treeview.Heading",
+            background=PANEL3,
+            foreground=TEXT,
+            bordercolor=BORDER,
+            lightcolor=BORDER,
+            darkcolor=BORDER,
+        )
+        _style.map("Treeview",
+            background=[("selected", ACCENT_HI)],
+            foreground=[("selected", "white")],
+        )
 
     # ------------------------------------------------------------------ layout
 
