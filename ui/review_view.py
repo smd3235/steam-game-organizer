@@ -168,6 +168,9 @@ class ReviewView(ctk.CTkFrame):
         self.research_btn = CTkButton(actions, text="Search Again", command=self.research_current, fg_color=PANEL2, text_color=TEXT,
             font=("TkDefaultFont", 16), height=30, width=100)
         self.research_btn.grid(row=0, column=5, sticky="w", padx=(6, 0))
+        self.clear_selection_btn = CTkButton(actions, text="Clear Selection", command=self.deselect, fg_color=PANEL2, text_color=TEXT,
+            font=("TkDefaultFont", 16), height=30, width=110)
+        self.clear_selection_btn.grid(row=0, column=6, sticky="w", padx=(6, 0))
 
         # Edit row: title + category
         edit = CTkFrame(detail_frame, fg_color=BG)
@@ -184,6 +187,9 @@ class ReviewView(ctk.CTkFrame):
         self._no_selection = CTkLabel(detail_frame, text="No game selected.", fg_color=BG, text_color=MUTED,
                                       font=("TkDefaultFont", 16), justify="center")
         self._no_selection.pack(expand=True)
+        # Escape clears the current selection and returns to the no-selection state.
+        self.bind("<Escape>", lambda _e: self.deselect())
+        self.bind("<KP_Enter>", lambda _e: self.deselect())
 
     # ------------------------------------------------------------------ loading
 
@@ -232,6 +238,7 @@ class ReviewView(ctk.CTkFrame):
         research_enabled = have and not (steam and steam.found)
         self.research_btn.configure(state="normal" if research_enabled else "disabled")
         self.research_entry.configure(state="normal" if research_enabled else "disabled")
+        self.clear_selection_btn.configure(state="normal" if have else "disabled")
         if have:
             a = self.selected
             if a.decision.accepted or a.decision.skipped:
@@ -312,6 +319,28 @@ class ReviewView(ctk.CTkFrame):
         self.game_list.refresh()
         self._update_summary()
         self._refresh_buttons()
+
+    def deselect(self):
+        """Clear the current selection and return to the no-selection state."""
+        if not self.selected:
+            return
+        archive = self.selected
+        self.selected = None
+        # Toggling the same archive off removes it from the game list selection.
+        self.game_list.select_archive(archive)
+        self._no_selection.pack(expand=True)
+        self.subtitle.configure(text="No game selected.", text_color=MUTED)
+        self.status_badge.configure(text="")
+        self.artwork_panel.show(None)
+        self.meta_panel.show(None)
+        self.evidence_panel.show(None)
+        self.title_entry.configure(state="normal")
+        self.title_entry.delete(0, "end")
+        self.title_entry.configure(state="disabled")
+        self.category_combo.configure(values=[])
+        self.category_combo.set("")
+        self._refresh_buttons()
+        self.logger.info("REVIEW", "SELECTION_CLEARED")
 
     # ------------------------------------------------------------------ actions on the current game
 

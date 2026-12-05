@@ -9,6 +9,7 @@ a scan or organize run is in progress.
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 import time
 import tkinter as tk
 from tkinter import filedialog, messagebox
@@ -154,10 +155,10 @@ class MainWindow:
             self.jobs, on_next=self._go_to_organize, on_verified=self.verification_done,
             on_verification_progress=self.verification_progress)
         self.views["organize"] = OrganizeView(self.body, self.controller, self.state, self.finish, self.cancel_run, on_start=self._begin_organize)
-        self.views["artwork"] = ArtworkView(self.body, self.goto_done, on_review=lambda: self.show("review"))
+        self.views["artwork"] = ArtworkView(self.body, self.controller, self.goto_done, on_review=lambda: self.show("review"))
         self.views["done"] = DoneView(self.body, lambda: self.show("scan"), self.undo_last,
             self.open_library, self.state, rollback=self.controller.services.rollback,
-            config=self.config)
+            config=self.config, on_review=lambda: self.show("review"))
         foot = CTkFrame(outer, fg_color=BG)
         foot.grid(row=3, column=0, sticky="ew", pady=(4, 0))
         self.status = CTkLabel(foot, text="Ready — configure options and scan your Games directory.", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 16), anchor="w")
@@ -179,6 +180,10 @@ class MainWindow:
             font=("TkDefaultFont", 16), hover_color=PANEL3, height=40)
         diag_btn.pack(side="right", padx=(6, 0))
         tooltip(diag_btn, "Full diagnostic report for troubleshooting")
+        about_btn = CTkButton(foot, text="About", command=self.about, fg_color=PANEL2, text_color=TEXT,
+            font=("TkDefaultFont", 16), hover_color=PANEL3, height=40, width=80)
+        about_btn.pack(side="right", padx=(6, 0))
+        tooltip(about_btn, "Show app version and build information")
         self.runtime = CTkLabel(foot, text="READY", fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 16, "bold"), anchor="w")
         self.runtime.pack(side="right", padx=(0, 6))
         self.show("scan")
@@ -592,6 +597,16 @@ class MainWindow:
         text.insert("1.0", d.report())
         text.configure(state="disabled")
         CTkButton(outer, text="Close", command=w.destroy, fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT).pack(anchor="e", padx=12, pady=(0, 12))
+
+    def about(self):
+        """Show an About dialog with app name, Python runtime, and build info."""
+        msg = (
+            f"{APP_NAME}\n"
+            f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}\n"
+            f"{sys.platform}\n"
+            "Built with PyInstaller (onedir) — ships with Python 3.13 and 7-Zip bundled."
+        )
+        messagebox.showinfo("About " + APP_NAME, msg, parent=self.root)
 
     def health(self):
         d = Diagnostics(self.config, self.state, self.logger)

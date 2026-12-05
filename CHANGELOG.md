@@ -23,8 +23,19 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-### 2026-12-05 — fix: Review UI — Accept All bulk action added
-- ui/review_view.py: Added "Accept All" bulk action button alongside "Approve All Verified" and "Skip All". Accepts every undecided archive, even ones without a Steam match, so users don't have to click Accept one by one.
+### 2026-12-05 — fix: Review UI — Clear Selection, Accept All bulk action
+- ui/review_view.py: Added Escape key binding and a "Clear Selection" button in the detail actions row — deselects the current game and returns to the no-selection state. Added "Accept All" bulk action alongside "Approve All Verified" and "Skip All" — accepts every undecided archive, even ones without a Steam match.
+
+### 2026-12-05 — fix: Done View — Review Again button added
+- ui/done_view.py: Added `on_review` parameter and a "Review Again" button so users can go back to Review from Done without scanning again.
+- ui/main_window.py: DoneView now wired with `on_review=lambda: self.show("review")`.
+
+### 2026-12-05 — fix: Artwork View — Re-download Artwork button added
+- ui/artwork_view.py: Added "Re-download Artwork" button that runs `controller.scan_new_artwork()` with live progress reporting. Shows per-archive progress and a completion summary. Button is disabled while a re-download is in progress.
+- ui/main_window.py: ArtworkView now receives the controller so it can trigger re-downloads.
+
+### 2026-12-05 — fix: Main Window — About button added
+- ui/main_window.py: Added "About" button to the footer showing app name, Python version, and platform. Added `import sys` to support it.
 
 ### 2026-12-05 — fix: Scan UI — Unlock ZIP checkbox added
 - ui/scan_view.py: Added "Unlock ZIP (remove password)" checkbox to the scan options row. `controller.scan()` already accepted `unlock_zip` but `main_window.py` hardcoded it to `False` with no UI control. Now reads from the checkbox.

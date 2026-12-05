@@ -29,11 +29,13 @@ def _asset_prefix_for(archive):
 
 
 class ArtworkView(ctk.CTkFrame):
-    def __init__(self, parent, on_done, on_review=None):
+    def __init__(self, parent, controller=None, on_done=None, on_review=None):
         super().__init__(parent, fg_color=BG)
         self.on_done = on_done
         self.on_review = on_review
+        self.controller = controller
         self.archives = []
+        self._artwork_busy = False
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
         CTkLabel(self, text="ARTWORK", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 16, "bold")).grid(row=0, column=0, sticky="w")
@@ -56,8 +58,11 @@ class ArtworkView(ctk.CTkFrame):
         self._bind_content_wheel(self.inner)
         actions = CTkFrame(self, fg_color=BG)
         actions.grid(row=3, column=0, sticky="ew", pady=(10, 0))
+        actions.columnconfigure(0, weight=1)
         self.summary = CTkLabel(actions, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 16), anchor="w")
         self.summary.pack(side="left", fill="x", expand=True)
+        CTkButton(actions, text="Re-download Artwork", command=self.redownload_artwork, fg_color=PANEL2, text_color=TEXT,
+            font=("TkDefaultFont", 16), hover_color=PANEL3, height=32, width=120).pack(side="right", padx=(6, 0))
         CTkButton(actions, text="CONTINUE TO DONE  »", fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color=TEXT,
                   font=("TkDefaultFont", 16, "bold"), command=self.on_done).pack(side="right")
 
@@ -95,6 +100,47 @@ class ArtworkView(ctk.CTkFrame):
         from utils.desktop import open_folder
 
         open_folder(path)
+
+    def redownload_artwork(self):
+        """Re-run artwork download for all accepted archives in the library."""
+        if self._artwork_busy or not self.controller:
+            return
+        root = self.controller.config.library_root if self.controller.config else None
+        if not root:
+            return
+        self._artwork_busy = True
+        self.summary.configure(text="Re-downloading artwork…", text_color=ORANGE)
+
+        def scan_progress(event):
+            try:
+                self.after(0, lambda: self.summary.configure(
+                    text=f"Re-downloading artwork — {event.get('message', '')}",
+                    text_color=TEXT))
+            except Exception:
+                pass
+
+        def verify_progress(ix, total, archive, steam_match, art=None):
+            try:
+                self.after(0, lambda: self.summary.configure(
+                    text=f"Re-downloading artwork [{ix} of {total}] {getattr(archive, 'display_name', str(archive.path.name))}",
+                    text_color=TEXT))
+            except Exception:
+                pass
+
+        def done(result):
+            try:
+                self._artwork_busy = False
+                downloaded = sum(1 for a in result if getattr(a, 'artwork', None) and getattr(a.artwork, 'status', '') == 'downloaded')
+                cached = sum(1 for a in result if getattr(a, 'artwork', None) and getattr(a.artwork, 'status', '') == 'cached')
+                self.summary.configure(
+                    text=f"Artwork re-download complete — {downloaded} downloaded, {cached} cached, {len(result)} total",
+                    text_color=GREEN)
+                # Refresh the view with updated archives
+                self.show(result)
+            except Exception:
+                pass
+
+        self.controller.scan_new_artwork(root, scan_progress, verify_progress, done, download_artwork=True)
 
     def show(self, archives):
         self.archives = list(archives)

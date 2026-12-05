@@ -70,11 +70,12 @@ def _saved_label(note):
 
 
 class DoneView(ctk.CTkFrame):
-    def __init__(self, parent, on_scan, on_undo=None, on_open_library=None, state=None, rollback=None, config=None):
+    def __init__(self, parent, on_scan, on_undo=None, on_open_library=None, state=None, rollback=None, config=None, on_review=None):
         super().__init__(parent, fg_color=BG)
         self.on_scan = on_scan
         self.on_undo = on_undo
         self.on_open_library = on_open_library
+        self.on_review = on_review
         self.state = state
         # The rollback service and the library path are asked for directly rather than read off the state
         # snapshot, which never carried them. They used to be pulled out of it with getattr(snap,'config') and
@@ -128,6 +129,10 @@ class DoneView(ctk.CTkFrame):
 
         CTkButton(actions, text="Open Library", command=self._open_library, fg_color=PANEL2, text_color=TEXT,
             font=("TkDefaultFont", 16), hover_color=PANEL3, height=32, width=100, cursor="hand2").pack(side="left", padx=(0, 8))
+
+        if self.on_review:
+            CTkButton(actions, text="Review Again", command=self.on_review, fg_color=ACCENT_HI, text_color=TEXT,
+                font=("TkDefaultFont", 16), hover_color=ACCENT_HOVER, height=32, width=100, cursor="hand2").pack(side="left", padx=(0, 8))
 
         CTkButton(actions, text="Scan Again", command=self.on_scan, fg_color=ACCENT_HI, text_color=TEXT,
             font=("TkDefaultFont", 16), hover_color=ACCENT_HOVER, height=32, width=100, cursor="hand2").pack(side="left", padx=(0, 8))
