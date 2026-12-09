@@ -44,9 +44,9 @@ CRACK_TAG = re.compile(
 )
 
 # Content / packaging words that can appear at the end of a filename but are not part of the
-# game's title on Steam.
+# game's title on Steam. `fix(?:ed)?` matches both `FIX` and `FIXED` release tags.
 CONTENT_TAG = re.compile(
-    r"\s+(?:uncut|uncensored|gore|nodvd|no-dvd|fix|standalone|only)\s*$",
+    r"\s+(?:uncut|uncensored|gore|nodvd|no-dvd|fix(?:ed)?|standalone|only)\s*$",
     re.I,
 )
 
@@ -111,6 +111,16 @@ def normalize_name(value: str) -> str:
     # a letter. Single-digit stamps (Tunnel Runner2, Grand Crime City5) and short codes like "7x9b" are kept because
     # they are part of the title, not a version.
     value = re.sub(r"(?<=[a-zA-Z\s])(?:\d{2,}[a-z]+\d+[a-z]*|\d[a-z]+\d{3,}[a-z]*)\s*$", "", value)
+    # Strip trailing build/version stamps: "v11" (with v prefix) and bare "11" (no v prefix)
+    # left at the end of a title. The leading alternative matches a word boundary (space before
+    # the version, e.g. "Nivalis Nights v11") or a letter directly before the digits
+    # (e.g. "ZetaQuestAdventure10"). Limited to 2-4 digits so 8-digit date stamps
+    # (e.g. "Neon Racer Collection Racing Series 20260916") are not stripped. Single-digit
+    # stamps ("Game v1", "Toast.1") and non-pure-digit codes ("Galaxy Realms 7x9b") are kept.
+    value = re.sub(r"(?:(?<=[a-zA-Z])|\b)(?:v)?\d{2,4}\s*$", "", value)
+    # Strip any remaining bare digits glued directly to a letter (any length), e.g.
+    # "FarmToTable10122" -> "Farm To Table". This catches longer digit runs that the
+    # 2-4 digit limit above skips.
     value = re.sub(r"(?<=[a-zA-Z])\d{2,}\s*$", "", value)
     return re.sub(r"\s+", " ", value).strip(" -_")
 

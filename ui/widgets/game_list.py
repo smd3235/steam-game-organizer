@@ -79,24 +79,49 @@ class GameList(ctk.CTkFrame):
         q = getattr(self, "query_text", "").casefold()
         mode = getattr(self, "filter_mode", "All")
         items = [a for a in self.all_items if not q or q in a.display_name.casefold() or q in a.normalized_title.casefold() or q in a.path.name.casefold()]
+        def decided(a):
+            return bool(a.decision.accepted or a.decision.skipped)
         if mode == "Verified":
             items = [a for a in items if a.steam.found]
         elif mode == "Needs Review":
-            items = [a for a in items if not a.steam.found and not a.decision.skipped]
+            items = [a for a in items if not a.decision.accepted and not a.decision.skipped and not a.steam.found]
         elif mode == "New Only":
             items = [a for a in items if not a.decision.accepted and not a.decision.skipped]
+        elif mode == "Accepted":
+            items = [a for a in items if a.decision.accepted]
+        elif mode == "Skipped":
+            items = [a for a in items if a.decision.skipped]
         elif mode == "Artwork":
-            items = [a for a in items if a.artwork.present()]
+            items = [a for a in items if a.artwork.present() and not decided(a)]
+        else:
+            # "All" shows the review queue: archives that still need a decision. Accepted and skipped games
+            # leave the list so accepting a game moves cleanly to the next one instead of lingering in the queue.
+            items = [a for a in items if not decided(a)]
         self.visible_items = items
-        for c in self.cards:
-            c.destroy()
-        self.cards = []
-        self.count.configure(text=f"{len(items)} / {len(self.all_items)}")
+        # Reuse existing cards instead of destroying and recreating every one on each
+        # filter pass. Destroying all cards and rebuilding them on every accept is what
+        # made the review screen thrash (resize every panel) and freeze: each card
+        # teardown/creation triggers a layout pass, and doing it for the whole queue on
+        # every single accept stalls the UI thread. Reusing cards keeps the layout
+        # stable and the accept flow cheap.
+        by_key = {c.archive.identity_key: c for c in self.cards}
+        keep = []
         for a in items:
-            c = GameCard(self.inner, a, self.on_select, selected=(a in self.selected_archives))
-            c.pack(fill="x", pady=(0, 7))
-            self.cards.append(c)
-            self.bind_scroll(c)
+            card = by_key.get(a.identity_key)
+            if card is None:
+                card = GameCard(self.inner, a, self.on_select, selected=(a in self.selected_archives))
+                self.bind_scroll(card)
+            else:
+                card.archive = a
+                card.select(a in self.selected_archives)
+                card.update_status()
+            card.pack(fill="x", pady=(0, 7))
+            keep.append(card)
+        for c in self.cards:
+            if c not in keep:
+                c.destroy()
+        self.cards = keep
+        self.count.configure(text=f"{len(items)} / {len(self.all_items)}")
         self.inner.update_idletasks()
         self._content_configure()
         if reset:
@@ -108,12 +133,25 @@ class GameList(ctk.CTkFrame):
         self.apply_filter(reset=True)
 
     def select_archive(self, a):
-        if a in self.selected_archives:
-            self.selected_archives.remove(a)
-        else:
-            self.selected_archives.add(a)
-        for c in self.cards:
-            c.select(c.archive in self.selected_archives)
+        """Select exactly one archive, replacing any previous selection.
+
+        Only the previously selected card and the newly selected one are repainted —
+        every other card is left untouched. The old version iterated all cards and
+        called select() (which recurses through every child widget) on each one,
+        causing a full-list repaint on every card click.
+        """
+        prev = next(iter(self.selected_archives)) if self.selected_archives else None
+        self.selected_archives = {a}
+        if prev is not None and prev is not a:
+            for c in self.cards:
+                if c.archive is prev:
+                    c.select(False)
+                    break
+        if a is not None:
+            for c in self.cards:
+                if c.archive is a:
+                    c.select(True)
+                    break
 
     def refresh(self):
         # While a run is streaming into the queue, stay parked on the newest card instead of holding the
@@ -125,6 +163,31 @@ class GameList(ctk.CTkFrame):
         y = self.canvas.yview()[0] if self.canvas.winfo_exists() else 0
         self.apply_filter(reset=False)
         self.canvas.yview_moveto(min(y, 1.0))
+
+    def remove_archive(self, a):
+        """Remove a single archive card from the visible list without touching any other card.
+
+        Used after accepting/skipping a game so the just-decided archive leaves the "All" view
+        without repacking every remaining card. Repacking all cards triggers a full layout
+        recalculation that makes every UI widget resize on every accept — the "screen goes crazy
+        flashing" bug. Destroying just this one card keeps the rest of the layout stable.
+        """
+        for i, c in enumerate(self.cards):
+            if c.archive is a:
+                c.destroy()
+                self.cards.pop(i)
+                break
+        self.visible_items = [item for item in self.visible_items if item.identity_key != a.identity_key]
+        self.count.configure(text=f"{len(self.visible_items)} / {len(self.all_items)}")
+        self.inner.update_idletasks()
+        self._content_configure()
+
+    def card_for_archive(self, a):
+        """Return the GameCard widget for archive ``a``, or None if not visible."""
+        for c in self.cards:
+            if c.archive is a:
+                return c
+        return None
 
 
 

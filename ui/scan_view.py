@@ -140,10 +140,11 @@ class ScanView(ctk.CTkFrame):
         opts_row.grid(row=3, column=0, columnspan=3, sticky="ew", padx=14, pady=(0, 10))
         self.convert_var = ctk.BooleanVar(value=self.config.convert_archives if self.config else False)
         self.convert_var.trace_add("write", self._on_convert_change)
-        self.convert_cb = CTkCheckBox(opts_row, text="Convert ZIP/RAR to 7z", variable=self.convert_var,
-                                      fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
-                                      font=("TkDefaultFont", 16))
-        self.convert_cb.grid(row=0, column=0, sticky="w", padx=(0, 16))
+        self.unlock_var = self.convert_var  # single toggle controls both Convert & Unlock ZIP
+        self.convert_unlock_cb = CTkCheckBox(opts_row, text="Convert & Unlock ZIP", variable=self.convert_var,
+                                             fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
+                                             font=("TkDefaultFont", 16))
+        self.convert_unlock_cb.grid(row=0, column=0, sticky="w", padx=(0, 16))
         self.preview_var = ctk.BooleanVar(value=False)
         self.preview_cb = CTkCheckBox(opts_row, text="Preview Only", variable=self.preview_var,
                                       fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
@@ -154,11 +155,6 @@ class ScanView(ctk.CTkFrame):
                                   fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
                                   font=("TkDefaultFont", 16))
         self.art_cb.grid(row=0, column=2, sticky="w")
-        self.unlock_var = ctk.BooleanVar(value=False)
-        self.unlock_cb = CTkCheckBox(opts_row, text="Unlock ZIP (remove password)", variable=self.unlock_var,
-                                     fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
-                                     font=("TkDefaultFont", 16))
-        self.unlock_cb.grid(row=0, column=3, sticky="w", padx=(16, 0))
 
         # API key (optional, for SteamGridDB artwork)
         api_row = CTkFrame(cfg, fg_color=PANEL)
@@ -288,7 +284,11 @@ class ScanView(ctk.CTkFrame):
     # ------------------------------------------------------------------ behaviour
 
     def _on_convert_change(self, *_args):
-        """Called when the Convert Archives checkbox changes."""
+        """Called when the Convert & Unlock ZIP toggle changes — both flags stay in sync.
+
+        convert_var and unlock_var reference the same BooleanVar, so flipping this one
+        toggle sets both the archive-conversion and ZIP-unlock flags together.
+        """
         if self.controller:
             try:
                 self.controller.services.archive.convert_archives = bool(self.convert_var.get())
@@ -439,37 +439,49 @@ class ScanView(ctk.CTkFrame):
                 appid = getattr(a.steam, "appid", None) if getattr(a.steam, None) else None
                 self._unmatched_archives.append((name, appid))
 
-        # Update stats with final numbers
-        self.stats_archives.configure(text=f"Archives found: {total}")
-        self.stats_matched.configure(text=f"Steam matched: {matched}")
-        self.stats_unmatched.configure(text=f"No match: {total - matched}")
-        if total > 0:
-            rate = int((matched / total) * 100)
-            self.stats_match_rate.configure(text=f"Match rate: {rate}%")
+        # Update stats with final numbers. Wrap the widget updates so a single bad
+        # widget update (e.g. a Tk option passed as None) can't fail verification
+        # completion and leave the user stuck on Scan — scan_done already calls
+        # show("review") as a safety net if verification_done raises.
+        try:
+            self.stats_archives.configure(text=f"Archives found: {total}")
+            self.stats_matched.configure(text=f"Steam matched: {matched}")
+            self.stats_unmatched.configure(text=f"No match: {total - matched}")
+            if total > 0:
+                rate = int((matched / total) * 100)
+                self.stats_match_rate.configure(text=f"Match rate: {rate}%")
 
-        # Show unmatched list if there are any
-        if self._unmatched_archives:
-            self._unmatched_list.configure(state="normal")
-            self._unmatched_list.delete("1.0", "end")
-            for name, appid in self._unmatched_archives:
-                label = f"{name}"
-                if appid:
-                    label += f"  (AppID: {appid})"
-                self._unmatched_list.insert("end", label + "\n")
-            self._unmatched_list.configure(state="disabled")
-            self._unmatched_frame.grid()
+            # Show unmatched list if there are any
+            if self._unmatched_archives:
+                self._unmatched_list.configure(state="normal")
+                self._unmatched_list.delete("1.0", "end")
+                for name, appid in self._unmatched_archives:
+                    label = f"{name}"
+                    if appid:
+                        label += f"  (AppID: {appid})"
+                    self._unmatched_list.insert("end", label + "\n")
+                self._unmatched_list.configure(state="disabled")
+                self._unmatched_frame.grid()
 
-        # Update category count
-        categories = set()
-        for a in archives:
-            cat = getattr(a.decision, "category", None) or getattr(a, "category", None)
-            if cat:
-                categories.add(cat)
-        self.stats_category_count.configure(text=f"Categories: {len(categories)}")
+            # Update category count
+            categories = set()
+            for a in archives:
+                cat = getattr(a.decision, "category", None) or getattr(a, "category", None)
+                if cat:
+                    categories.add(cat)
+            self.stats_category_count.configure(text=f"Categories: {len(categories)}")
+        except Exception as exc:
+            self.logger.warning("UI", f"verification_done stats update failed: {type(exc).__name__} {str(exc)[:200]}")
 
         # Auto-advance to Review
-        self.current.configure(text=f"Verification complete — {total} archive(s)", text_color=GREEN)
-        self._feed(f"Verification complete — {matched} of {total} matched on Steam", tag="good")
+        try:
+            self.current.configure(text=f"Verification complete — {total} archive(s)", text_color=GREEN)
+        except Exception:
+            pass
+        try:
+            self._feed(f"Verification complete — {matched} of {total} matched on Steam", tag="good")
+        except Exception:
+            pass
         try:
             self.progress.set(1.0)
         except tk.TclError:

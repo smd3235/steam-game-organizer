@@ -23,6 +23,7 @@ class TestContentTags(unittest.TestCase):
         ("Some Game NODVD", "Some Game"),
         ("Some Game NO-DVD", "Some Game"),
         ("Some Game FIX", "Some Game"),
+        ("Some Game FIXED", "Some Game"),
         ("Some Game STANDALONE", "Some Game"),
         ("Some Game ONLY", "Some Game"),
         ("Deep Vault UNCUT.zip", "Deep Vault"),

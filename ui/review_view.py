@@ -11,9 +11,9 @@ import customtkinter as ctk
 import webbrowser
 from tkinter import messagebox
 
-from .custom_theme import CTkFrame, CTkLabel, CTkButton, CTkEntry, CTkComboBox, panel
+from .custom_theme import CTkFrame, CTkLabel, CTkButton, CTkEntry, CTkComboBox, CTkScrollbar, panel
 from .theme import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ENTRY_BG, BORDER, GREEN, ORANGE, human_size
-from core.constants import DEFAULT_CATEGORIES
+from core.constants import DEFAULT_CATEGORIES, SUPPLEMENTAL_CATEGORIES
 from ui.widgets.game_list import GameList
 from ui.widgets.metadata_panel import MetadataPanel
 from ui.widgets.category_evidence_panel import CategoryEvidencePanel
@@ -43,6 +43,12 @@ class ReviewView(ctk.CTkFrame):
         self.search_var = ctk.StringVar()
         self.filter_var = ctk.StringVar(value="All")
         self.mode_var = ctk.StringVar(value="New Only")
+        # Cache of the category dropdown values so select() does not rebuild the whole
+        # CustomTkinter OptionMenu on every card click — that was the "entire UI refreshes
+        # when you click anything" loop: configure(values=...) recreates the dropdown,
+        # which can reset its selection and fire _category_changed → game_list.refresh()
+        # → all cards rebuilt → re-bound clicks → repeat.
+        self._last_cats: tuple = ()
         # Column widths: left panel (games list) takes ~35%, right panel (details) takes ~65%.
         # minsize keeps both panels usable at narrow window sizes.
         self.columnconfigure(0, weight=1)
@@ -120,38 +126,67 @@ class ReviewView(ctk.CTkFrame):
         self.game_list = GameList(list_container, on_select=self.select)
         self.game_list.pack(fill="both", expand=True, padx=6, pady=6)
 
-        # Right: detail panel
+        # Right: detail panel — scrollable so tall metadata (long descriptions, many genres/tags,
+        # alternative matches, artwork) never gets cut off at the bottom of the window.
         detail_frame = CTkFrame(body, fg_color=BG)
         detail_frame.grid(row=0, column=1, sticky="nsew", padx=(4, 8), pady=(0, 8))
-        detail_frame.rowconfigure(2, weight=1)
+        detail_frame.rowconfigure(0, weight=1)
         detail_frame.columnconfigure(0, weight=1)
 
-        self.subtitle = CTkLabel(detail_frame, text="Select a game to review it.", fg_color=BG, text_color=MUTED,
+        # Canvas + scrollbar for the detail content.
+        self.detail_canvas = ctk.CTkCanvas(detail_frame, highlightthickness=0, bg=BG)
+        detail_scroll = CTkScrollbar(detail_frame, orientation="vertical", command=self.detail_canvas.yview)
+        self.detail_canvas.configure(yscrollcommand=detail_scroll.set)
+        self.detail_canvas.grid(row=0, column=0, sticky="nsew")
+        detail_scroll.grid(row=0, column=1, sticky="ns")
+
+        # Inner frame that holds all detail content; the canvas scrolls it.
+        self.detail_inner = CTkFrame(self.detail_canvas, fg_color=BG)
+        detail_inner_win = self.detail_canvas.create_window((0, 0), window=self.detail_inner, anchor="nw")
+
+        def _on_inner_configure(_event=None):
+            self.detail_canvas.configure(scrollregion=self.detail_canvas.bbox("all"))
+
+        def _on_canvas_configure(event):
+            self.detail_canvas.itemconfigure(detail_inner_win, width=max(1, event.width))
+
+        self.detail_inner.bind("<Configure>", _on_inner_configure)
+        self.detail_canvas.bind("<Configure>", _on_canvas_configure)
+
+        # Mousewheel scrolling over the detail pane.
+        def _detail_wheel(event):
+            self.detail_canvas.yview_scroll(int(-(event.delta / 120)), "units")
+            return "break"
+
+        self.detail_canvas.bind("<MouseWheel>", _detail_wheel)
+        self.detail_inner.bind("<MouseWheel>", _detail_wheel)
+
+        self.subtitle = CTkLabel(self.detail_inner, text="Select a game to review it.", fg_color=BG, text_color=MUTED,
                                  font=("TkDefaultFont", 16, "bold"), wraplength=1400, justify="left")
         self.subtitle.pack(anchor="w", padx=14, pady=(12, 4))
 
-        self.status_badge = CTkLabel(detail_frame, text="", fg_color=PANEL2, text_color=MUTED,
+        self.status_badge = CTkLabel(self.detail_inner, text="", fg_color=PANEL2, text_color=MUTED,
                                      font=("TkDefaultFont", 16, "bold"), corner_radius=8, padx=10, pady=4)
         self.status_badge.pack(anchor="w", padx=14, pady=(0, 8))
 
-        self.artwork_panel = ArtworkPanel(detail_frame)
-        self.artwork_panel.pack(fill="both", expand=True, padx=14, pady=(0, 8))
+        self.artwork_panel = ArtworkPanel(self.detail_inner)
+        self.artwork_panel.pack(fill="x", padx=14, pady=(0, 8))
 
-        self.meta_panel = MetadataPanel(detail_frame, on_alt_select=self._apply_alt_match)
+        self.meta_panel = MetadataPanel(self.detail_inner, on_alt_select=self._apply_alt_match)
         self.meta_panel.pack(fill="x", padx=14, pady=(0, 8))
         self.meta = self.meta_panel  # backward-compatible alias for tests that read self.view.meta
 
-        self.evidence_panel = CategoryEvidencePanel(detail_frame)
+        self.evidence_panel = CategoryEvidencePanel(self.detail_inner)
         self.evidence_panel.pack(fill="x", padx=14, pady=(0, 12))
 
         # Action bar for the current game
-        actions = CTkFrame(detail_frame, fg_color=BG)
+        actions = CTkFrame(self.detail_inner, fg_color=BG)
         actions.pack(fill="x", padx=14, pady=(0, 12))
         actions.columnconfigure(0, weight=1)
         self.accept_detail_btn = CTkButton(actions, text="Accept", command=self.accept_current, fg_color=GREEN, text_color="#071b12",
             font=("TkDefaultFont", 16, "bold"), height=30, width=90)
         self.accept_detail_btn.grid(row=0, column=0, sticky="w", padx=(0, 6))
-        self.skip_detail_btn = CTkButton(actions, text="Skip", command=self.skip_current, fg_color=ORANGE, text_color="#211705",
+        self.skip_detail_btn = CTkButton(actions, text="Skip", command=self.skip_current, fg_color=ORANGE, text_color="#211505",
             font=("TkDefaultFont", 16, "bold"), height=30, width=80)
         self.skip_detail_btn.grid(row=0, column=1, sticky="w", padx=(0, 6))
         self.wrong_match_detail_btn = CTkButton(actions, text="Wrong Match", command=self.wrong_match_current, fg_color=PANEL2, text_color=TEXT,
@@ -173,7 +208,7 @@ class ReviewView(ctk.CTkFrame):
         self.clear_selection_btn.grid(row=0, column=6, sticky="w", padx=(6, 0))
 
         # Edit row: title + category
-        edit = CTkFrame(detail_frame, fg_color=BG)
+        edit = CTkFrame(self.detail_inner, fg_color=BG)
         edit.pack(fill="x", padx=14, pady=(0, 12))
         CTkLabel(edit, text="TITLE", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 16, "bold")).pack(side="left")
         self.title_entry = CTkEntry(edit, fg_color=ENTRY_BG, text_color=TEXT, border_width=0, corner_radius=6, width=260)
@@ -187,9 +222,9 @@ class ReviewView(ctk.CTkFrame):
             font=("TkDefaultFont", 14), height=28, width=110)
         self.reset_category_btn.pack(side="left", padx=(8, 0))
 
-        self._no_selection = CTkLabel(detail_frame, text="No game selected.", fg_color=BG, text_color=MUTED,
+        self._no_selection = CTkLabel(self.detail_inner, text="No game selected.", fg_color=BG, text_color=MUTED,
                                       font=("TkDefaultFont", 16), justify="center")
-        self._no_selection.pack(expand=True)
+        self._no_selection.pack(anchor="w", padx=14, pady=(12, 4))
         # Escape clears the current selection and returns to the no-selection state.
         self.bind("<Escape>", lambda _e: self.deselect())
         self.bind("<KP_Enter>", lambda _e: self.deselect())
@@ -211,14 +246,15 @@ class ReviewView(ctk.CTkFrame):
         self.selected = self.archives[0] if self.archives else None
         if self.selected is not None:
             self.game_list.select_archive(self.selected)
-            self.select(self.selected)
+            self.select(self.selected, force=True)
         if self.continue_button is not None:
             self.continue_button.configure(state="normal")
         self._refresh_buttons()
         if not self.archives:
             self.subtitle.configure(text="The run is done — verification already ran and nothing new was found.  CONTINUE TO ORGANIZATION when ready.")
             self.status_badge.configure(text="")
-            self._no_selection.pack(expand=True)
+            self._no_selection.pack_forget()
+            self._no_selection.pack(anchor="w", padx=14, pady=(12, 4))
 
     def _update_summary(self):
         total = len(self.archives)
@@ -256,8 +292,16 @@ class ReviewView(ctk.CTkFrame):
 
     # ------------------------------------------------------------------ selection
 
-    def select(self, archive):
-        """Show the chosen archive's metadata in the detail pane."""
+    def select(self, archive, force=False):
+        """Show the chosen archive's metadata in the detail pane.
+
+        When the same archive is already selected and no data changed (a plain card click),
+        skip the full detail repaint so the screen doesn't flash on every click. Callers
+        that mutate the archive's data in place (_apply_alt_match, wrong_match_current,
+        research_current) pass force=True so the changed data is reflected.
+        """
+        if not force and self.selected is not None and archive is self.selected:
+            return
         self.selected = archive
         self.game_list.select_archive(archive)
         self._no_selection.pack_forget()
@@ -310,10 +354,29 @@ class ReviewView(ctk.CTkFrame):
         user_title = getattr(archive, "user_title", "") or ""
         self.title_entry.insert(0, user_title or title)
         self.title_entry.configure(state="normal")
-        cats = ["Unsorted"] + [c for c in DEFAULT_CATEGORIES if c and c != "Unsorted"]
-        self.category_combo.configure(values=cats)
+        # Category dropdown offers every known category: the built-in defaults, the supplemental set, and any
+        # category already used on an archive in this queue. Rebuild the dropdown only when the set of known
+        # categories actually changed — configure(values=...) recreates the CustomTkinter OptionMenu, which on
+        # every card click was the "entire UI refreshes when you click anything" loop.
+        known = set(DEFAULT_CATEGORIES) | set(SUPPLEMENTAL_CATEGORIES)
+        for a in self.archives:
+            cat = getattr(getattr(a, "decision", None), "category", None) or ""
+            if cat:
+                known.add(cat)
+        cats = tuple(["Unsorted"] + sorted(c for c in known if c and c != "Unsorted"))
+        if cats != self._last_cats:
+            self.category_combo.configure(values=cats)
+            self._last_cats = cats
         if decision:
-            self.category_combo.set(decision.category or "Unsorted")
+            wanted = decision.category or "Unsorted"
+            if self.category_combo.get() != wanted:
+                self.category_combo.set(wanted)
+
+        # Scroll to the top so the new game's content starts at the top of the pane,
+        # not scrolled down from a previous game's taller content.
+        self.detail_canvas.yview_moveto(0)
+        self.detail_inner.update_idletasks()
+        self.detail_canvas.configure(scrollregion=self.detail_canvas.bbox("all"))
 
         self._refresh_buttons()
 
@@ -323,10 +386,19 @@ class ReviewView(ctk.CTkFrame):
             return
         new_cat = self.category_combo.get()
         d = self.selected.decision
+        if d.category == new_cat:
+            # The dropdown was repopulated or reset to the value it already held — no real change,
+            # so skip the list refresh that would otherwise rebuild every card on a mere select().
+            return
         d.category = new_cat
         d.changed_from_suggestion = True
         self.logger.info("REVIEW", f"CATEGORY_CHANGED identity=[{self.selected.identity_key}] category=[{new_cat}]")
-        self.game_list.refresh()
+        # Update only the changed card's status instead of repacking every card. refresh() would
+        # call apply_filter() which packs all cards and triggers a full layout recalculation that
+        # resizes every widget on the screen — the same "everything resizes on accept" bug.
+        card = self.game_list.card_for_archive(self.selected)
+        if card is not None:
+            card.update_status()
         self._update_summary()
         self._refresh_buttons()
 
@@ -337,12 +409,16 @@ class ReviewView(ctk.CTkFrame):
         suggested = getattr(self.selected.decision, "suggested_category", None) or getattr(self.selected.decision, "category", None)
         if not suggested:
             return
-        self.category_combo.set(suggested)
         d = self.selected.decision
+        if d.category == suggested and not d.changed_from_suggestion:
+            return
+        self.category_combo.set(suggested)
         d.category = suggested
         d.changed_from_suggestion = False
         self.logger.info("REVIEW", f"CATEGORY_RESET identity=[{self.selected.identity_key}] category=[{suggested}]")
-        self.game_list.refresh()
+        card = self.game_list.card_for_archive(self.selected)
+        if card is not None:
+            card.update_status()
         self._update_summary()
         self._refresh_buttons()
 
@@ -369,17 +445,22 @@ class ReviewView(ctk.CTkFrame):
         steam.asset_urls = {}
         self.logger.info("REVIEW", f"ALT_MATCH_APPLIED identity=[{self.selected.identity_key}] appid={steam.appid} name=[{steam.name}] score={steam.score:.3f}")
         # Refresh the detail pane so the new match info shows
-        self.select(self.selected)
+        self.select(self.selected, force=True)
 
     def deselect(self):
         """Clear the current selection and return to the no-selection state."""
         if not self.selected:
             return
-        archive = self.selected
         self.selected = None
-        # Toggling the same archive off removes it from the game list selection.
-        self.game_list.select_archive(archive)
-        self._no_selection.pack(expand=True)
+        # Clear the selection set directly instead of toggling through select_archive(): toggling could
+        # remove a card the user still expects selected or leave a stale highlight behind.
+        self.game_list.selected_archives = set()
+        for c in self.game_list.cards:
+            c.select(False)
+        # Reset scroll to top before showing the no-selection placeholder.
+        self.detail_canvas.yview_moveto(0)
+        self._no_selection.pack_forget()
+        self._no_selection.pack(anchor="w", padx=14, pady=(12, 4))
         self.subtitle.configure(text="No game selected.", text_color=MUTED)
         self.status_badge.configure(text="")
         self.artwork_panel.show(None)
@@ -444,9 +525,9 @@ class ReviewView(ctk.CTkFrame):
         self.logger.info("REVIEW", f"WRONG_MATCH identity=[{a.identity_key}] title=[{a.display_name}] — cleared Steam match, re-verifying")
         controller = getattr(self, "controller", None)
         if controller is not None and hasattr(controller, "verify_one"):
-            controller.verify_one(a, a.normalized_title, lambda result: self.select(result))
+            controller.verify_one(a, a.normalized_title, lambda result: self.select(result, force=True))
         self._refresh_buttons()
-        self.select(a)
+        self.select(a, force=True)
 
     def open_steam_page(self):
         """Open the matched game's Steam store page in the default browser."""
@@ -468,9 +549,8 @@ class ReviewView(ctk.CTkFrame):
             term = self.selected.normalized_title
         controller = getattr(self, "controller", None)
         if controller is not None and hasattr(controller, "verify_one"):
-            controller.verify_one(self.selected, term, lambda result: self.select(result))
+            controller.verify_one(self.selected, term, lambda result: self.select(result, force=True))
         self._refresh_buttons()
-        self.select(self.selected)
 
     def _save_title(self):
         """Persist the user's title edit back to the selected archive."""
@@ -481,8 +561,18 @@ class ReviewView(ctk.CTkFrame):
         self.logger.info("REVIEW", f"TITLE_EDITED identity=[{self.selected.identity_key}] title=[{new_title}]")
 
     def _commit_and_advance(self):
-        """Persist the current decision, refresh the list, and move to the next unreviewed game."""
-        self.game_list.refresh()
+        """Persist the current decision, move to the next unreviewed game, then remove just the
+        decided archive from the list.
+
+        The detail pane is repainted for the next game first, then only the just-decided archive
+        card is destroyed (via remove_archive) so the just-accepted archive leaves the "All" view.
+        Crucially we do NOT call game_list.refresh() here: refresh() repacks every remaining card
+        via apply_filter() and then calls update_idletasks() + _content_configure(), which triggers
+        a full Tk layout recalculation and makes every widget on the screen resize on every accept
+        — the "screen goes crazy flashing" bug. Removing one card keeps the rest of the layout
+        stable and the accept flow cheap.
+        """
+        accepted = self.selected
         nxt = self._next_unreviewed()
         if nxt is not None:
             self.select(nxt)
@@ -490,12 +580,12 @@ class ReviewView(ctk.CTkFrame):
             self.selected = None
             self.subtitle.configure(text="All games reviewed.", text_color=TEXT)
             self.status_badge.configure(text="")
-            self._no_selection.pack(expand=True)
+            self._no_selection.pack_forget()
+            self._no_selection.pack(anchor="w", padx=14, pady=(12, 4))
+        if accepted is not None:
+            self.game_list.remove_archive(accepted)
         self._update_summary()
         self._refresh_buttons()
-        # Auto-advance to Organize when every archive is decided AND every accepted archive
-        # has a Steam match. If any accepted archive lacks a match, keep the user on Review
-        # so they can fix it before organizing.
         self._try_auto_advance()
 
     def _try_auto_advance(self):

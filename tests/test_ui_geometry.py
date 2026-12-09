@@ -702,7 +702,7 @@ class TestUiGeometry(unittest.TestCase):
                     walk(child)
 
             walk(scan)
-            self.assertIn("Convert ZIP/RAR to 7z", found, "the conversion toggle is missing from the panel")
+            self.assertIn("Convert & Unlock ZIP", found, "the combined conversion & unlock toggle is missing from the panel")
         finally:
             close_root(root)
 

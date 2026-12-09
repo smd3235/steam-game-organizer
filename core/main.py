@@ -8,7 +8,8 @@
 from pathlib import Path
 import argparse
 import ctypes
-from core.constants import APP_NAME
+import sys
+from core.constants import APP_NAME, ENTRY_POINT
 from core.config import AppConfig
 from core.logger import AppLogger
 from core.state import StateStore
@@ -85,6 +86,59 @@ def main():
     logger_kwargs = {"console": True} if headless else {}
     logger = AppLogger(config.log_file, **logger_kwargs)
     logger.install_excepthook()
+    # Ensure the steamgameorganizer:// protocol handler is registered so the
+    # catalog's Extract/Open/Play buttons work on this PC. Registration is
+    # per-user (HKCU\Software\Classes), needs no elevation, and only writes the
+    # command that opens this app with --uri "%1"; path validation happens when
+    # a link is handled, so registering here is safe even when settings.json was
+    # copied from another PC. Runs before any early return so it covers URI
+    # handler mode (--uri) as well as GUI mode. Setup mode registers the handler
+    # itself via SetupService, so this is a no-op there.
+    # The registration logic is inlined here (winreg directly) rather than
+    # importing tools.install_protocol_handler, because the frozen bundle ships
+    # tools/ as data without a package __init__ and python313._pth replaces the
+    # search path entirely — the import would fail and be silently swallowed.
+    if not args.setup and (not headless or args.uri is not None):
+        try:
+            import winreg
+            REGISTRY_ROOT = r"Software\Classes"
+            SCHEME = "steamgameorganizer"
+            APP_LABEL = APP_NAME
+            key_path = REGISTRY_ROOT + "\\" + SCHEME
+            command_path = key_path + r"\shell\open\command"
+            # Build the command. Frozen: the interpreter IS the entry point. Source: both appear.
+            if getattr(sys, "frozen", False):
+                command = f'"{sys.executable}" --uri "%1"'
+            else:
+                python = str(Path(sys.executable).with_name("pythonw.exe"))
+                if not Path(python).is_file():
+                    python = sys.executable
+                command = f'"{python}" "{root_path / ENTRY_POINT}" --uri "%1"'
+            # Read what's currently registered, if anything.
+            existing = None
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, command_path) as key:
+                    existing = str(winreg.QueryValueEx(key, None)[0])
+            except OSError:
+                pass
+            if existing != command:
+                with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+                    winreg.SetValueEx(key, None, 0, winreg.REG_SZ, f"URL:{APP_LABEL}")
+                    winreg.SetValueEx(key, "URL Protocol", 0, winreg.REG_SZ, "")
+                with winreg.CreateKey(winreg.HKEY_CURRENT_USER, command_path) as key:
+                    winreg.SetValueEx(key, None, 0, winreg.REG_SZ, command)
+                # Read back to verify.
+                try:
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, command_path) as key:
+                        read_back = str(winreg.QueryValueEx(key, None)[0])
+                    if read_back != command:
+                        logger.warning("SETUP", f"HANDLER_REGISTER_READBACK_MISMATCH wrote={command!r} read={read_back!r}")
+                except OSError as exc:
+                    logger.warning("SETUP", f"HANDLER_REGISTER_READBACK_FAILED error={type(exc).__name__}")
+        except Exception as exc:
+            # Registration failed (e.g. registry locked); the setup wizard can
+            # still be opened manually from the catalog's banner or --setup.
+            logger.warning("SETUP", f"HANDLER_REGISTER_FAILED error={type(exc).__name__}")
     if args.diagnostics:
         print(Diagnostics(config, StateStore(), logger).report())
         return 0
@@ -125,7 +179,7 @@ def main():
         try:
             from services.catalog_service import CatalogService
 
-            CatalogService(logger, extract_folders=config.extract_folders).generate(config.library_root)
+            CatalogService(logger, extract_folders=config.extract_folders).generate(config.library_root, app_folder=str(root_path))
         except Exception as exc:
             logger.warning("SETUP", f"CATALOG_REGEN_FAILED error={type(exc).__name__}: {exc}")
     try:

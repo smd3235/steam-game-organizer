@@ -93,3 +93,10 @@ class TestVersionSuffixStripping(unittest.TestCase):
         # variant (the versioned filename) and the Steam store returned nothing. The clean title is appid 2756770.
         self.assertEqual(normalize_name("Tavern-Manager-Simulator-v1-5-4"), "Tavern-Manager-Simulator")
         self.assertEqual(normalize_name("Some-Game-v2-0-1"), "Some-Game")
+
+    def test_a_dot_attached_version_with_v_is_stripped(self):
+        # Reproduces a real miss from the log: "Nivalis.Nights.v11" normalized to "Nivalis Nights v"
+        # because the trailing "v" was left behind after the digits were stripped. The clean title is
+        # AppID 1488490 (Nivalis Nights on Steam).
+        self.assertEqual(normalize_name("Nivalis.Nights.v11"), "Nivalis Nights")
+        self.assertEqual(normalize_name("Nivalis.Nights.11"), "Nivalis Nights")

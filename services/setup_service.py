@@ -24,15 +24,37 @@ from services.extract_service import ExtractService
 
 
 def _default_register(python, entry):
-    from tools.install_protocol_handler import install_windows
+    """Register the steamgameorganizer:// protocol handler in HKCU (no elevation needed).
 
-    install_windows(python, entry)
+    Inlined here (winreg directly) rather than importing tools.install_protocol_handler,
+    because the frozen bundle ships tools/ as data without a package __init__ and
+    python313._pth replaces the search path entirely — that import would fail.
+    """
+    import winreg
+    SCHEME = "steamgameorganizer"
+    APP_LABEL = "Steam Game Organizer"
+    key_path = "Software\\Classes\\" + SCHEME
+    command_path = key_path + "\\shell\\open\\command"
+    command = '"' + python + '" --uri "%1"'
+    try:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+            winreg.SetValueEx(key, None, 0, winreg.REG_SZ, "URL:" + APP_LABEL)
+            winreg.SetValueEx(key, "URL Protocol", 0, winreg.REG_SZ, "")
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, command_path) as key:
+            winreg.SetValueEx(key, None, 0, winreg.REG_SZ, command)
+    except OSError as exc:
+        raise OSError("protocol handler registration failed: " + str(exc)) from exc
 
 
 def _default_registered():
-    from tools.install_protocol_handler import _registered_command
-
-    return _registered_command()
+    """Return the currently registered command for steamgameorganizer://, or None."""
+    import winreg
+    command_path = r"Software\Classes\steamgameorganizer\shell\open\command"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, command_path) as key:
+            return str(winreg.QueryValueEx(key, None)[0])
+    except OSError:
+        return None
 
 
 def _library_has_games(root):

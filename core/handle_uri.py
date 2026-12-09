@@ -7,7 +7,7 @@
 
 import subprocess
 import threading
-from core.constants import APP_NAME
+from core.constants import APP_NAME, ENTRY_POINT
 from core.constants import NO_WINDOW
 from core.handle_batch_uri import _handle_batch_uri
 from core.handle_multi_uri import _handle_multi_uri
@@ -19,6 +19,16 @@ from steam_game_organizer import _handle_open_extracted_uri
 from steam_game_organizer import _handle_play_uri
 from steam_game_organizer import _open_setup
 from steam_game_organizer import build_name_map
+
+
+def _app_folder() -> str:
+    """The folder containing the app entry point, computed like core/main.py does."""
+    from pathlib import Path
+    exe_dir = Path(__file__).resolve().parent
+    for candidate in [exe_dir] + list(exe_dir.parents):
+        if (candidate / ENTRY_POINT).is_file():
+            return str(candidate)
+    return str(exe_dir)
 
 
 def _handle_uri(uri, config, logger):
@@ -63,7 +73,7 @@ def _handle_uri(uri, config, logger):
                     from services.catalog_service import CatalogService
 
                     svc = CatalogService(logger, extract_folders=config.extract_folders)
-                    svc.generate(config.library_root)
+                    svc.generate(config.library_root, app_folder=_app_folder())
                 except Exception as exc:
                     logger.warning("SETUP", f"CATALOG_REGEN_FAILED error={type(exc).__name__}: {exc}")
             return result
@@ -75,7 +85,7 @@ def _handle_uri(uri, config, logger):
 
             try:
                 svc = CatalogService(logger, extract_folders=config.extract_folders)
-                svc.generate(config.library_root)
+                svc.generate(config.library_root, app_folder=_app_folder())
                 html = config.library_root / CatalogService.CATALOG_NAME
                 if html.is_file():
                     import os

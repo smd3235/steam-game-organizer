@@ -8,13 +8,22 @@ from pathlib import Path
 
 from app.events import Event
 from core.canonical_category import canonical_category
-from core.constants import ARCHIVE_EXTENSIONS, DEFAULT_ZIP_PASSWORD, LIBRARY_RESERVED_DIRS, suggest_category_with_evidence, UNSORTED_EVIDENCE
+from core.constants import ARCHIVE_EXTENSIONS, DEFAULT_ZIP_PASSWORD, ENTRY_POINT, LIBRARY_RESERVED_DIRS, suggest_category_with_evidence, UNSORTED_EVIDENCE
 from core.exceptions import CancellationError
 from core.models import ScanResult
 from utils.filename_utils import identity_key, normalize_name
 from utils.formatting import human_size
 from utils.treewalk import walk_files
 from core.controller_utils import artwork_present, primary, needs_conversion, primary_size, prune_rolled_back_folder
+
+
+def _app_folder() -> str:
+    """The folder containing the app entry point, computed like core/main.py does."""
+    exe_dir = Path(__file__).resolve().parent
+    for candidate in [exe_dir] + list(exe_dir.parents):
+        if (candidate / ENTRY_POINT).is_file():
+            return str(candidate)
+    return str(exe_dir)
 
 
 class AppController:
@@ -358,7 +367,7 @@ class AppController:
                     # quietly omits a write looks exactly like one that did not need to.
                     phase("catalog_done", "Catalog not generated — Preview Only writes nothing", skipped=True)
                 else:
-                    written = self.services.catalog.generate(root, self.services.organizer.needs_catalog_launcher()) or []
+                    written = self.services.catalog.generate(root, self.services.organizer.needs_catalog_launcher(), app_folder=_app_folder()) or []
                     phase("catalog_done", f"Catalog generated — {len(written)} page(s) written", written=len(written))
             except CancellationError:
                 raise
@@ -523,7 +532,7 @@ class AppController:
             phase("discover_done", f"Found {len(archives)} new archive(s)")
             phase("catalog", "Generating the game catalog")
             try:
-                written = self.services.catalog.generate(root, self.services.organizer.needs_catalog_launcher()) or []
+                written = self.services.catalog.generate(root, self.services.organizer.needs_catalog_launcher(), app_folder=_app_folder()) or []
                 phase("catalog_done", f"Catalog generated — {len(written)} page(s) written", written=len(written))
             except CancellationError:
                 raise
@@ -974,7 +983,7 @@ class AppController:
                 # project's OneDrive folder, each one a completed organize with nothing left to undo.
                 self.logger.error("ORGANIZER", f"ORGANIZE_UNDO_UNAVAILABLE moves={len(journal)} the run completed but cannot be undone")
             try:
-                self.services.catalog.generate(target_root, self.services.organizer.needs_catalog_launcher())
+                self.services.catalog.generate(target_root, self.services.organizer.needs_catalog_launcher(), app_folder=_app_folder())
             except Exception as exc:
                 self.logger.warning("APPLICATION", f"CATALOG_GENERATE_FAILED error={type(exc).__name__}")
             # The games that could not be filed are handed back too. The Done screen counts what a run achieved

@@ -209,6 +209,31 @@ class BatchExtractWindow(ctk.CTkToplevel):
         self._render_all()
         self._start_job()
 
+    def _show_scanning(self):
+        """Show a planning state while the extraction plan is being built on a worker thread."""
+        self.header_count.configure(text="Planning extraction...")
+        self._scanning_iid = self.list.insert(
+            "", "end", values=("Planning...", "", "Scanning the archive", ""), tags=("queued", "detail")
+        )
+
+    def set_plan(self, plan):
+        """Replace the scanning state with the real plan and start extraction.
+
+        Called from a worker thread via root.after() once the name map and plan
+        have been built.
+        """
+        self.scanning = False
+        self.plan = plan
+        # Remove the scanning row if one was shown.
+        if hasattr(self, "_scanning_iid"):
+            try:
+                self.list.delete(self._scanning_iid)
+            except tk.TclError:
+                pass
+            del self._scanning_iid
+        self._render_all()
+        self._start_job()
+
     def _start_job(self):
         self.job = BatchExtractJob(self.plan, self.logger, on_progress=self._on_progress, password=self.password)
         self._refresh_metrics()

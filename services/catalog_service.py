@@ -109,7 +109,7 @@ class CatalogService:
         self._css_cache = None
         self._script_cache = None
 
-    def generate(self, library_root, write_launcher=False):
+    def generate(self, library_root, write_launcher=False, app_folder=""):
         library_root = Path(library_root).expanduser().resolve()
         if not library_root.is_dir():
             return []
@@ -127,7 +127,7 @@ class CatalogService:
         self._remove_previous(library_root)
         path = library_root / self.CATALOG_NAME
         try:
-            path.write_text(self._render(categories, self.extract_folders, library_root), encoding="utf-8")
+            path.write_text(self._render(categories, self.extract_folders, library_root, app_folder), encoding="utf-8")
         except OSError as exc:
             self.logger.warning("CATALOG", f"WRITE_FAILED path=[{path}] error={type(exc).__name__}")
             return []
@@ -466,7 +466,7 @@ class CatalogService:
                 unpacked_at[name] = str(when)
         return unpacked, needs_install, stale, unpacked_at, extracted_paths, launch_targets, setup_done, marker_dirs
 
-    def _render(self, categories, extract_folders=(), library_root=""):
+    def _render(self, categories, extract_folders=(), library_root="", app_folder=""):
         # The destination is a free-text box, not a dropdown, so the configured folders are offered as
         # suggestions only - the datalist - and the box starts on the first of them.
         folders = [str(Path(p).expanduser()) for p in (extract_folders or [])]
@@ -479,6 +479,7 @@ class CatalogService:
         # relative to the page and survive a move by themselves, but a copied folder path and an Extract
         # source are not, so those two are rebuilt from this box.
         root_default = escape(str(library_root)) if library_root else ""
+        app_folder_default = escape(str(app_folder)) if app_folder else ""
         total_games = sum(len(v) for v in categories.values())
         total_art = sum(1 for v in categories.values() for g in v if g["banner"])
         total_bytes = sum(int(g.get("archive_size") or 0) for v in categories.values() for g in v)
@@ -600,7 +601,7 @@ class CatalogService:
 {self._css()}
 </style>
 </head>
-<body>
+<body data-sgo-library="{root_default}" data-sgo-dest="{dest_default}" data-sgo-app="{app_folder_default}">
 <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
 <header class="hero">
   <div class="hero-inner">
@@ -1053,6 +1054,36 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
    var counts=Array.prototype.slice.call(document.querySelectorAll('[data-toc-count]'));
    var tally=document.getElementById('result-count');
    var root;
+   // --- HTML catalog logging: every page load, button click, protocol check, and error
+   // is recorded. Logs survive page reloads in localStorage and are shown in a collapsible
+   // debug panel opened from the footer. A file:// page cannot write to disk, so localStorage
+   // is the durable store; the panel lets the reader copy the log to a terminal or file.
+   var LOG_KEY='sgo-catalog-log', log=[], logMax=500;
+   function logEvent(type,msg,detail){
+     var entry={t:new Date().toISOString(),type:type,msg:String(msg),detail:detail?String(detail):''};
+     log.push(entry);
+     if(log.length>logMax) log=log.slice(log.length-logMax);
+     try{store(LOG_KEY,JSON.stringify(log));}catch(e){}
+     try{console.log('[SGO] '+type+': '+msg+(detail?' | '+detail:''));}catch(e){}
+     if(window.__sgoLogUI) window.__sgoLogUI();
+   }
+   function logLoad(){
+     var ua=navigator.userAgent;
+     logEvent('page','Catalog page loaded','url='+location.href+' ua='+ua);
+     logEvent('page','localStorage available='+!!(function(){try{localStorage.setItem('__sgo_test__','1');localStorage.removeItem('__sgo_test__');return true;}catch(e){return false;}}()));
+     try{var st=store(LOG_KEY); if(st){var arr=JSON.parse(st); logEvent('page','Recovered '+arr.length+' prior log entries from localStorage');}}catch(e){}
+   }
+   function logClick(target,action){
+     var href=target.getAttribute('href')||'';
+     var archive=target.getAttribute('data-archive')||target.getAttribute('data-archive-path')||'';
+     var path=target.getAttribute('data-path')||target.getAttribute('data-open-folder')||'';
+     logEvent('click',action,'href='+href+' archive='+archive+' path='+path);
+   }
+   function logError(where,msg,err){
+     logEvent('error',where+': '+msg,err?String(err):'');
+   }
+   // --- end logging ---
+
    // Protocol handler detection: try to navigate to the scheme; if it fails, show a persistent banner.
    var handlerChecked=false, handlerWorks=null;
    function store(key,value){
@@ -1658,34 +1689,38 @@ extractSelected.addEventListener('click',function(){
     });
    // --- New: Protocol handler detection & status polling ---
    function checkHandler(){
-     if(handlerChecked) return;
-     handlerChecked=true;
-     // Try to navigate to the scheme. If it fails, the browser may show a prompt or do nothing.
-     // We can't reliably detect success synchronously, so we use a timeout heuristic.
-     var testLink=document.createElement('a');
-     testLink.href='steamgameorganizer://ping';
-     testLink.style.display='none';
-     document.body.appendChild(testLink);
-     testLink.click();
-     document.body.removeChild(testLink);
-     // After a short delay, if the page is still here and no navigation occurred,
-     // assume the handler is not registered. This is best-effort.
-     setTimeout(function(){
-       handlerWorks=false;
-       showHandlerBanner();
-     }, 800);
-     // If the handler IS registered, the app will launch and we'll likely navigate away.
-     // If we're still here after 2s, it probably didn't work.
-     setTimeout(function(){
-       if(handlerWorks===null){
-         handlerWorks=false;
-         showHandlerBanner();
-       }
-     }, 2000);
-   }
-   function showHandlerBanner(){
-     if(document.getElementById('handler-banner')) return;
-     var banner=document.createElement('div');
+      if(handlerChecked) return;
+      handlerChecked=true;
+      logEvent('protocol','Checking steamgameorganizer:// handler registration');
+      // Try to navigate to the scheme. If it fails, the browser may show a prompt or do nothing.
+      // We can't reliably detect success synchronously, so we use a timeout heuristic.
+      var testLink=document.createElement('a');
+      testLink.href='steamgameorganizer://ping';
+      testLink.style.display='none';
+      document.body.appendChild(testLink);
+      testLink.click();
+      document.body.removeChild(testLink);
+      // After a short delay, if the page is still here and no navigation occurred,
+      // assume the handler is not registered. This is best-effort.
+      setTimeout(function(){
+        handlerWorks=false;
+        logEvent('protocol','Handler NOT registered — ping navigation did not leave page');
+        showHandlerBanner();
+      }, 800);
+      // If the handler IS registered, the app will launch and we'll likely navigate away.
+      // If we're still here after 2s, it probably didn't work.
+      setTimeout(function(){
+        if(handlerWorks===null){
+          handlerWorks=false;
+          logEvent('protocol','Handler NOT registered — 2s timeout with no navigation');
+          showHandlerBanner();
+        }
+      }, 2000);
+    }
+    function showHandlerBanner(){
+      if(document.getElementById('handler-banner')) return;
+      logEvent('ui','Handler banner shown');
+      var banner=document.createElement('div');
      banner.id='handler-banner';
      banner.style.cssText='position:fixed;top:0;left:0;right:0;background:var(--warn);color:var(--bg);padding:12px 20px;text-align:center;z-index:80;font-size:.85rem;box-shadow:var(--shadow);';
      banner.innerHTML='<strong>Protocol handler not registered.</strong> Extract/Open/Play buttons need the <code>steamgameorganizer://</code> scheme. '
@@ -1704,9 +1739,22 @@ extractSelected.addEventListener('click',function(){
    document.addEventListener('click',function(e){
      var target=e.target.closest('[href^="steamgameorganizer://"]');
      if(target && !handlerChecked){
+       logClick(target,'protocol link clicked');
        checkHandler();
      }
    });
+   // Log every card action button click (Extract, Play, Open, etc.) for debugging.
+   document.addEventListener('click',function(e){
+     var btn=e.target.closest('.btn');
+     if(!btn) return;
+     var kind=btn.className.match(/\b(btn-extract|btn-play|btn-open-extracted|btn-open-installer|btn-folder|btn-steam|btn-setup|btn-reextract)\b/);
+     var action=kind?kind[1]:'btn';
+     var href=btn.getAttribute('href')||'';
+     var archive=btn.getAttribute('data-archive')||btn.getAttribute('data-archive-path')||'';
+     var name=btn.getAttribute('data-name')||'';
+     var text=btn.textContent?btn.textContent.trim():'';
+     logEvent('click',action,'text='+JSON.stringify(text)+' href='+href+' archive='+archive+' name='+name);
+   },true);
    // Status polling during batch runs: re-fetch Game Library.status.js every 5s while a run is active.
    var statusPollTimer=null;
    function startStatusPoll(){
@@ -1785,11 +1833,104 @@ extractSelected.addEventListener('click',function(){
      document.body.appendChild(overlay);
    }
    function hideShortcuts(){
-     var overlay=document.getElementById('shortcuts-overlay');
-     if(overlay) overlay.remove();
-   }
- })();
- """
+      var overlay=document.getElementById('shortcuts-overlay');
+      if(overlay) overlay.remove();
+    }
+    // --- Debug log panel: collapsible, shows every page load, click, protocol check, and error.
+    // Opens from the footer ("Show debug log") and lets the reader copy everything to a terminal.
+    var logPanel=null, logUiBound=false;
+    function showLogPanel(){
+      if(logPanel) return logPanel.style.display='block';
+      var panel=document.createElement('div');
+      panel.id='sgo-log-panel';
+      panel.style.cssText='position:fixed;inset:0;background:rgba(8,11,18,.95);z-index:95;display:flex;flex-direction:column;';
+      panel.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);background:var(--panel);">'
+        + '<h3 style="margin:0;font-size:1rem;">Catalog debug log</h3>'
+        + '<button id="sgo-log-close" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:1.2rem;line-height:1;">×</button>'
+        + '</div>'
+        + '<div style="flex:1;overflow:auto;padding:12px 20px;font-family:monospace;font-size:.72rem;line-height:1.4;color:var(--muted);white-space:pre-wrap;" id="sgo-log-content"></div>'
+        + '<div style="padding:10px 20px;border-top:1px solid var(--line);background:var(--panel-2,#111827);display:flex;gap:8px;justify-content:flex-end;">'
+        + '<button id="sgo-log-copy" style="padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);cursor:pointer;font-size:.75rem;">Copy log</button>'
+        + '<button id="sgo-log-clear" style="padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--muted);cursor:pointer;font-size:.75rem;">Clear</button>'
+        + '</div>';
+      document.body.appendChild(panel);
+      logPanel=panel;
+      document.getElementById('sgo-log-close').addEventListener('click',function(){panel.style.display='none';});
+      document.getElementById('sgo-log-copy').addEventListener('click',function(){
+        var text=log.map(function(e){return e.t+' ['+e.type+'] '+e.msg+(e.detail?' | '+e.detail:'');}).join('\n');
+        try{navigator.clipboard.writeText(text);show('Log copied to clipboard');}catch(e){show('Copy failed — '+String(e));}
+      });
+      document.getElementById('sgo-log-clear').addEventListener('click',function(){log=[];try{store(LOG_KEY,'');}catch(e){}renderLog();});
+      window.__sgoLogUI=renderLog;
+      renderLog();
+      panel.style.display='block';
+    }
+    function renderLog(){
+      if(!logPanel) return;
+      var content=document.getElementById('sgo-log-content');
+      if(!content) return;
+      content.textContent=log.map(function(e){return e.t+' ['+e.type+'] '+e.msg+(e.detail?' | '+e.detail:'');}).join('\n');
+      content.scrollTop=content.scrollHeight;
+    }
+    // Footer debug-log toggle
+    var footer=document.querySelector('footer');
+    if(footer){
+      var toggle=document.createElement('span');
+      toggle.className='foot-note';
+      toggle.style.cssText='margin-left:24px;cursor:pointer;color:var(--accent);text-decoration:underline;';
+      toggle.textContent='Show debug log';
+      toggle.title='View protocol-handler checks, button clicks, and errors logged by this page';
+      toggle.addEventListener('click',showLogPanel);
+      footer.appendChild(toggle);
+    }
+    // Initialize logging on load
+    logLoad();
+    // Settings validation: read the paths embedded in <body> data attributes and log them.
+    // A file:// page cannot check disk existence, so this validates shape and reports what is
+    // configured so the reader can see if the page is looking somewhere else.
+    function checkSettings(){
+      var body=document.body;
+      var library=body.getAttribute('data-sgo-library')||'';
+      var dest=body.getAttribute('data-sgo-dest')||'';
+      var app=body.getAttribute('data-sgo-app')||'';
+      logEvent('settings','Library root='+library);
+      logEvent('settings','Extract dest='+dest);
+      logEvent('settings','App folder='+app);
+      var problems=[];
+      if(!library){problems.push('Game folder not configured');}
+      else if(!/^[a-zA-Z]:[\\\/]|^\\\\\\\/|^\\//.test(library)){problems.push('Game folder does not look like a Windows path: '+library);}
+      if(!dest){problems.push('Extract destination not configured');}
+      else if(!/^[a-zA-Z]:[\\\/]|^\\\\\\\/|^\\//.test(dest)){problems.push('Extract destination does not look like a Windows path: '+dest);}
+      if(!app){problems.push('App folder not configured');}
+      else if(!/^[a-zA-Z]:[\\\/]|^\\\\\\\/|^\\//.test(app)){problems.push('App folder does not look like a Windows path: '+app);}
+      if(problems.length){
+        logEvent('settings','Settings problems: '+problems.join('; '));
+        showSettingsBanner(problems);
+      } else {
+        logEvent('settings','All settings paths configured');
+      }
+    }
+    function showSettingsBanner(problems){
+      if(document.getElementById('settings-banner')) return;
+      var banner=document.createElement('div');
+      banner.id='settings-banner';
+      banner.style.cssText='position:fixed;top:0;left:0;right:0;background:var(--warn);color:var(--bg);padding:10px 20px;text-align:center;z-index:82;font-size:.85rem;box-shadow:var(--shadow);';
+      var html='<strong>Settings not configured.</strong> The catalog is pointing at folders that are not set up. '
+        + problems.map(function(p){return '<div style="margin-top:4px;text-align:left;font-size:.8rem;">'+escapeHtml(p)+'</div>';}).join('')
+        + '<button id="settings-setup-btn" style="margin-left:12px;padding:4px 12px;background:var(--bg);color:var(--warn);border:none;border-radius:4px;cursor:pointer;">Set up on this PC</button>'
+        + '<button id="settings-dismiss" style="margin-left:8px;background:none;border:none;color:var(--bg);cursor:pointer;font-size:1.2rem;line-height:1;">&times;</button>';
+      banner.innerHTML=html;
+      document.body.insertBefore(banner, document.body.firstChild);
+      document.getElementById('settings-setup-btn').addEventListener('click',function(){
+        var setupLink=document.getElementById('setup-link');
+        if(setupLink) setupLink.click();
+      });
+      document.getElementById('settings-dismiss').addEventListener('click',function(){banner.remove();});
+    }
+    function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+    checkSettings();
+  })();
+  """
         return self._script_cache
 
     def _css(self):

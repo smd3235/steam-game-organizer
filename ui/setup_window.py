@@ -19,8 +19,9 @@ import customtkinter as ctk
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog
+import sys
 
-from core.constants import APP_NAME
+from core.constants import APP_NAME, ENTRY_POINT
 from core.uri_actions import SetupRequest
 from services.setup_service import SetupService
 from ui.custom_theme import ACCENT, ACCENT_HI, ACCENT_HOVER, BG, BORDER, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, Theme, CTkFrame, CTkLabel, CTkEntry, CTkButton, CTkTextbox
@@ -81,6 +82,14 @@ class SetupWindow(ctk.CTkToplevel):
         self.refresh_checks()
         self.deiconify()
         self.lift(aboveThis=master)
+        # Register the protocol handler when the wizard opens, not just on save.
+        # The catalog's HTML checks handler registration before launching the app,
+        # so a PC where settings.json was copied from another machine (or where
+        # setup was never completed) has a dead handler until something registers it.
+        # Registering on open means the wizard itself fixes the chicken-and-egg:
+        # once the reader gets setup open (via --setup or the GUI Setup button),
+        # the handler is live and the catalog's Extract/Open/Play buttons work.
+        _register_handler_on_open(self.logger, self.config, self.app_var.get())
 
     # ------------------------------------------------------------------ layout
 
@@ -268,6 +277,56 @@ class SetupWindow(ctk.CTkToplevel):
         except OSError as exc:
             self.logger.warning("SETUP", f"LAUNCH_FAILED entry=[{entry}] error={exc}")
         self.destroy()
+
+
+def _register_handler_on_open(logger, config, app_folder_str):
+    """Register the steamgameorganizer:// protocol handler when the setup wizard opens.
+
+    Registration is per-user (HKCU), needs no elevation, and only writes the command
+    that opens this app with --uri "%1". Path validation happens when a link is
+    handled, so registering on open is safe even when settings.json came from another
+    PC. The catalog's HTML checks handler registration before launching the app, so
+    registering here fixes the chicken-and-egg: once setup is open, the handler is
+    live and Extract/Open/Play buttons work.
+    """
+    try:
+        import winreg
+        REGISTRY_ROOT = r"Software\Classes"
+        SCHEME = "steamgameorganizer"
+        APP_LABEL = APP_NAME
+        key_path = REGISTRY_ROOT + "\\" + SCHEME
+        command_path = key_path + r"\shell\open\command"
+        # Build the command. Frozen: the interpreter IS the entry point. Source: both appear.
+        if getattr(sys, "frozen", False):
+            command = f'"{sys.executable}" --uri "%1"'
+        else:
+            python = str(Path(sys.executable).with_name("pythonw.exe"))
+            if not Path(python).is_file():
+                python = sys.executable
+            app_folder = Path(app_folder_str).expanduser() if app_folder_str else Path(__file__).resolve().parents[1]
+            command = f'"{python}" "{app_folder / ENTRY_POINT}" --uri "%1"'
+        # Read what's currently registered, if anything.
+        existing = None
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, command_path) as key:
+                existing = str(winreg.QueryValueEx(key, None)[0])
+        except OSError:
+            pass
+        if existing != command:
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+                winreg.SetValueEx(key, None, 0, winreg.REG_SZ, f"URL:{APP_LABEL}")
+                winreg.SetValueEx(key, "URL Protocol", 0, winreg.REG_SZ, "")
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, command_path) as key:
+                winreg.SetValueEx(key, None, 0, winreg.REG_SZ, command)
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, command_path) as key:
+                    read_back = str(winreg.QueryValueEx(key, None)[0])
+                if read_back != command:
+                    logger.warning("SETUP", f"HANDLER_REGISTER_READBACK_MISMATCH wrote={command!r} read={read_back!r}")
+            except OSError as exc:
+                logger.warning("SETUP", f"HANDLER_REGISTER_READBACK_FAILED error={type(exc).__name__}")
+    except Exception as exc:
+        logger.warning("SETUP", f"HANDLER_REGISTER_ON_OPEN_FAILED error={type(exc).__name__}")
 
 
 

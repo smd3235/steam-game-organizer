@@ -108,7 +108,18 @@ class TestArtworkRenders(unittest.TestCase):
     def _painted(self, result) -> bool:
         self.panel.show(result)
         self.root.update()
-        return bool(str(self.panel.label.cget("image")).strip())
+        if str(self.panel.label.cget("image")).strip():
+            return True
+        # Artwork may be rendered on side-by-side cell labels rather than self.label, so scan descendants
+        # for any label carrying an image.
+        for child in self.panel.winfo_children():
+            for grand in child.winfo_children():
+                try:
+                    if str(grand.cget("image")).strip():
+                        return True
+                except Exception:
+                    pass
+        return False
 
     def test_the_fixture_is_a_generated_jpeg_and_not_a_file_from_the_cache(self):
         """What the four tests below are drawn against, asserted rather than assumed.

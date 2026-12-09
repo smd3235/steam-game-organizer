@@ -479,6 +479,8 @@ python tools\install_protocol_handler.py
 
 This registers `steamgameorganizer://` under `HKCU\Software\Classes` (per user, no elevation needed). After this, clicking an Extract link in `Game Library.html` hands the request to the desktop app. URI parsing and validation live in [`core/uri_actions.py`](core/uri_actions.py). The handler reads the value back afterwards to confirm the write actually succeeded — it never reports success it didn't verify.
 
+**Auto-registration on launch.** The app also registers the protocol handler automatically whenever it starts (GUI mode or URI handler mode), as long as `--setup` was not used. So even on a PC where `settings.json` was copied from another machine and setup was never run, the first app launch registers the handler and the catalog's Extract buttons start working. The setup wizard also registers the handler when it **opens**, not just on save — fixing the chicken-and-egg where the catalog's "Set up on this PC" button (`steamgameorganizer://setup`) was itself dead because the handler wasn't registered yet.
+
 A command-line fallback shows on the catalog page if the protocol never opened.
 
 ---
@@ -625,6 +627,7 @@ Phases run in order: **Discover → Organize → Catalog → Done**. Undo and Ba
 - **Set up on this PC** → `steamgameorganizer://setup`, carrying the typed game folder and extract destination so the wizard starts on them. A command-line fallback shows if the protocol never opened.
 - **Refresh catalog** → `steamgameorganizer://refresh-catalog`: re-walks the library and rewrites the page so Unpacked badges match what is actually on disk now. Needed because an extraction done outside the app leaves stale badges until regenerated.
 - **run-status banner** shows the last batch run result (`Game Library.status.js`, rewritten by the app after every batch run), summarised as a one-line chip in the rail so it stays visible when scrolled past.
+- **Settings validation banner** → on page load, the catalog reads the library root, extract destination, and app folder from `data-*` attributes embedded in `<body>` and validates their path shape. If any path is missing or malformed (e.g., the library was moved or the page was copied to another PC without re-running setup), a "Settings not configured" banner appears with a "Set up on this PC" button. This tells you at a glance whether the page is pointing at the right folders or whether setup needs re-running.
 
 ### Why this is one HTML file with embedded JS
 
@@ -751,9 +754,11 @@ steam-game-organizer/
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
 | Frozen exe won't start | `runtime/7z.exe` missing from bundle | Rebuild with `python tools\build_frozen.py` — it verifies `runtime/7z.exe` before reporting success |
-| `Extract` links do nothing from browser | Protocol handler not registered | Run `python tools\install_protocol_handler.py` once |
+| `Extract` links do nothing from browser | Protocol handler not registered | App auto-registers `steamgameorganizer://` on launch; setup wizard registers it when it opens. Or run `python tools\install_protocol_handler.py` once |
 | Library path shows as missing | Drive letter changed on this machine | Auto-resolves on next launch; click **Set up on this PC** to re-point |
+| Settings not configured banner on catalog page | Library/extract/app path missing or malformed | Paths embedded in `<body>` data attributes validate on page load; click "Set up on this PC" in the banner to re-run setup |
 | Game badge says "Unpacked" but folder is empty | Badge decided at generation time | Click **Refresh catalog** to re-scan disk |
+| `AttributeError: 'BatchExtractWindow' object has no attribute '_show_scanning'` | Batch window missing methods | Fixed — `_show_scanning()` and `set_plan()` added; rebuild with `python tools\build_frozen.py` |
 | Extract all fills the drive | No skip check before starting | `Extract all` confirms on evidence (count, archive size, destination) before starting |
 | Steam match not found | Archive title doesn't match store data | Override in Review; the app never guesses — it only matches when confident |
 | `runtime/` folder missing after clone | `runtime/` is gitignored | Build it once with `tools\bundle_runtime.py` then `tools\build_frozen.py` |
