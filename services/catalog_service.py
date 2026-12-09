@@ -1058,21 +1058,24 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
    // is recorded. Logs survive page reloads in localStorage and are shown in a collapsible
    // debug panel opened from the footer. A file:// page cannot write to disk, so localStorage
    // is the durable store; the panel lets the reader copy the log to a terminal or file.
-   var LOG_KEY='sgo-catalog-log', log=[], logMax=500;
-   function logEvent(type,msg,detail){
-     var entry={t:new Date().toISOString(),type:type,msg:String(msg),detail:detail?String(detail):''};
-     log.push(entry);
-     if(log.length>logMax) log=log.slice(log.length-logMax);
-     try{store(LOG_KEY,JSON.stringify(log));}catch(e){}
-     try{console.log('[SGO] '+type+': '+msg+(detail?' | '+detail:''));}catch(e){}
-     if(window.__sgoLogUI) window.__sgoLogUI();
-   }
-   function logLoad(){
-     var ua=navigator.userAgent;
-     logEvent('page','Catalog page loaded','url='+location.href+' ua='+ua);
-     logEvent('page','localStorage available='+!!(function(){try{localStorage.setItem('__sgo_test__','1');localStorage.removeItem('__sgo_test__');return true;}catch(e){return false;}}()));
-     try{var st=store(LOG_KEY); if(st){var arr=JSON.parse(st); logEvent('page','Recovered '+arr.length+' prior log entries from localStorage');}}catch(e){}
-   }
+    var LOG_KEY='sgo-catalog-log', log=[], logMax=500;
+    function logStore(key,value){
+      try{if(value===undefined){return window.localStorage.getItem(key);}window.localStorage.setItem(key,value);}catch(e){return null;}
+    }
+    function logEvent(type,msg,detail){
+      var entry={t:new Date().toISOString(),type:type,msg:String(msg),detail:detail?String(detail):''};
+      log.push(entry);
+      if(log.length>logMax) log=log.slice(log.length-logMax);
+      try{logStore(LOG_KEY,JSON.stringify(log));}catch(e){}
+      try{console.log('[SGO] '+type+': '+msg+(detail?' | '+detail:''));}catch(e){}
+      if(window.__sgoLogUI) window.__sgoLogUI();
+    }
+    function logLoad(){
+      var ua=navigator.userAgent;
+      logEvent('page','Catalog page loaded','url='+location.href+' ua='+ua);
+      logEvent('page','localStorage available='+!!(function(){try{localStorage.setItem('__sgo_test__','1');localStorage.removeItem('__sgo_test__');return true;}catch(e){return false;}}()));
+      try{var st=logStore(LOG_KEY); if(st){var arr=JSON.parse(st); logEvent('page','Recovered '+arr.length+' prior log entries from localStorage');}}catch(e){}
+    }
    function logClick(target,action){
      var href=target.getAttribute('href')||'';
      var archive=target.getAttribute('data-archive')||target.getAttribute('data-archive-path')||'';
@@ -1839,6 +1842,13 @@ extractSelected.addEventListener('click',function(){
     // --- Debug log panel: collapsible, shows every page load, click, protocol check, and error.
     // Opens from the footer ("Show debug log") and lets the reader copy everything to a terminal.
     var logPanel=null, logUiBound=false;
+    function renderLog(){
+      if(!logPanel) return;
+      var content=document.getElementById('sgo-log-content');
+      if(!content) return;
+      content.textContent=log.map(function(e){return e.t+' ['+e.type+'] '+e.msg+(e.detail?' | '+e.detail:'');}).join('\n');
+      content.scrollTop=content.scrollHeight;
+    }
     function showLogPanel(){
       if(logPanel) return logPanel.style.display='block';
       var panel=document.createElement('div');
@@ -1860,7 +1870,7 @@ extractSelected.addEventListener('click',function(){
         var text=log.map(function(e){return e.t+' ['+e.type+'] '+e.msg+(e.detail?' | '+e.detail:'');}).join('\n');
         try{navigator.clipboard.writeText(text);show('Log copied to clipboard');}catch(e){show('Copy failed — '+String(e));}
       });
-      document.getElementById('sgo-log-clear').addEventListener('click',function(){log=[];try{store(LOG_KEY,'');}catch(e){}renderLog();});
+      document.getElementById('sgo-log-clear').addEventListener('click',function(){log=[];try{logStore(LOG_KEY,'');}catch(e){}renderLog();});
       window.__sgoLogUI=renderLog;
       renderLog();
       panel.style.display='block';
@@ -1898,11 +1908,11 @@ extractSelected.addEventListener('click',function(){
       logEvent('settings','App folder='+app);
       var problems=[];
       if(!library){problems.push('Game folder not configured');}
-      else if(!/^[a-zA-Z]:[\\\/]|^\\\\\\\/|^\\//.test(library)){problems.push('Game folder does not look like a Windows path: '+library);}
+      else if(!library.match(/^[a-zA-Z]:[\\/]/) && !library.startsWith('\\\\') && !library.startsWith('//')){problems.push('Game folder does not look like a Windows path: '+library);}
       if(!dest){problems.push('Extract destination not configured');}
-      else if(!/^[a-zA-Z]:[\\\/]|^\\\\\\\/|^\\//.test(dest)){problems.push('Extract destination does not look like a Windows path: '+dest);}
+      else if(!dest.match(/^[a-zA-Z]:[\\/]/) && !dest.startsWith('\\\\') && !dest.startsWith('//')){problems.push('Extract destination does not look like a Windows path: '+dest);}
       if(!app){problems.push('App folder not configured');}
-      else if(!/^[a-zA-Z]:[\\\/]|^\\\\\\\/|^\\//.test(app)){problems.push('App folder does not look like a Windows path: '+app);}
+      else if(!app.match(/^[a-zA-Z]:[\\/]/) && !app.startsWith('\\\\') && !app.startsWith('//')){problems.push('App folder does not look like a Windows path: '+app);}
       if(problems.length){
         logEvent('settings','Settings problems: '+problems.join('; '));
         showSettingsBanner(problems);
