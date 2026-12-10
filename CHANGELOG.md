@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-10 — fix: checkHandler() navigation stealing Extract clicks
+- services/catalog_service.py: `checkHandler()` programmatically clicked a test link (`steamgameorganizer://ping`) to detect protocol handler registration. That click navigated the page away, stealing the user's actual Extract/Open/Play click. Removed the test-link click entirely — now waits 1.5s to see if the user's protocol link click caused a navigation, and only shows the "handler not registered" banner if the page is still here. This lets Extract/Open/Play buttons work normally when the handler is registered.
+
 ### 2026-12-09 — fix: Catalog HTML JavaScript errors breaking card size, debug panel, and extract links
 - services/catalog_service.py: Fixed three JavaScript errors in the injected catalog script that broke the entire page script:
   1. `checkSettings()` used a regex `/^[a-zA-Z]:[\\\/]|^\\\\\\\/|^\\//` with `//` closing the regex literal early, causing `SyntaxError` that prevented ALL JavaScript from running (card size buttons, debug panel, extract link handlers all dead).
