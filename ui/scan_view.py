@@ -155,6 +155,15 @@ class ScanView(ctk.CTkFrame):
                                   fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
                                   font=("TkDefaultFont", 16))
         self.art_cb.grid(row=0, column=2, sticky="w")
+        # Rename Archives is opt-in (defaults off) so an existing settings file never silently
+        # starts renaming files. Its saved state feeds the scan pass: when checked, archives
+        # whose names don't match their game folder are renamed as part of the scan step,
+        # right after the audit phase reports the mismatches.
+        self.rename_var = ctk.BooleanVar(value=self.config.rename_archives if self.config else False)
+        self.rename_cb = CTkCheckBox(opts_row, text="Rename Archives", variable=self.rename_var,
+                                     fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
+                                     font=("TkDefaultFont", 16))
+        self.rename_cb.grid(row=0, column=3, sticky="w", padx=(0, 16))
 
         # API key (optional, for SteamGridDB artwork)
         api_row = CTkFrame(cfg, fg_color=PANEL)

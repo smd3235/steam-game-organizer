@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-10 — feat: Rename Archives checkbox on scan screen fixes archive names during scan
+- core/config.py: Added `rename_archives` setting property (defaults off) — an existing settings file never silently starts renaming files.
+- ui/scan_view.py: Added "Rename Archives" checkbox to the scan options row, next to Convert & Unlock ZIP, Preview Only, and Download Artwork.
+- ui/main_window.py: Saves checkbox state to config on every scan and passes `apply_archive_rename` to controller.scan().
+- app/controller.py: `scan()` accepts `apply_archive_rename`; when checked, archives whose names don't match their game folder are renamed inline right after the audit phase reports mismatches — same-folder os.rename only, no extraction or reprocessing.
 ### 2026-12-10 — fix: Set up on this PC works without a registered protocol handler
 - services/catalog_service.py: The handler banner's "Set up on this PC" button used to click a `steamgameorganizer://setup` link, which does nothing when the handler is not registered — the chicken-and-egg where the button meant to fix a missing handler cannot work without it. When `handlerWorks === false`, the button now copies the `--setup` command to the clipboard instead, so the reader can run it in a terminal to register the handler and configure the app. Also wired up the previously non-functional "Copy" button beside the setup command so it copies the command with `copyText()`.
 ### 2026-12-10 — fix: Archive-name audit — rename archives to match game folders

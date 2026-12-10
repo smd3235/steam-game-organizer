@@ -177,7 +177,7 @@ class AppController:
         except Exception:
             pass
 
-    def scan(self, root, done, progress=None, new_only=False, unlock_zip=False, preview_only=False, download_artwork=True, verify_progress=None, use_cache=True):
+    def scan(self, root, done, progress=None, new_only=False, unlock_zip=False, preview_only=False, download_artwork=True, verify_progress=None, use_cache=True, apply_archive_rename=False):
         self._scan_progress_sink = progress
         self._verify_progress_sink = verify_progress
 
@@ -359,7 +359,32 @@ class AppController:
                 # applied explicitly via apply_archive_name_renames().
                 mismatches = self.services.library.audit_archive_names(root)
                 self._archive_name_mismatches = mismatches
-                if mismatches:
+                # When the user checked "Rename Archives" on the scan screen, apply the renames as part
+                # of the scan step itself — right after audit reports the mismatches — so mismatched
+                # archive names are fixed without a separate pass. Renames are same-folder os.rename
+                # only; no extraction, recompression, or reprocessing. Multiple archives in one folder
+                # get (2), (3) suffixes so none collide.
+                renamed = 0
+                if apply_archive_rename and mismatches:
+                    for _category, game_dir, current_name, expected_name in mismatches:
+                        source = game_dir / current_name
+                        target = game_dir / expected_name
+                        if not source.is_file():
+                            continue
+                        if target.exists():
+                            self.logger.warning("ORGANIZER", f"ARCHIVE_RENAME_SKIP source=[{source}] target=[{target}] already exists")
+                            continue
+                        try:
+                            os.rename(str(source), str(target))
+                            renamed += 1
+                            self.logger.info("ORGANIZER", f"ARCHIVE_RENAME_APPLY source=[{source.name}] target=[{expected_name}]")
+                        except OSError as exc:
+                            self.logger.warning("ORGANIZER", f"ARCHIVE_RENAME_APPLY_FAILED source=[{source}] target=[{target}] error={type(exc).__name__}")
+                    if renamed:
+                        message = f"Checked {checked} game folder(s) — refreshed {refreshed}, renamed {renamed} archive(s)"
+                    else:
+                        message += f", {len(mismatches)} archive name(s) could not be renamed"
+                elif mismatches:
                     message += f", {len(mismatches)} archive name(s) to fix"
                     phase("audit", f"{len(mismatches)} archive filename(s) don't match their game folder", index=0, total=len(mismatches))
                 phase("audit_done", message)

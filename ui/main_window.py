@@ -147,6 +147,7 @@ class MainWindow:
         # The checkbox has to show the saved value on open, not default to on every launch - otherwise
         # turning conversion off looks like it worked until the next restart silently re-enabled it.
         self.views["scan"].convert_var.set(self.config.convert_archives)
+        self.views["scan"].rename_var.set(self.config.rename_archives)
         # Attached after the set() above on purpose: the trace on convert_var writes config.convert_archives,
         # and saving settings on every launch - for a value just read from them - is a needless write. From
         # here on, a toggle saves immediately, which is what the comment above promises.
@@ -394,9 +395,11 @@ class MainWindow:
         self.save_api()
         self.run_preview_only = self.views["scan"].preview_var.get()
         self.run_unlock_zip = self.views["scan"].unlock_var.get()
+        self.run_rename_archives = self.views["scan"].rename_var.get()
         # Saved on every scan rather than on a change callback, so the stored value can never drift from
         # what the next run will actually do, and turning it off survives a restart.
         self.config.convert_archives = bool(self.views["scan"].convert_var.get())
+        self.config.rename_archives = bool(self.views["scan"].rename_var.get())
         self.views["scan"].begin_scan()
         self._start("Scanning Games…")
         self.show("scan")
@@ -411,8 +414,9 @@ class MainWindow:
             f"SCAN_REQUEST root=[{self.config.library_root}] mode=[{'new' if new_only else 'all'}] "
             f"preview_only={int(self.run_preview_only)} unlock_zip={int(self.run_unlock_zip)} "
             f"convert_archives={int(self.config.convert_archives)} "
+            f"rename_archives={int(self.config.rename_archives)} "
             f"artwork={int(self.views['scan'].art_var.get())}")
-        self.controller.scan(self.config.library_root, self.scan_done, self._scan_progress, verify_progress=self.verification_progress, new_only=new_only, unlock_zip=self.views["scan"].unlock_var.get(), preview_only=self.views["scan"].preview_var.get(), download_artwork=self.views["scan"].art_var.get())
+        self.controller.scan(self.config.library_root, self.scan_done, self._scan_progress, verify_progress=self.verification_progress, new_only=new_only, unlock_zip=self.views["scan"].unlock_var.get(), preview_only=self.views["scan"].preview_var.get(), download_artwork=self.views["scan"].art_var.get(), apply_archive_rename=self.views["scan"].rename_var.get())
 
     def _scan_progress(self, event):
         """Scan telemetry arrives in three shapes: positional discovery counts, a structured conversion-repair

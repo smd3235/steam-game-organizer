@@ -173,6 +173,21 @@ class AppConfig:
         self.save()
 
     @property
+    def rename_archives(self):
+        """Whether archive filenames are renamed to match their game folder during scan.
+
+        Archives that arrive with release-group prefixes or version stamps never get renamed
+        by anything else in the app, so they sit mismatched forever. This is opt-in and
+        defaults to off so an existing settings file never silently starts renaming files.
+        """
+        return bool(self.settings.get("rename_archives", False))
+
+    @rename_archives.setter
+    def rename_archives(self, value):
+        self.settings["rename_archives"] = bool(value)
+        self.save()
+
+    @property
     def extract_folders(self):
         """The destinations the catalog's Extract button is allowed to use.
 
