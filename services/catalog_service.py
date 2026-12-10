@@ -1882,22 +1882,26 @@ extractSelected.addEventListener('click',function(){
       content.textContent=log.map(function(e){return e.t+' ['+e.type+'] '+e.msg+(e.detail?' | '+e.detail:'');}).join('\n');
       content.scrollTop=content.scrollHeight;
     }
-    // Footer debug-log toggle
-    var footer=document.querySelector('footer');
-    if(footer){
-      var toggle=document.createElement('span');
-      toggle.className='foot-note';
-      toggle.style.cssText='margin-left:24px;cursor:pointer;color:var(--accent);text-decoration:underline;';
-      toggle.textContent='Show debug log';
-      toggle.title='View protocol-handler checks, button clicks, and errors logged by this page';
-      toggle.addEventListener('click',showLogPanel);
-      footer.appendChild(toggle);
+    var logPanel=null;
+    function renderLog(){
+      if(!logPanel) return;
+      var content=document.getElementById('sgo-log-content');
+      if(!content) return;
+      content.textContent=log.map(function(e){return e.t+' ['+e.type+'] '+e.msg+(e.detail?' | '+e.detail:'');}).join('\n');
+      content.scrollTop=content.scrollHeight;
     }
+    // Floating debug-log toggle (always shown in bottom-right corner)
+    var logToggle=document.createElement('button');
+    logToggle.id='sgo-log-toggle';
+    logToggle.style.cssText='position:fixed;bottom:12px;right:12px;z-index:100;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:.75rem;cursor:pointer;box-shadow:var(--shadow);';
+    logToggle.textContent='Show debug log';
+    logToggle.title='View protocol-handler checks, button clicks, and errors logged by this page';
+    logToggle.addEventListener('click',showLogPanel);
+    document.body.appendChild(logToggle);
     // Initialize logging on load
     logLoad();
-    // Settings validation: read the paths embedded in <body> data attributes and log them.
-    // A file:// page cannot check disk existence, so this validates shape and reports what is
-    // configured so the reader can see if the page is looking somewhere else.
+    // Log the configured paths embedded in <body> data attributes.
+    // A file:// page cannot check disk existence, so this only reports what is configured.
     function checkSettings(){
       var body=document.body;
       var library=body.getAttribute('data-sgo-library')||'';
@@ -1906,36 +1910,11 @@ extractSelected.addEventListener('click',function(){
       logEvent('settings','Library root='+library);
       logEvent('settings','Extract dest='+dest);
       logEvent('settings','App folder='+app);
-      var problems=[];
-      if(!library){problems.push('Game folder not configured');}
-      else if(!library.match(/^[a-zA-Z]:[\\/]/) && !library.startsWith('\\\\') && !library.startsWith('//')){problems.push('Game folder does not look like a Windows path: '+library);}
-      if(!dest){problems.push('Extract destination not configured');}
-      else if(!dest.match(/^[a-zA-Z]:[\\/]/) && !dest.startsWith('\\\\') && !dest.startsWith('//')){problems.push('Extract destination does not look like a Windows path: '+dest);}
-      if(!app){problems.push('App folder not configured');}
-      else if(!app.match(/^[a-zA-Z]:[\\/]/) && !app.startsWith('\\\\') && !app.startsWith('//')){problems.push('App folder does not look like a Windows path: '+app);}
-      if(problems.length){
-        logEvent('settings','Settings problems: '+problems.join('; '));
-        showSettingsBanner(problems);
-      } else {
+      if(library&&dest&&app){
         logEvent('settings','All settings paths configured');
+      } else {
+        logEvent('settings','Some settings paths are empty');
       }
-    }
-    function showSettingsBanner(problems){
-      if(document.getElementById('settings-banner')) return;
-      var banner=document.createElement('div');
-      banner.id='settings-banner';
-      banner.style.cssText='position:fixed;top:0;left:0;right:0;background:var(--warn);color:var(--bg);padding:10px 20px;text-align:center;z-index:82;font-size:.85rem;box-shadow:var(--shadow);';
-      var html='<strong>Settings not configured.</strong> The catalog is pointing at folders that are not set up. '
-        + problems.map(function(p){return '<div style="margin-top:4px;text-align:left;font-size:.8rem;">'+escapeHtml(p)+'</div>';}).join('')
-        + '<button id="settings-setup-btn" style="margin-left:12px;padding:4px 12px;background:var(--bg);color:var(--warn);border:none;border-radius:4px;cursor:pointer;">Set up on this PC</button>'
-        + '<button id="settings-dismiss" style="margin-left:8px;background:none;border:none;color:var(--bg);cursor:pointer;font-size:1.2rem;line-height:1;">&times;</button>';
-      banner.innerHTML=html;
-      document.body.insertBefore(banner, document.body.firstChild);
-      document.getElementById('settings-setup-btn').addEventListener('click',function(){
-        var setupLink=document.getElementById('setup-link');
-        if(setupLink) setupLink.click();
-      });
-      document.getElementById('settings-dismiss').addEventListener('click',function(){banner.remove();});
     }
     function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
     checkSettings();
