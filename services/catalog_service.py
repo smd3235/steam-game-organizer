@@ -1370,6 +1370,17 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
         setupFallback.scrollIntoView({behavior:'smooth',block:'nearest'});
       });
     }
+    // The "Copy" button beside the setup command has no handler of its own; wire
+    // it up so a reader can copy the --setup command and paste it into a terminal
+    // when the browser will not hand the steamgameorganizer:// link over.
+    var setupCopy=document.getElementById('setup-copy');
+    var setupCmd=document.getElementById('setup-cmd');
+    if(setupCopy && setupCmd){
+      setupCopy.addEventListener('click',function(event){
+        event.preventDefault();
+        copyText(setupCmd.textContent||setupCmd.innerText||'');
+      });
+    }
     // The batch links carry the same destination, rebuilt the same way from the same box - always from the
     // pristine data-batch, so typing in the box cannot accumulate a second dest parameter onto a link that
     // already has one. The library-wide link has no query string at all, so the separator has to be chosen
@@ -1721,13 +1732,23 @@ extractSelected.addEventListener('click',function(){
        + '<button id="handler-setup-btn" style="margin-left:12px;padding:4px 12px;background:var(--bg);color:var(--warn);border:none;border-radius:4px;cursor:pointer;">Set up on this PC</button>'
        + '<button id="handler-dismiss" style="margin-left:8px;background:none;border:none;color:var(--bg);cursor:pointer;font-size:1.2rem;line-height:1;">&times;</button>';
      document.body.insertBefore(banner, document.body.firstChild);
-     document.getElementById('handler-setup-btn').addEventListener('click',function(){
-       var setupLink=document.getElementById('setup-link');
-       if(setupLink) setupLink.click();
-     });
-     document.getElementById('handler-dismiss').addEventListener('click',function(){
-       banner.remove();
-     });
+      document.getElementById('handler-setup-btn').addEventListener('click',function(){
+        var setupLink=document.getElementById('setup-link');
+        // The setup link is a steamgameorganizer:// link the browser cannot hand
+        // off without the protocol handler - clicking it does nothing when the
+        // handler is not registered. Copy the setup command so the reader can
+        // run it in a terminal instead, which is the one way to register the
+        // handler without the handler already existing (the chicken-and-egg).
+        if(handlerWorks === false){
+          var cmd=document.getElementById('setup-cmd');
+          if(cmd) copyText(cmd.textContent||cmd.innerText||'');
+          return;
+        }
+        if(setupLink) setupLink.click();
+      });
+      document.getElementById('handler-dismiss').addEventListener('click',function(){
+        banner.remove();
+      });
    }
    // Check handler on first Extract/Open/Play button click
    document.addEventListener('click',function(e){

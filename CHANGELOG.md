@@ -23,6 +23,8 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-10 — fix: Set up on this PC works without a registered protocol handler
+- services/catalog_service.py: The handler banner's "Set up on this PC" button used to click a `steamgameorganizer://setup` link, which does nothing when the handler is not registered — the chicken-and-egg where the button meant to fix a missing handler cannot work without it. When `handlerWorks === false`, the button now copies the `--setup` command to the clipboard instead, so the reader can run it in a terminal to register the handler and configure the app. Also wired up the previously non-functional "Copy" button beside the setup command so it copies the command with `copyText()`.
 ### 2026-12-10 — fix: Archive-name audit — rename archives to match game folders
 - services/library_service.py: Added `audit_archive_names(library_root)` — walks every game folder and reports archives whose filename doesn't match its folder name (e.g. `tenoke-game.name.12345.zip` in `Cyberpunk 2077 - 2020-12-10/`). Read-only: no extraction, no reprocessing, nothing written to disk. Multiple archives in one folder get ` (2)`, ` (3)` suffixes so none collide.
 - services/organizer_service.py: Added `rename_archive_to_folder_name(game_dir, archive_path)` — same-folder `os.rename` that renames an archive to match its folder. Collision-safe; returns `(old_name, new_name)` or `None` if already correct.
