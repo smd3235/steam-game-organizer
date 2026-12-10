@@ -970,33 +970,38 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
         play_action = ""
         pick_launcher_action = ""
         mark_installed_action = ""
-        if (extracted_rel or extracted_path) and marker_dir:
-            pick_launcher_action = f'<a class="btn btn-folder btn-pick-launcher" href="#" data-pick-launcher="1"{folder_attr}{archive_attr}{state_attrs} title="Choose the main game .exe once for Play">Pick launcher</a>'
+        if (extracted_rel or extracted_path) and marker_dir and not is_needs_install and not is_stale:
+            launcher_label = "Change launcher" if launch_target else "Choose launcher"
+            pick_launcher_action = f'<a class="btn btn-pick-launcher" href="#" data-pick-launcher="1"{folder_attr}{archive_attr}{state_attrs} title="Choose the main game .exe for Play">{launcher_label}</a>'
         if (extracted_rel or extracted_path) and launch_target and not is_needs_install and not is_stale:
             play_action = f'<a class="btn btn-play" href="#" data-play="1"{folder_attr}{archive_attr}{state_attrs} title="Play using the saved launcher, or choose it once">Play</a>'
         if is_needs_install and not is_setup_done and marker_dir and (extracted_rel or extracted_path):
-            mark_installed_action = f'<a class="btn btn-folder btn-mark-installed" href="#" data-mark-installed="1"{folder_attr}{archive_attr}{state_attrs} title="Mark setup/installation as complete so Play becomes available">Mark installed</a>'
+            mark_installed_action = f'<a class="btn btn-mark-installed" href="#" data-mark-installed="1"{folder_attr}{archive_attr}{state_attrs} title="Mark setup/installation as complete so Play becomes available">Mark installed</a>'
 
-        # Primary action: Extract / Re-extract / Play (ready) / Open installer / Open extracted
+        # A first-time launcher choice is the next useful action; plain HTML cannot browse for or launch an exe.
         if extract_link and is_stale:
             primary_button = f'<a class="btn btn-extract btn-reextract" href="{extract_link}" data-extract="{extract_link}"{folder_attr}{archive_attr}{state_attrs} title="A newer archive is available - extract to update">Re-extract</a>'
         elif play_action:
             primary_button = play_action
         elif is_needs_install and (extracted_rel or extracted_path):
             primary_button = f'<a class="btn btn-open-extracted" href="#" data-open-extracted="1"{folder_attr}{archive_attr}{state_attrs} title="Open the folder with installer files">Open installer</a>'
+        elif pick_launcher_action:
+            primary_button = pick_launcher_action
         elif is_unpacked and (extracted_rel or extracted_path):
             primary_button = f'<a class="btn btn-open-extracted" href="#" data-open-extracted="1"{folder_attr}{archive_attr}{state_attrs} title="Open the extracted game folder">Open extracted</a>'
         elif extract_link:
             primary_button = f'<a class="btn btn-extract" href="{extract_link}" data-extract="{extract_link}"{folder_attr}{archive_attr}{state_attrs} title="Unpack this archive to the chosen destination">Extract</a>'
         else:
             primary_button = ""
-        # Secondary actions: stale access, pick launcher, mark installed. Never duplicate primary.
+        # Keep folder browsing distinct from launcher selection; each action has its own protocol link.
         secondary_actions = []
         if is_stale and (extracted_rel or extracted_path) and not is_needs_install:
             secondary_actions.append(f'<a class="btn btn-folder" href="#" data-open-extracted="1"{folder_attr}{archive_attr}{state_attrs} title="Open the currently extracted folder (before updating)">Open extracted</a>')
         elif is_stale and (extracted_rel or extracted_path) and is_needs_install:
             secondary_actions.append(f'<a class="btn btn-folder" href="#" data-open-extracted="1"{folder_attr}{archive_attr}{state_attrs} title="Open the installer folder (before updating)">Open installer</a>')
-        if pick_launcher_action:
+        elif is_unpacked and (extracted_rel or extracted_path) and not is_needs_install:
+            secondary_actions.append(f'<a class="btn btn-folder" href="#" data-open-extracted="1"{folder_attr}{archive_attr}{state_attrs} title="Open the extracted game folder">Open extracted</a>')
+        if pick_launcher_action and play_action:
             secondary_actions.append(pick_launcher_action)
         if mark_installed_action:
             secondary_actions.append(mark_installed_action)
@@ -1313,8 +1318,8 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
       var em=marks[mi], mpm=markerPathFor(em);
       em.setAttribute('href', mpm?'steamgameorganizer://mark-installed?path='+encodePath(mpm):'#');
     }
-    // Open-folder links rebuild their path from the typed game folder root, same as Extract.
-    var folderButtons=document.querySelectorAll('.btn-folder');
+    // Only source-folder links rebuild from the typed library root; other buttons have distinct protocol actions.
+    var folderButtons=document.querySelectorAll('[data-open-folder]');
     for(var i=0;i<folderButtons.length;i++){
       var fb=folderButtons[i];
       var fpath=root?joinPath(root,fb.getAttribute('data-rel')||''):'';
@@ -1736,7 +1741,7 @@ extractSelected.addEventListener('click',function(){
    document.addEventListener('click',function(e){
      var btn=e.target.closest('.btn');
      if(!btn) return;
-     var kind=btn.className.match(/\b(btn-extract|btn-play|btn-open-extracted|btn-open-installer|btn-folder|btn-steam|btn-setup|btn-reextract)\b/);
+     var kind=btn.className.match(/\b(btn-extract|btn-play|btn-pick-launcher|btn-mark-installed|btn-open-extracted|btn-open-installer|btn-folder|btn-steam|btn-setup|btn-reextract)\b/);
      var action=kind?kind[1]:'btn';
      var href=btn.getAttribute('href')||'';
      var archive=btn.getAttribute('data-archive')||btn.getAttribute('data-archive-path')||'';

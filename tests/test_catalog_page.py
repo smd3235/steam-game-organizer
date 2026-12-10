@@ -107,6 +107,7 @@ class CatalogPageInteractiveContracts(unittest.TestCase):
         for label in ("Open source", "Open installer", "Extract"):
             self.assertIn(label, self.html)
         self.assertRegex(self.html, r'data-open-extracted="1"|data-play="1"')
+        self.assertIn(">Choose launcher</a>", self.html)
         self.assertRegex(self.html, r'data-marker-dir="')
         self.assertIn("Refresh catalog", self.html)
         self.assertIn("Set up on this PC", self.html)
@@ -117,7 +118,7 @@ class CatalogPageInteractiveContracts(unittest.TestCase):
             "querySelectorAll('[data-play]')",
             "querySelectorAll('[data-pick-launcher]')",
             "querySelectorAll('[data-mark-installed]')",
-            "querySelectorAll('.btn-folder')",
+            "querySelectorAll('[data-open-folder]')",
             "querySelectorAll('.btn-copy')",
             "steamgameorganizer://open-extracted?path=",
             "steamgameorganizer://open-folder?path=",
@@ -129,6 +130,8 @@ class CatalogPageInteractiveContracts(unittest.TestCase):
             "getElementById('refresh-catalog')",
         ):
             self.assertIn(needle, self.html, f"missing JS wiring: {needle}")
+        # Source-path rebuilding must not overwrite Play, launcher-picker, or extracted-folder protocol links.
+        self.assertNotIn("querySelectorAll('.btn-folder')", self.html)
 
     def test_open_extracted_prefers_marker_resolved_absolute_path(self):
         # Ready has marker extracted_root -> card and JS should carry absolute data-extracted-path.

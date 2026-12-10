@@ -1,8 +1,8 @@
 """Catalog render-state tests for actionable HTML across extraction/install states.
 
 These tests focus on rendered button states and embedded data needed for safe actions:
-Extract, Re-extract (stale), Open extracted, Open installer, secondary stale access,
-and marker-resolved extracted paths.
+Extract, Re-extract (stale), Choose launcher / Play, Open extracted, Open installer,
+secondary stale access, and marker-resolved extracted paths.
 """
 
 from __future__ import annotations
@@ -84,6 +84,16 @@ class CatalogRenderStates(unittest.TestCase):
         self.assertRegex(html, r'data-launch-target="[^"]*game\.exe"')
         self.assertRegex(html, r'data-pick-launcher="1"[^>]*data-marker-dir="')
         self.assertNotRegex(html, r"Ready[\s\S]{0,200}btn-reextract")
+
+    def test_extracted_game_without_saved_launcher_offers_choose_launcher_as_primary(self):
+        _, arc = self._game("Action", "Unconfigured - 2024", "Unconfigured.zip",
+                            {"appid": "7", "name": "Unconfigured", "release_date": "2024",
+                             "genres": ["Action"], "description": "d"})
+        self._marker(self.extract / "Unconfigured", arc, needs_install=False)
+        html = self._render()
+        # The primary CTA starts the native picker; folder browsing remains a separate action.
+        self.assertRegex(html, r'class="btn btn-pick-launcher"[^>]*data-pick-launcher="1"[^>]*>Choose launcher</a>')
+        self.assertIn(">Open extracted</a>", html)
 
     def test_extracted_installer_renders_open_installer(self):
         g, arc = self._game("Repacks", "Setup - 2024", "Setup.zip",

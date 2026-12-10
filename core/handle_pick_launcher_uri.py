@@ -23,7 +23,8 @@ def _handle_pick_launcher_uri(uri, config, logger):
     try:
         import tkinter as tk
         from tkinter import filedialog, messagebox
-        from services.catalog_status import resolve_extracted_root, update_extract_marker, _path_within
+        from core.within import _within
+        from services.catalog_status import resolve_extracted_root, update_extract_marker
 
         root = tk.Tk()
         root.withdraw()
@@ -39,7 +40,8 @@ def _handle_pick_launcher_uri(uri, config, logger):
                 return 0
             exe = Path(picked)
             bases = [Path(b).expanduser() for b in (config.extract_folders or [])]
-            if exe.suffix.lower() != ".exe" or not exe.is_file() or not any(_path_within(exe, b) for b in bases):
+            # Keep a mistaken selection from another installed game from becoming this card's Play target.
+            if exe.suffix.lower() != ".exe" or not exe.is_file() or not _within(exe, initial) or not any(_within(exe, b) for b in bases):
                 messagebox.showerror(APP_NAME, "Please choose a .exe file inside the extracted game folder.")
                 return 2
             update_extract_marker(marker_dir, logger=logger, launch_target=str(exe.resolve()))

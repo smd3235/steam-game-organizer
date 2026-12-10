@@ -453,10 +453,9 @@ class ExtractService:
                 pass
 
         destination.mkdir(parents=True, exist_ok=True)
-        # Preserve compatible user-state from a prior marker before clearing content (re-extract).
-        # launch_target/setup_done/installed_at are explicit user choices and should survive updates;
-        # extraction facts and needs_install are recomputed below. Read is best-effort.
+        # Preserve user-state before clearing content, but a launcher chosen for an older archive must be re-verified.
         preserved_marker = {}
+        archive_matches_marker = False
         try:
             from services.catalog_status import read_extract_marker
 
@@ -464,9 +463,15 @@ class ExtractService:
                 _m = read_extract_marker(_cand)
                 if _m:
                     preserved_marker = _m
+                    _stat = archive.stat()
+                    archive_matches_marker = (
+                        _m.get("archive_size") == _stat.st_size
+                        and _m.get("archive_mtime_ns") == _stat.st_mtime_ns
+                    )
                     break
         except Exception:
             preserved_marker = {}
+            archive_matches_marker = False
         # Replace any previously extracted content at this destination so a re-extraction
         # of a newer archive does not leave two copies wasting space. The whole folder
         # is cleared before 7z writes into it, so only the latest version survives.
@@ -619,6 +624,8 @@ class ExtractService:
 
             info = {"archive_size": archive.stat().st_size, "archive_mtime_ns": archive.stat().st_mtime_ns, "extracted_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "extracted_root": str(content_dest), "needs_install": bool(needs_install)}
             for _k in ("launch_target", "setup_done", "installed_at"):
+                if _k == "launch_target" and not archive_matches_marker:
+                    continue
                 _v = preserved_marker.get(_k)
                 if _v not in (None, ""):
                     info[_k] = _v

@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-10 — fix: Catalog launcher selection and version-aware Play action
+- services/catalog_service.py: Scoped source-folder path rebuilding to source-folder links so it no longer overwrites launcher-picker or Open extracted protocol links. Extracted games without a saved launcher now show Choose launcher as the primary action, then Play after selection; Open extracted remains a separate folder action.
+- core/handle_pick_launcher_uri.py: Use the shared path validator (the former import no longer existed) and restrict the chosen executable to the selected game's extracted root and configured extraction folder.
+- services/extract_service.py: Clear a saved launcher when re-extracting a changed archive so the new version must be selected before Play.
+- tests/: Cover launcher CTA transitions, protocol-link wiring, and same-version versus changed-version re-extraction behavior.
+
 ### 2026-12-10 — fix: checkHandler() navigation stealing Extract clicks
 - services/catalog_service.py: `checkHandler()` programmatically clicked a test link (`steamgameorganizer://ping`) to detect protocol handler registration. That click navigated the page away, stealing the user's actual Extract/Open/Play click. Removed the test-link click entirely — now waits 1.5s to see if the user's protocol link click caused a navigation, and only shows the "handler not registered" banner if the page is still here. This lets Extract/Open/Play buttons work normally when the handler is registered.
 

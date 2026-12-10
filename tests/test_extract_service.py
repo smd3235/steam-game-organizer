@@ -187,7 +187,7 @@ class PlainArchivesAreLeftAlone(unittest.TestCase):
         self.assertEqual(info["archive_size"], stat.st_size, "the marker recorded the wrong archive size")
         self.assertEqual(info["archive_mtime_ns"], stat.st_mtime_ns, "the marker recorded the wrong archive mtime")
 
-    def test_reextraction_preserves_launch_target_and_setup_done_marker_fields(self):
+    def test_reextraction_of_changed_archive_clears_launcher_but_preserves_setup_state(self):
         from services.extract_service import EXTRACT_MARKER
         import json as _json
 
@@ -205,10 +205,28 @@ class PlainArchivesAreLeftAlone(unittest.TestCase):
         second = _service(self.bin_dir, self.logger).extract(archive2, dest)
         self.assertTrue(second.ok, second.message)
         info2 = _json.loads((dest / EXTRACT_MARKER).read_text(encoding="utf-8"))
-        self.assertEqual(info2.get("launch_target"), "C:/Games/Game/game.exe")
+        # New archive metadata means the old executable selection is no longer trusted.
+        self.assertNotIn("launch_target", info2, "a launcher chosen for the previous version must be selected again")
         self.assertTrue(info2.get("setup_done"))
         self.assertEqual(info2.get("installed_at"), "2026-01-01 00:00")
         self.assertEqual(info2.get("extracted_root"), str(dest))
+
+    def test_reextraction_of_same_archive_preserves_launcher(self):
+        from services.extract_service import EXTRACT_MARKER
+        import json as _json
+
+        archive = _zip(self.base / "Game.zip", {"game.bin": b"a" * 100})
+        dest = self.base / "out"
+        first = _service(self.bin_dir, self.logger).extract(archive, dest)
+        self.assertTrue(first.ok, first.message)
+        marker = dest / EXTRACT_MARKER
+        info = _json.loads(marker.read_text(encoding="utf-8"))
+        info["launch_target"] = str(dest / "game.exe")
+        marker.write_text(_json.dumps(info), encoding="utf-8")
+        second = _service(self.bin_dir, self.logger).extract(archive, dest)
+        self.assertTrue(second.ok, second.message)
+        info2 = _json.loads(marker.read_text(encoding="utf-8"))
+        self.assertEqual(info2.get("launch_target"), str(dest / "game.exe"))
 
     def test_a_lone_bin_without_an_installer_exe_is_not_relocated(self):
         archive = _zip(self.base / "Data.zip", {"level1.bin": b"a" * 500, "textures.dat": b"b"})

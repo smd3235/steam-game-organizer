@@ -106,7 +106,7 @@ On a first run with no settings, `_needs_setup` detects a missing `settings.json
 
 ### Launcher discovery
 
-[`services/catalog_status.py`](services/catalog_status.py)`discover_game_launchers` conservatively scans the extracted root (max depth 3, 250 candidates) for playable `.exe` files, filtering installers/uninstallers/crash handlers/redistributables/helper tools (Unity crash handlers, `BugReporter`, `elevate`, `createdump`, `UEPrereqSetup`, `QuickSFV`, `ffmpeg`, `Spatial Media Metadata Injector`, full JRE toolchain) and scoring by depth/name/size; returns a ranked list for user choice via Pick launcher. The chosen `launch_target` persists to `.sgo-extract-info` and subsequent Play actions use it.
+[`services/catalog_status.py`](services/catalog_status.py)`discover_game_launchers` conservatively scans the extracted root (max depth 3, 250 candidates) for playable `.exe` files, filtering installers/uninstallers/crash handlers/redistributables/helper tools (Unity crash handlers, `BugReporter`, `elevate`, `createdump`, `UEPrereqSetup`, `QuickSFV`, `ffmpeg`, `Spatial Media Metadata Injector`, full JRE toolchain) and scoring candidates. The native **Choose launcher** picker validates the user's selection under the extracted root; the chosen `launch_target` persists to `.sgo-extract-info` and subsequent Play actions use it.
 
 ---
 
@@ -138,9 +138,13 @@ On a first run with no settings, `_needs_setup` detects a missing `settings.json
 
 ### Open games, folders, and Steam
 
+<!-- Browser pages cannot safely choose or launch executables themselves; these buttons hand that work to the registered desktop protocol handler. -->
 - **Card art link** → Steam store page (`store.steampowered.com/app/<appid>`), or opens nothing with a clear reason when there is no Steam match.
 - **Open in Steam** → `steam://run/<appid>` Steam client link.
+- **Choose launcher** → opens the app's file picker at the extracted game folder, accepts only an `.exe` inside that folder, and saves it in `.sgo-extract-info`; the card's primary button then becomes **Play**. **Change launcher** remains available after setup.
+- **New version** → the card offers **Re-extract** and marks the previous launcher choice unusable; after extracting the changed archive, choose its launcher again before **Play** appears.
 - **Open** → `steamgameorganizer://open-folder?path=<folder>` opens the game's folder in Explorer, path rebuilt from the typed game-folder root so it follows a moved library.
+- **Open extracted** → opens the extracted content folder only; it is separate from choosing a launcher.
 - **Copy path** → copies the full archive path to the clipboard (`execCommand` fallback, since `file://` pages are not a secure context and `navigator.clipboard` is unavailable).
 
 ### Extract games through the app (the page cannot unpack anything itself)
