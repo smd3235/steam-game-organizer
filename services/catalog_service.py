@@ -1691,34 +1691,20 @@ extractSelected.addEventListener('click',function(){
       }
     });
    // --- New: Protocol handler detection & status polling ---
-   function checkHandler(){
+    function checkHandler(){
       if(handlerChecked) return;
       handlerChecked=true;
       logEvent('protocol','Checking steamgameorganizer:// handler registration');
-      // Try to navigate to the scheme. If it fails, the browser may show a prompt or do nothing.
-      // We can't reliably detect success synchronously, so we use a timeout heuristic.
-      var testLink=document.createElement('a');
-      testLink.href='steamgameorganizer://ping';
-      testLink.style.display='none';
-      document.body.appendChild(testLink);
-      testLink.click();
-      document.body.removeChild(testLink);
-      // After a short delay, if the page is still here and no navigation occurred,
-      // assume the handler is not registered. This is best-effort.
-      setTimeout(function(){
-        handlerWorks=false;
-        logEvent('protocol','Handler NOT registered — ping navigation did not leave page');
-        showHandlerBanner();
-      }, 800);
-      // If the handler IS registered, the app will launch and we'll likely navigate away.
-      // If we're still here after 2s, it probably didn't work.
+      // Don't navigate away with a test ping — that would steal the user's actual click.
+      // Instead wait to see if the user's protocol link click caused a navigation.
+      // If the page is still here after 2s, the handler wasn't registered.
       setTimeout(function(){
         if(handlerWorks===null){
           handlerWorks=false;
-          logEvent('protocol','Handler NOT registered — 2s timeout with no navigation');
+          logEvent('protocol','Handler NOT registered — no navigation occurred');
           showHandlerBanner();
         }
-      }, 2000);
+      }, 1500);
     }
     function showHandlerBanner(){
       if(document.getElementById('handler-banner')) return;
