@@ -39,6 +39,7 @@ class AppController:
         self._steam_matches_cache = None
         self._appid_to_identity_keys = None
         self._scan_progress_sink = None
+        self._archive_name_mismatches = None
 
     def _category_file(self):
         return self.config.config_dir / "category-decisions.json" if self.config else None
@@ -352,6 +353,15 @@ class AppController:
                     message += f", {no_art} with no artwork"
                 if preview_only:
                     message += " — Preview Only: nothing written"
+                # Audit archive filenames against their game folder names. Archives that arrived with
+                # release-group prefixes or version stamps never get renamed by anything else in the app,
+                # so they sit mismatched forever. This is read-only here — it only reports. Renames are
+                # applied explicitly via apply_archive_name_renames().
+                mismatches = self.services.library.audit_archive_names(root)
+                self._archive_name_mismatches = mismatches
+                if mismatches:
+                    message += f", {len(mismatches)} archive name(s) to fix"
+                    phase("audit", f"{len(mismatches)} archive filename(s) don't match their game folder", index=0, total=len(mismatches))
                 phase("audit_done", message)
             except CancellationError:
                 raise
@@ -1082,4 +1092,49 @@ class AppController:
             return
         self.state.update(phase="error", last_error=str(exc), job_id="")
         self.logger.exception("APPLICATION", f"OPERATION_FAILED op={op}", exc)
-        self.bus.emit(Event("operation_failed", {"operation": op, "error": exc}))
+
+    def apply_archive_name_renames(self, done, on_progress=None):
+        """Apply every pending archive-name mismatch found during the last audit.
+
+        Renames each archive file so its filename matches its containing game folder,
+        e.g. ``tenoke-game.name.12345.zip`` → ``Cyberpunk 2077 - 2020-12-10.zip``. Same-folder
+        ``os.rename`` only — no extraction, no recompression, no reprocessing. Multiple archives
+        in one folder get `` (2)``, `` (3)`` suffixes so none collide.
+
+        Returns the number of renames applied.
+        """
+        mismatches = self._archive_name_mismatches or []
+        if not mismatches:
+            done(0)
+            return
+
+        def work(ctx):
+            applied = 0
+            total = len(mismatches)
+            for idx, (_category, game_dir, current_name, expected_name) in enumerate(mismatches, 1):
+                if ctx:
+                    ctx.checkpoint()
+                if on_progress:
+                    on_progress({"index": idx, "total": total, "message": f"Renaming {current_name} → {expected_name}"})
+                source = game_dir / current_name
+                target = game_dir / expected_name
+                if not source.is_file():
+                    continue
+                if target.exists():
+                    # Target already exists — skip rather than overwrite.
+                    self.logger.warning("ORGANIZER", f"ARCHIVE_RENAME_SKIP source=[{source}] target=[{target}] already exists")
+                    continue
+                try:
+                    os.rename(str(source), str(target))
+                    applied += 1
+                    self.logger.info("ORGANIZER", f"ARCHIVE_RENAME_APPLY source=[{source.name}] target=[{expected_name}]")
+                except OSError as exc:
+                    self.logger.warning("ORGANIZER", f"ARCHIVE_RENAME_APPLY_FAILED source=[{source}] target=[{target}] error={type(exc).__name__}")
+            return applied
+
+        def ok(count):
+            self.state.update(phase="idle", job_id="")
+            self._archive_name_mismatches = []
+            done(count)
+
+        self._submit("renaming archive names", work, ok, lambda e: self._failed("archive name rename", e))

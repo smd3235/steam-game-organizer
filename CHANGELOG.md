@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-10 — fix: Archive-name audit — rename archives to match game folders
+- services/library_service.py: Added `audit_archive_names(library_root)` — walks every game folder and reports archives whose filename doesn't match its folder name (e.g. `tenoke-game.name.12345.zip` in `Cyberpunk 2077 - 2020-12-10/`). Read-only: no extraction, no reprocessing, nothing written to disk. Multiple archives in one folder get ` (2)`, ` (3)` suffixes so none collide.
+- services/organizer_service.py: Added `rename_archive_to_folder_name(game_dir, archive_path)` — same-folder `os.rename` that renames an archive to match its folder. Collision-safe; returns `(old_name, new_name)` or `None` if already correct.
+- app/controller.py: The scan audit phase now also runs `audit_archive_names()` and reports the mismatch count (e.g. "3 archive filename(s) don't match their game folder"). Mismatches are stored and can be applied via `apply_archive_name_renames()`, which performs all renames with progress reporting.
+- Rebuilt frozen exe (dist/steam_game_organizer with runtime/7z.exe).
+
 ### 2026-12-10 — fix: Catalog launcher selection and version-aware Play action
 - services/catalog_service.py: Scoped source-folder path rebuilding to source-folder links so it no longer overwrites launcher-picker or Open extracted protocol links. Extracted games without a saved launcher now show Choose launcher as the primary action, then Play after selection; Open extracted remains a separate folder action.
 - core/handle_pick_launcher_uri.py: Use the shared path validator (the former import no longer existed) and restrict the chosen executable to the selected game's extracted root and configured extraction folder.

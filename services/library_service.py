@@ -585,6 +585,50 @@ class LibraryService:
                 found.append((category_dir.name, game_dir, game_folder_is_prunable(game_dir), files))
         return found
 
+    def audit_archive_names(self, library_root):
+        """Reports every archive whose filename does not match its containing game folder.
+
+        A well-organised archive keeps its archive file named after its folder, e.g.
+        ``Cyberpunk 2077 - 2020-12-10/Cyberpunk 2077 - 2020-12-10.7z``. Archives that
+        arrived with release-group prefixes or version stamps
+        (``tenoke-game.name.12345.zip``) never get renamed by anything else in the app,
+        so they sit forever mismatched. This audit finds them without extracting,
+        reprocessing, or touching anything on disk — it only reads names.
+
+        Returns a list of ``(category, game_dir, current_name, expected_name)`` tuples,
+        one per archive that would be renamed. When a folder holds multiple archives
+        the first keeps the folder name exactly and later ones get `` (2)``, `` (3)``
+        suffixes so none collide.
+        """
+        library_root = Path(library_root).expanduser().resolve()
+        if not library_root.is_dir():
+            return []
+        found = []
+        for category_dir in sorted(p for p in library_root.iterdir() if p.is_dir() and p.name not in LIBRARY_RESERVED_DIRS and not is_app_folder(p)):
+            if is_link(category_dir):
+                continue
+            try:
+                game_dirs = [p for p in category_dir.iterdir() if p.is_dir()]
+            except OSError:
+                continue
+            for game_dir in sorted(game_dirs):
+                try:
+                    archives = sorted(
+                        item for item in game_dir.iterdir()
+                        if item.is_file() and item.suffix.lower() in ARCHIVE_EXTENSIONS
+                    )
+                except OSError:
+                    continue
+                if not archives:
+                    continue
+                expected_base = game_dir.name
+                for idx, archive in enumerate(archives):
+                    ext = archive.suffix.lower()
+                    expected_name = f"{expected_base}{ext}" if idx == 0 else f"{expected_base} ({idx + 1}){ext}"
+                    if archive.name != expected_name:
+                        found.append((category_dir.name, game_dir, archive.name, expected_name))
+        return found
+
     def audit(self, library_root, artwork_service, organizer_service, ctx=None, on_progress=None, preview_only=False, download_artwork=True):
         library_root = Path(library_root).expanduser().resolve()
         # Returns its counts instead of only logging them. The scan feed used to say "Library links and

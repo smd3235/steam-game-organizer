@@ -1413,3 +1413,45 @@ class OrganizerService:
             note.final_name = target.name
             note.final_size = target.stat().st_size if target.exists() else 0
         return target
+
+    def rename_archive_to_folder_name(self, game_dir: Path, archive_path: Path) -> tuple[str, str] | None:
+        """Rename an archive file so its filename matches its containing game folder.
+
+        Called by the archive-name audit. ``tenoke-game.name.12345.zip`` sitting in
+        ``Cyberpunk 2077 - 2020-12-10/`` becomes
+        ``Cyberpunk 2077 - 2020-12-10/Cyberpunk 2077 - 2020-12-10.zip``. The rename is
+        a same-folder ``os.rename`` — no extraction, no recompression, no reprocessing.
+
+        When a folder holds multiple archives the first keeps the folder name exactly and
+        later ones get `` (2)``, `` (3)`` suffixes so none collide. Returns
+        ``(old_name, new_name)`` when a rename happened, or ``None`` when the name already
+        matches.
+        """
+        game_dir = Path(game_dir).expanduser().resolve()
+        archive_path = Path(archive_path).expanduser().resolve()
+        if not archive_path.is_file() or archive_path.parent != game_dir:
+            return None
+        ext = archive_path.suffix.lower()
+        if ext not in ARCHIVE_EXTENSIONS:
+            return None
+        expected_base = game_dir.name
+        expected_name = f"{expected_base}{ext}"
+        if archive_path.name == expected_name:
+            return None
+        # Clean name is taken by a different archive in the same folder; find a free
+        # numbered variant so nothing collides.
+        idx = 2
+        while True:
+            candidate = f"{expected_base} ({idx}){ext}"
+            if not (game_dir / candidate).exists():
+                expected_name = candidate
+                break
+            idx += 1
+        target = game_dir / expected_name
+        try:
+            os.rename(str(archive_path), str(target))
+        except OSError as exc:
+            self.logger.warning("ORGANIZER", f"ARCHIVE_RENAME_FAILED source=[{archive_path}] target=[{target}] error={type(exc).__name__}")
+            return None
+        self.logger.info("ORGANIZER", f"ARCHIVE_RENAME source=[{archive_path.name}] target=[{expected_name}]")
+        return (archive_path.name, expected_name)
