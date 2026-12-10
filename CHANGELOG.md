@@ -23,6 +23,14 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-09 — fix: Catalog HTML JavaScript errors breaking card size, debug panel, and extract links
+- services/catalog_service.py: Fixed three JavaScript errors in the injected catalog script that broke the entire page script:
+  1. `checkSettings()` used a regex `/^[a-zA-Z]:[\\\/]|^\\\\\\\/|^\\//` with `//` closing the regex literal early, causing `SyntaxError` that prevented ALL JavaScript from running (card size buttons, debug panel, extract link handlers all dead).
+  2. Logging used `store()` function name that conflicted with the catalog's existing `store()` function used by card size and other features. Renamed to `logStore()`.
+  3. `showLogPanel()` called `renderLog()` which was never defined. Added the missing `renderLog()` function.
+- services/catalog_service.py: Made debug log toggle a floating bottom-right button instead of depending on `<footer>` element (which may not exist). Simplified `checkSettings()` to just log paths instead of showing an aggressive "Settings not configured" banner that covered the UI.
+- Rebuilt frozen exe (dist/steam_game_organizer with runtime/7z.exe).
+
 ### 2026-12-09 — docs: Overhaul README.md with protocol handler, settings validation, and troubleshooting updates
 - README.md: Updated protocol handler section — auto-registration on app launch and when setup wizard opens, fixing the chicken-and-egg where the catalog's "Set up on this PC" button was dead until something registered the handler. Added settings validation banner documentation to the catalog page mechanics section — page load now validates library root, extract destination, and app folder paths embedded in `<body>` data attributes and shows a "Set up on this PC" banner if any path is missing or malformed. Updated troubleshooting table with entries for protocol handler, settings validation banner, and BatchExtractWindow fix.
 
