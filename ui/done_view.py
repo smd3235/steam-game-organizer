@@ -89,7 +89,8 @@ class DoneView(ctk.CTkFrame):
         self.config = config
         self.on_scan_artwork = on_scan_artwork
         self.columnconfigure(0, weight=1)
-        self.rowconfigure(3, weight=1)
+        # The results list, not the facts rail, owns the flexible height on this screen.
+        self.rowconfigure(4, weight=1)
         CTkLabel(self, text="DONE", fg_color=PANEL, text_color=GREEN, font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="w")
         CTkLabel(self, text="Run complete", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 24, "bold")).grid(row=1, column=0, sticky="nw")
         self.summary = CTkLabel(self, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 10), anchor="w")
@@ -114,7 +115,7 @@ class DoneView(ctk.CTkFrame):
             self.facts[key] = val
 
         # Results list: one row per archive with its conversion badge.
-        self.result_list = CTkTextbox(self, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 9), corner_radius=6, border_width=0, height=10)
+        self.result_list = CTkTextbox(self, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 9), corner_radius=6, border_width=0)
         self.result_list.grid(row=4, column=0, sticky="nsew", padx=14, pady=(0, 8))
         self.result_list.configure(state="disabled")
 

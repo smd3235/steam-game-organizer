@@ -109,7 +109,7 @@ class BatchExtractWindow(ctk.CTkToplevel):
             text="Each archive is extracted once. Accepted games are moved into their category folder; "
                  "skipped games are left untouched. Failed games stay where they are.",
             fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9), anchor="w", justify="left",
-            wraplength=620).grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 12))
+            wraplength=620).grid(row=1, column=0, columnspan=3, sticky="w", pady=(4, 12))
         if self.plan:
             count = len(self.plan.items)
             already = getattr(self.plan, "already_done", 0)
@@ -117,8 +117,10 @@ class BatchExtractWindow(ctk.CTkToplevel):
                 self.header_count.configure(text=f"{already} already unpacked  •  Extracting {count} games")
             else:
                 self.header_count.configure(text=f"Extracting {count} games")
-            self.header_dest = CTkLabel(head, text=str(self.plan.destination), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9), anchor="e")
-            self.header_dest.grid(row=0, column=2, sticky="e")
+            # Keep long Windows paths inside the header at its 600px minimum width.
+            self.header_dest = CTkLabel(head, text=str(self.plan.destination), fg_color=PANEL, text_color=MUTED,
+                font=("TkDefaultFont", 9), anchor="w", justify="left", wraplength=500)
+            self.header_dest.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(0, 6))
 
     def _table(self):
         table_container = CTkFrame(self, fg_color=PANEL2, corner_radius=8)

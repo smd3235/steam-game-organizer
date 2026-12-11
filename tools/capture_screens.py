@@ -359,14 +359,21 @@ def _capture(window: tk.Misc, target: Path, extra_boxes: tuple[tuple[int, int, i
     try:
         window.attributes("-topmost", True)
         window.lift()
+        window.focus_force()
         window.update_idletasks()
         window.update()
-        # Windows applies the maximize/topmost transitions on the next compositor frame.
-        time.sleep(0.15)
+        # Windows needs time to apply maximize/topmost on the compositor frame.
+        time.sleep(0.25)
         window.update_idletasks()
         window.update()
 
-        boxes = [(window.winfo_rootx(), window.winfo_rooty(), window.winfo_width(), window.winfo_height())]
+        # Use the full screen dimensions for the maximized window rather than relying on
+        # winfo_width()/winfo_height(), which can be inaccurate on a maximized window.
+        win_w = window.winfo_screenwidth()
+        win_h = window.winfo_screenheight()
+        # The maximized window may have a small border/title bar offset; cover the whole
+        # screen area so nothing is cut off.
+        boxes = [(0, 0, win_w, win_h)]
         # The ttk category popdown is a separate Tk window, so include its screen rectangle when requested.
         boxes.extend(box for box in extra_boxes if box[2] > 0 and box[3] > 0)
         left = min(box[0] for box in boxes)
@@ -458,22 +465,28 @@ def _show_review_category(app: application.Application, archives: list[GameArchi
     combo = review.category_combo
     combo.focus_set()
     app.root.update()
-    # Tk's ttk::combobox class binding opens the popup on Button-1 anywhere in the widget; aiming at
-    # the arrow area is where a user would click, and it keeps the list below the box.
-    combo.event_generate("<Button-1>", x=max(8, combo.winfo_width() - 10), y=combo.winfo_height() // 2)
+    # CTkComboBox is CustomTkinter's own widget, not a ttk.Combobox, so ttk::combobox::PopdownWindow
+    # does not apply. Open its dropdown through the widget's own method, then verify it is mapped.
+    try:
+        combo._open_dropdown_menu()
+    except (AttributeError, tk.TclError):
+        pass
     app.root.update()
     time.sleep(0.2)
     app.root.update()
     try:
-        path = str(app.root.tk.call("ttk::combobox::PopdownWindow", combo))
-        if not path:
+        # CTkComboBox stores its dropdown as a CTkToplevel on _dropdown_menu.
+        dropdown = getattr(combo, "_dropdown_menu", None)
+        if dropdown is None or not dropdown.winfo_viewable():
             return "closed", None
         box = (
-            int(app.root.tk.call("winfo", "rootx", path)),
-            int(app.root.tk.call("winfo", "rooty", path)),
-            int(app.root.tk.call("winfo", "width", path)),
-            int(app.root.tk.call("winfo", "height", path)),
+            int(dropdown.winfo_rootx()),
+            int(dropdown.winfo_rooty()),
+            int(dropdown.winfo_width()),
+            int(dropdown.winfo_height()),
         )
+        if box[2] <= 0 or box[3] <= 0:
+            return "closed", None
         return "open", box
     except (tk.TclError, ValueError):
         return "closed", None

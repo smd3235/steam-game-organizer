@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import customtkinter as ctk
 import tkinter as tk
+from tkinter import ttk
 
 # Re-export CustomTkinter classes so views import one module
 CTk = ctk.CTk
@@ -125,6 +126,25 @@ class Theme:
         self.green = GREEN
         self.orange = ORANGE
         self.red = RED
+
+        # Configure ttk Treeview so dialogs (Batch Extract) use the app's dark palette
+        # instead of the system-default light theme.
+        _style = ttk.Style(root)
+        _style.theme_use("clam")
+        _style.configure("Treeview",
+            background=PANEL2,
+            foreground=TEXT,
+            fieldbackground=PANEL2,
+            bordercolor=BORDER,
+            lightcolor=BORDER,
+            darkcolor=BORDER)
+        _style.configure("Treeview.Heading",
+            background=PANEL,
+            foreground=TEXT,
+            bordercolor=BORDER)
+        _style.map("Treeview",
+            background=[("selected", ACCENT)],
+            foreground=[("selected", "white")])
 
     @classmethod
     def get_instance(cls) -> Theme:

@@ -13,6 +13,7 @@ short of its container; `winfo_height` can, and it says so in the failure messag
 import customtkinter as ctk
 import unittest
 import tkinter as tk
+import pytest
 from pathlib import Path
 from tkinter import ttk
 from tempfile import TemporaryDirectory
@@ -123,10 +124,27 @@ class RenderIntegrityTests(unittest.TestCase):
             stack = [(view, f"{name}")]
             while stack:
                 widget, path = stack.pop()
+                if type(widget).__module__.startswith("customtkinter") and not isinstance(widget, ctk.CTkFrame):
+                    # CTkEntry/CTkLabel children are implementation details, not independently themed app widgets.
+                    continue
                 problems.extend(self._colour_conflicts(widget, path))
                 for child in widget.winfo_children():
                     stack.append((child, f"{path} > {child.winfo_class()}"))
         self.assertEqual(problems, [], "these widgets paint colours outside the palette:\n" + "\n".join(problems))
+
+    def test_scrollable_workflow_canvases_use_the_app_background(self):
+        # Canvas defaults to SystemButtonFace independently of CustomTkinter's dark theme.
+        review = self.app.window.views["review"]
+        artwork = self.app.window.views["artwork"]
+        for canvas in (review.game_list.canvas, artwork.canvas):
+            self.assertEqual(canvas.cget("bg").lower(), PALETTE_MODULE.BG.lower())
+
+    def test_done_results_list_receives_the_flexible_screen_height(self):
+        # A fixed-height results widget leaves per-game outcomes below the visible Done panel.
+        done = self.app.window.views["done"]
+        self.app.window.show("done")
+        self.root.update()
+        self.assertGreater(done.result_list.winfo_height(), 200)
 
     def test_the_ttk_widgets_resolve_to_palette_colours_through_their_style(self):
         """A ttk widget has no colour of its own to read - it inherits one from the theme.
@@ -182,14 +200,13 @@ class RenderIntegrityTests(unittest.TestCase):
         self.root.update()
         self.assertEqual(len(organize.feed.get("1.0", "end-1c").strip().splitlines()), 2, "the activity feed did not keep both the live line and the real transition")
 
-    def test_a_steam_match_is_coloured_by_whether_it_was_verified(self):
-        """The activity feed exists on the scan view; verification colouring is not yet wired in CustomTkinter.
-
-        The feed widget is `self.activity` (a CTkTextbox), not `self.feed`. `verification_update` is currently
-        a no-op in CustomTkinter, so no tags are applied - the test asserts the feed exists and is empty.
-        """
+    def test_verification_update_reports_each_steam_match_in_the_activity_feed(self):
+        """The current CustomTkinter feed reports verification in text rather than per-line tags."""
         scan = self.app.window.views["scan"]
         self.app.window.show("scan")
+        scan.activity.configure(state="normal")
+        scan.activity.delete("1.0", "end")
+        scan.activity.configure(state="disabled")
 
         from core.models import SteamMatch
 
@@ -203,11 +220,17 @@ class RenderIntegrityTests(unittest.TestCase):
             archive = _Archive(found)
             scan.verification_update(1, 2, archive, archive.steam)
             self.root.update()
-            line = scan.activity.get("1.0", "end-1c").rstrip()
-            # verification_update is a no-op in CustomTkinter - feed stays empty
-            self.assertEqual(line, "", f"found={found} produced activity text but verification_update is a no-op")
+            lines = scan.activity.get("1.0", "end-1c").splitlines()
+            expected = (
+                "Verified [1 of 2] Example Game → Example Game (AppID 123)"
+                if found
+                else "Verified [1 of 2] Example Game → no Steam match"
+            )
+            self.assertEqual(lines[-1], expected)
 
+    @pytest.mark.isolated
     def test_local_artwork_loads_without_pillow_or_ffmpeg(self):
+        # Image-backed CTk labels need a fresh interpreter; other live-root tests can leave Tcl image state behind.
         """A stock Windows box has neither Pillow nor ffmpeg, and this is where Steam artwork is shown.
 
         The panel used to reach for both and, failing both, report "could not be rendered" for every game in

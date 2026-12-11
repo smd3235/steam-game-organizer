@@ -306,6 +306,8 @@ Some GUI tests must never run in the same process as other tests. On Windows, cr
 - `tests/test_api_regressions.py` — API-key status behavior using a fresh Tk root for each test
 - `tests/test_open_folder_is_not_linux_only.py` — button-wiring checks that each create a fresh Tk root
 - `tests/test_the_populated_review_screen_tests.py` — populated review-panel behavior with a fresh Tk root per test
+<!-- The image-backed render check needs a clean Tcl image context and runs separately. -->
+- `tests/test_render_integrity.py::RenderIntegrityTests::test_local_artwork_loads_without_pillow_or_ffmpeg` — image-backed CTk label rendering with a fresh Tcl image context
 
 Run them **one file at a time**, never as a batch:
 
@@ -315,6 +317,9 @@ runtime\python.exe -m pytest tests/test_ui_geometry.py -v
 
 # To actually run isolated tests, use --run-isolated (then run each file alone):
 runtime\python.exe -m pytest tests/test_ui_geometry.py --run-isolated -v
+
+# The image-backed label check uses its own interpreter-level image state:
+runtime\python.exe -m pytest tests/test_render_integrity.py::RenderIntegrityTests::test_local_artwork_loads_without_pillow_or_ffmpeg --run-isolated -v
 ```
 
 Never run two isolated test files in the same `pytest` invocation.

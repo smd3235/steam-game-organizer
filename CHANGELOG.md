@@ -23,6 +23,14 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+<!-- 2026-12-11: Correct Tk canvas defaults and constrain batch path text after reviewing the actual UI widget configuration. -->
+### 2026-12-11 — fix: Keep maximized UI content visible
+- `ui/widgets/game_list.py`, `ui/artwork_view.py`: Apply the dark app background to scrollable canvases instead of Tk's white system default.
+- `ui/done_view.py`: Allocate flexible height to the per-game results list.
+- `ui/batch_extract_window.py`: Wrap long destination paths inside the batch header at its minimum width.
+- `services/catalog_service.py`: Allow the catalog toolbar to wrap rather than compressing its controls.
+- `tests/test_render_integrity.py`, `tests/test_the_window_shows_every_game.py`: Assert themed scroll surfaces, Done results height, accurate scan-feed output, and bounded batch-header layout; isolate the artwork-label test's Tcl image state.
+
 <!-- 2026-12-11: Add a visual handoff grounded in the screenshot gallery and source, distinguishing confirmed clipping from expected whitespace and scroll cropping. -->
 ### 2026-12-11 — docs: Add screenshot layout review handoff
 - `SCREENSHOT_LAYOUT_REVIEW.md`: Describe the verified Done results clipping, category-popup capture failure, Batch Extract header overflow, catalog toolbar crowding, and actionable validation steps for a nonvisual agent.

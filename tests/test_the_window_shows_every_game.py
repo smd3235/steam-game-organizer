@@ -112,6 +112,15 @@ class TheWindowShowsEveryGame(unittest.TestCase):
         self.assertIn("Extracting 3 games", text)
         self.assertIn(str(window.plan.destination), text)
 
+    def test_a_long_destination_stays_inside_the_minimum_width_header(self):
+        window = self._window()
+        window.plan.destination = Path("C:/") / ("Games-" * 12) / "Extracted"
+        window.header_dest.configure(text=str(window.plan.destination))
+        self.root.update_idletasks()
+        # A long path must gain height through wrapping instead of expanding past the header width.
+        self.assertLessEqual(window.header_dest.winfo_reqwidth(), 540)
+        self.assertGreater(window.header_dest.winfo_reqheight(), 20, "the long destination was not wrapped")
+
     def test_the_header_says_how_many_were_left_alone(self):
         """A user who clicks Extract All on 176 games and watches 12 run has to know the other 164 were left
         alone on purpose, or the button looks broken."""

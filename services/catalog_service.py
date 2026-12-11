@@ -1828,7 +1828,8 @@ header.hero h1{margin:0 0 10px;font-size:clamp(2.1rem,5vw,3.1rem);font-weight:80
 .generated{color:var(--dim);font-size:.76rem;margin:0;letter-spacing:.02em;}
    .bar{position:sticky;top:0;z-index:50;background:var(--bar);backdrop-filter:blur(14px) saturate(1.3);
     border-bottom:1px solid var(--line);padding:12px 24px;box-sizing:initial;}
-.bar-inner{display:flex;gap:12px;align-items:center;}
+/* Let toolbar controls wrap instead of squeezing their labels and inputs off the viewport. */
+.bar-inner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
 .field{position:relative;flex:0 1 190px;min-width:110px;display:block;}
 .field-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:.82rem;opacity:.6;pointer-events:none;}
 #search{width:100%;padding:11px 14px 11px 34px;border-radius:11px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:.92rem;}

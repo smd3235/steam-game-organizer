@@ -12,9 +12,11 @@ from tools.capture_screens import _capture
 
 class _WindowStub:
     def __init__(self):
+        # Model the focus and screen geometry required by the maximized capture path.
         self.window_state = "normal"
         self.topmost = False
         self.viewable = False
+        self.focused = False
 
     def state(self, value=None):
         if value is not None:
@@ -50,6 +52,12 @@ class _WindowStub:
     def winfo_height(self):
         return 560
 
+    def winfo_screenwidth(self):
+        return 800
+
+    def winfo_screenheight(self):
+        return 560
+
     def update_idletasks(self):
         pass
 
@@ -58,6 +66,9 @@ class _WindowStub:
 
     def lift(self):
         pass
+
+    def focus_force(self):
+        self.focused = True
 
 
 class TestCaptureScreens(unittest.TestCase):
@@ -76,6 +87,8 @@ class TestCaptureScreens(unittest.TestCase):
                 self.assertTrue(window.viewable)
                 self.assertEqual(window.window_state, "zoomed")
                 self.assertTrue(window.topmost)
+                self.assertTrue(window.focused)
+                self.assertEqual(_kwargs["bbox"], (0, 0, 800, 560))
                 return pixels
 
             with patch("tools.capture_screens.ImageGrab.grab", side_effect=grab):
