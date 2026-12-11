@@ -47,6 +47,7 @@ class MainWindow:
         self._pulse_id = None
         self.run_preview_only = False
         self.run_unlock_zip = False
+        self.run_rename_archives = False
         self.run_archives = None
         root.title(APP_NAME)
         root.minsize(1100, 680)
