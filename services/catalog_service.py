@@ -1300,9 +1300,20 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
       // button the moment it is clicked turns that into an answer in place.
       setupLink.addEventListener('click',function(){
         if(!setupFallback) return;
-        setupFallback.hidden=true;
-        setTimeout(function(){ if(setupFallback) setupFallback.hidden=false; }, 2500);
+        setupFallback.hidden=false;
+        setTimeout(function(){ if(setupFallback) setupFallback.hidden=true; }, 2500);
       });
+      // The "Copy" button beside the setup command: copy the --setup command so a reader
+      // can paste it into a terminal when the browser will not hand the steamgameorganizer://
+      // link over (e.g. handler not registered yet).
+      var setupCopy=document.getElementById('setup-copy');
+      var setupCmd=document.getElementById('setup-cmd');
+      if(setupCopy && setupCmd){
+        setupCopy.addEventListener('click',function(event){
+          event.preventDefault();
+          copyText(setupCmd.textContent||setupCmd.innerText||'');
+        });
+      }
     }
     // The batch links carry the same destination, rebuilt the same way from the same box - always from the
     // pristine data-batch, so typing in the box cannot accumulate a second dest parameter onto a link that
@@ -1673,13 +1684,22 @@ extractSelected.addEventListener('click',function(){
        banner.remove();
      });
    }
-   // Check handler on first Extract/Open/Play button click
-   document.addEventListener('click',function(e){
-     var target=e.target.closest('[href^="steamgameorganizer://"]');
-     if(target && !handlerChecked){
-       checkHandler();
-     }
-   });
+    // Check handler on first Extract/Open/Play button click. When the handler is not registered the
+    // browser would try to navigate to steamgameorganizer://... and fail silently, so prevent that and
+    // show the banner right away instead of leaving the reader staring at a dead click. The setup link
+    // is deliberately exempt: it opens the wizard that registers the handler, so it must still navigate.
+    document.addEventListener('click',function(e){
+      var target=e.target.closest('[href^="steamgameorganizer://"]');
+      if(!target) return;
+      if(target.id==='setup-link') return;
+      if(!handlerChecked){
+        checkHandler();
+      }
+      if(handlerWorks===false){
+        e.preventDefault();
+        showHandlerBanner();
+      }
+    });
    // Status polling during batch runs: re-fetch Game Library.status.js every 5s while a run is active.
    var statusPollTimer=null;
    function startStatusPoll(){
