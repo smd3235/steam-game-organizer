@@ -23,6 +23,8 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-11 — docs: Mark all CODE_REVIEW.md findings as completed
+- `CODE_REVIEW.md`: All seven findings marked FIXED with commit references and fix descriptions; executive summary updated; suggested order condensed to remaining improvement opportunities.
 ### 2026-12-11 — fix: CODE_REVIEW findings — persistence, HTTP, catalog, quality gate
 - core/config.py (#4): `_migrate_from_appdata()` now validates `library_root` is a string before `Path()` and catches `TypeError`, so a malformed settings value no longer crashes startup; falls through to the appdata migration instead.
 - core/config.py (#5): `sync_to_appdata()` and the appdata migration now copy files atomically via a unique temp file + `os.replace`, with per-file `OSError` logged instead of silently swallowed.
