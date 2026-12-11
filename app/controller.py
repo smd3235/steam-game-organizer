@@ -804,7 +804,7 @@ class AppController:
                         self.logger.info("ORGANIZER", f"PROMOTION_ARCHIVED source=[{source}] target=[{target}]")
                         if not self.services.rollback.record(journal):
                             self.logger.error("ORGANIZER", f"PROMOTION_JOURNAL_FAILED moves={len(journal)} the organize run cannot be undone")
-                            break
+                            raise OSError("journal write failed")
                     archived = set()
                     for old_path in existing.get(key, []):
                         ctx.checkpoint()
@@ -816,7 +816,7 @@ class AppController:
                         self.logger.info("ORGANIZER", f"EXISTING_ARCHIVE_MOVED source=[{old_path}] target=[{target}]")
                         if not self.services.rollback.record(journal):
                             self.logger.error("ORGANIZER", f"EXISTING_JOURNAL_FAILED moves={len(journal)} the organize run cannot be undone")
-                            break
+                            raise OSError("journal write failed")
                     appid = str(getattr(primary.steam, "appid", "") or "").strip()
                     if appid:
                         # Same Steam appid, different archive filename: normalize_name() could not collapse
@@ -833,7 +833,7 @@ class AppController:
                             self.logger.info("ORGANIZER", f"EXISTING_ARCHIVE_MOVED_BY_APPID source=[{old_path}] target=[{target}] appid=[{appid}]")
                             if not self.services.rollback.record(journal):
                                 self.logger.error("ORGANIZER", f"APPID_JOURNAL_FAILED moves={len(journal)} the organize run cannot be undone")
-                                break
+                                raise OSError("journal write failed")
                     ctx.checkpoint()
                     source = primary.path
                     if not source.is_file():
@@ -899,7 +899,8 @@ class AppController:
                     # the one folder this run actually created, and Undo left it behind like all the others.
                     if getattr(primary, "created_game_dir", False):
                         owned_dirs.add(str(Path(target).parent))
-                    self.services.rollback.record(journal, owned_dirs)
+                    if not self.services.rollback.record(journal, owned_dirs):
+                        self.logger.error("ORGANIZER", f"PRIMARY_MOVE_JOURNAL_FAILED moves={len(journal)} cannot undo primary move")
             except Exception:
                 for source, target in reversed(journal):
                     self._restore_moved(source, target, owned_dirs, target_root)
@@ -981,11 +982,12 @@ class AppController:
                     journal.append((archive, target))
                     archived_count += 1
                     self.logger.info("ORGANIZER", f"CROSS_CATEGORY_DUPLICATE_ARCHIVED source=[{archive}] target=[{target}] appid=[{appid}]")
-                    if not self.services.rollback.record(journal):
-                        self.logger.error("ORGANIZER", f"CROSS_CATEGORY_LOOP_JOURNAL_FAILED moves={len(journal)} the cross-category sweep cannot be undone")
-                        break
                 except Exception as exc:
                     self.logger.warning("ORGANIZER", f"CROSS_CATEGORY_DUPLICATE_FAILED source=[{archive}] error={type(exc).__name__}")
+                    continue
+                if not self.services.rollback.record(journal):
+                    self.logger.error("ORGANIZER", f"CROSS_CATEGORY_LOOP_JOURNAL_FAILED moves={len(journal)} the cross-category sweep cannot be undone")
+                    break
         return archived_count
 
     def _organize_ok(self, result, done):

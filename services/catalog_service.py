@@ -129,7 +129,7 @@ class CatalogService:
             self._remove_previous(library_root)
             path = library_root / self.CATALOG_NAME
             try:
-                path.write_text(self._render([], self.extract_folders, library_root), encoding="utf-8")
+                path.write_text(self._render({}, self.extract_folders, library_root), encoding="utf-8")
             except OSError as exc:
                 self.logger.warning("CATALOG", f"WRITE_FAILED path=[{path}] error={type(exc).__name__}")
                 return []

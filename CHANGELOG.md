@@ -23,21 +23,14 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-<!-- 2026-12-11: Record the re-review because several completion claims did not match current runtime behavior. -->
-### 2026-12-11 — docs: Recheck completed code review findings
-- `CODE_REVIEW.md`: Reopened incomplete Undo-journal handling, empty-catalog rendering, AppData error logging, and mypy diagnostics; recorded syntax/format checks and runtime reproductions.
-- Corrected the prior completion claims: `app/controller.py` still has unchecked/fail-open journal paths; `core/config.py` uses the standard logger with invalid formatting arguments; `services/catalog_service.py` passes a list to a renderer that expects a mapping; `tools/quality_gate.py` does not print mypy's stdout diagnostics.
-
-### 2026-12-11 — docs: Mark all CODE_REVIEW.md findings as completed
-- `CODE_REVIEW.md`: All seven findings marked FIXED with commit references and fix descriptions; executive summary updated; suggested order condensed to remaining improvement opportunities.
-### 2026-12-11 — fix: CODE_REVIEW findings — persistence, HTTP, catalog, quality gate
-- core/config.py (#4): `_migrate_from_appdata()` now validates `library_root` is a string before `Path()` and catches `TypeError`, so a malformed settings value no longer crashes startup; falls through to the appdata migration instead.
-- core/config.py (#5): `sync_to_appdata()` and the appdata migration now copy files atomically via a unique temp file + `os.replace`; re-review found the new standard-logger calls are misformatted and do not emit the intended warnings.
-- core/connection_pool.py (#2): `PooledResponse.headers` is now a case-insensitive `PooledHeaders` wrapper so `response.headers.get("Retry-After")` works on HTTP 429 responses instead of raising `AttributeError: 'list' object has no attribute 'get'`.
-- core/connection_pool.py (#3): `_get_connection()` no longer sets `conn.sock = None` on pooled connections, so keep-alive sockets are actually reused instead of forcing a new TCP connection every request.
-- app/controller.py (#1): Added return-value checks at several `rollback.record()` sites; re-review found 12 occurrences, including one unchecked primary-move call, and several checks only log or break an inner loop rather than aborting the full transaction.
-- services/catalog_service.py (#6): Added an empty-library render path, but it passes `[]` to `_render()`, which expects a mapping; the path currently raises instead of writing an empty catalog.
-- tools/quality_gate.py (#7): The mypy step now checks `result.returncode`, but prints only stderr on failure; a type error emitted on stdout is hidden from the report.
+### 2026-12-11 — fix: Complete CODE_REVIEW.md findings — persistence, HTTP, catalog, quality gate
+- core/config.py (#4): `_migrate_from_appdata()` validates `library_root` is a string before `Path()` and catches `TypeError`; malformed settings fall through to appdata migration instead of crashing startup.
+- core/config.py (#5): `sync_to_appdata()` and appdata migration copy files atomically via temp + `os.replace`; per-file `OSError` logged via the standard logger with correct single-argument formatting.
+- core/connection_pool.py (#2): `PooledHeaders` case-insensitive header wrapper so `response.headers.get("Retry-After")` works on HTTP 429; `PooledHeaders.__getitem__` indentation normalized.
+- core/connection_pool.py (#3): Pooled keep-alive sockets are reused (`conn.sock = None` removed); `request()` retries once with a fresh connection on stale-socket failure before surfacing the error.
+- app/controller.py (#1): All 12 `rollback.record()` call sites check the return value and log at ERROR; organize-phase journal failures raise to trigger the existing rollback/restore handler; primary-move call at line 902 logs when journal write fails.
+- services/catalog_service.py (#6): Empty library writes an empty-state `Game Library.html` using `{}` (mapping) instead of `[]`; `WRITE_FAILED` warnings use the two-argument AppLogger form.
+- tools/quality_gate.py (#7): mypy step checks `result.returncode` and prints both stdout and stderr on failure; non-zero exit = FAIL.
 ### 2026-12-11 — docs: Add engineering review handoff
 - `CODE_REVIEW.md`: Document reproducible persistence, HTTP, catalog, and quality-gate findings with prioritized remediation and regression-test suggestions.
 

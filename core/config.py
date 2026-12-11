@@ -51,7 +51,7 @@ def _atomic_copy(src: Path, dst: Path) -> bool:
                 pass
             raise
     except OSError as exc:
-        log.warning("CONFIG", f"APPDATA_COPY_FAILED src=[{src}] dst=[{dst}] error={type(exc).__name__}: {exc}")
+        log.warning(f"CONFIG APPDATA_COPY_FAILED src=[{src}] dst=[{dst}] error={type(exc).__name__}: {exc}")
         return False
 
 
@@ -176,7 +176,7 @@ class AppConfig:
                 continue
             dest = self.config_dir / item.name
             if not _atomic_copy(item, dest):
-                log.warning("CONFIG", f"APPDATA_MIGRATE_FAILED src=[{item}] dst=[{dest}]")
+                log.warning(f"CONFIG APPDATA_MIGRATE_FAILED src=[{item}] dst=[{dest}]")
 
     def sync_to_appdata(self):
         """Copy config files to %LOCALAPPDATA% for persistence across exe updates.
@@ -193,7 +193,7 @@ class AppConfig:
         try:
             appdata.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
-            log.warning("CONFIG", f"APPDATA_DIR_FAILED dst=[{appdata}] error={type(exc).__name__}: {exc}")
+            log.warning(f"CONFIG APPDATA_DIR_FAILED dst=[{appdata}] error={type(exc).__name__}: {exc}")
             return
         if not self.config_dir.is_dir():
             return

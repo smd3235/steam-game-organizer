@@ -33,10 +33,10 @@ class PooledHeaders:
         return self._by_name.get(name.lower(), default)
 
     def __getitem__(self, name):
-            try:
-                return self._by_name[name.lower()]
-            except KeyError as err:
-                raise KeyError(name) from err
+        try:
+            return self._by_name[name.lower()]
+        except KeyError as err:
+            raise KeyError(name) from err
 
     def get_all(self, name):
         return [value for n, value in self._pairs if n.lower() == name.lower()]
@@ -113,38 +113,45 @@ class _ConnectionPool:
 
         use_ssl = parsed.scheme == "https"
         conn = self._get_connection(host, use_ssl)
+
+        class PooledResponse:
+            def __init__(self, status, data, headers):
+                self.status = status
+                self._data = data
+                self.headers = PooledHeaders(headers)
+
+            def read(self):
+                return self._data
+
+            def getcode(self):
+                return self.status
+
+            def info(self):
+                return self.headers
+
         try:
-            conn.request(method, path, body=body, headers=headers or {})
-            response = conn.getresponse()
-            data = response.read()
-
-            # Create a response-like object with the interface callers expect
-            class PooledResponse:
-                def __init__(self, status, data, headers):
-                    self.status = status
-                    self._data = data
-                    self.headers = PooledHeaders(headers)
-
-                def read(self):
-                    return self._data
-
-                def getcode(self):
-                    return self.status
-
-                def info(self):
-                    return self.headers
-
-            return PooledResponse(response.status, data, response.getheaders())
-        except Exception:
-            # Connection failed, don't return it to pool
-            try:
-                conn.close()
-            except Exception:
-                pass
-            with self._lock:
-                in_use = self._in_use.get(host, set())
-                in_use.discard(conn)
-            raise
+            # Retry once with a fresh connection when the pooled socket has gone
+            # stale (server closed the idle connection). A second failure is
+            # surfaced to the caller rather than masked.
+            for attempt in range(2):
+                try:
+                    conn.request(method, path, body=body, headers=headers or {})
+                    response = conn.getresponse()
+                    data = response.read()
+                    return PooledResponse(response.status, data, response.getheaders())
+                except Exception:
+                    # Connection failed, don't return it to pool
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                    with self._lock:
+                        in_use = self._in_use.get(host, set())
+                        in_use.discard(conn)
+                    if attempt == 0:
+                        conn = self._get_connection(host, use_ssl)
+                    else:
+                        raise
         finally:
             # Only release if we didn't already close it
             try:

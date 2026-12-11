@@ -78,9 +78,11 @@ def main() -> int:
     our_errors = [l for l in result.stdout.splitlines()
                   if "review_view.py" in l or "models.py" in l]
     # A non-zero exit means mypy itself failed (config error, missing module,
-    # etc.) even if no matching stdout lines were produced. Include stderr so
-    # the failure is visible in the report instead of a silent PASS.
+    # etc.) even if no matching stdout lines were produced. Print both stdout
+    # and stderr so the actual diagnostic is visible instead of hidden.
     if result.returncode != 0:
+        if result.stdout.strip():
+            print(result.stdout.strip())
         if result.stderr.strip():
             print(result.stderr.strip())
         all_pass &= False
