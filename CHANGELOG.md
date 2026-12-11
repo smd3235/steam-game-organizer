@@ -23,6 +23,10 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+<!-- 2026-12-11: Add a visual handoff grounded in the screenshot gallery and source, distinguishing confirmed clipping from expected whitespace and scroll cropping. -->
+### 2026-12-11 — docs: Add screenshot layout review handoff
+- `SCREENSHOT_LAYOUT_REVIEW.md`: Describe the verified Done results clipping, category-popup capture failure, Batch Extract header overflow, catalog toolbar crowding, and actionable validation steps for a nonvisual agent.
+
 <!-- 2026-12-11: Maximize all Tk captures, keep the review view stable, and align OCR checks with visible screen titles. -->
 ### 2026-12-11 — fix: Simplify and maximize screenshot capture
 - `tools/capture_screens.py`: Centralize maximization/capture for every Tk window, keep seeded review captures from launching background verification, simplify screen dispatch, and keep `--size` scoped to the HTML catalog viewport.
