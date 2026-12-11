@@ -23,16 +23,21 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+<!-- 2026-12-11: Record the re-review because several completion claims did not match current runtime behavior. -->
+### 2026-12-11 — docs: Recheck completed code review findings
+- `CODE_REVIEW.md`: Reopened incomplete Undo-journal handling, empty-catalog rendering, AppData error logging, and mypy diagnostics; recorded syntax/format checks and runtime reproductions.
+- Corrected the prior completion claims: `app/controller.py` still has unchecked/fail-open journal paths; `core/config.py` uses the standard logger with invalid formatting arguments; `services/catalog_service.py` passes a list to a renderer that expects a mapping; `tools/quality_gate.py` does not print mypy's stdout diagnostics.
+
 ### 2026-12-11 — docs: Mark all CODE_REVIEW.md findings as completed
 - `CODE_REVIEW.md`: All seven findings marked FIXED with commit references and fix descriptions; executive summary updated; suggested order condensed to remaining improvement opportunities.
 ### 2026-12-11 — fix: CODE_REVIEW findings — persistence, HTTP, catalog, quality gate
 - core/config.py (#4): `_migrate_from_appdata()` now validates `library_root` is a string before `Path()` and catches `TypeError`, so a malformed settings value no longer crashes startup; falls through to the appdata migration instead.
-- core/config.py (#5): `sync_to_appdata()` and the appdata migration now copy files atomically via a unique temp file + `os.replace`, with per-file `OSError` logged instead of silently swallowed.
+- core/config.py (#5): `sync_to_appdata()` and the appdata migration now copy files atomically via a unique temp file + `os.replace`; re-review found the new standard-logger calls are misformatted and do not emit the intended warnings.
 - core/connection_pool.py (#2): `PooledResponse.headers` is now a case-insensitive `PooledHeaders` wrapper so `response.headers.get("Retry-After")` works on HTTP 429 responses instead of raising `AttributeError: 'list' object has no attribute 'get'`.
 - core/connection_pool.py (#3): `_get_connection()` no longer sets `conn.sock = None` on pooled connections, so keep-alive sockets are actually reused instead of forcing a new TCP connection every request.
-- app/controller.py (#1): All 10 `rollback.record()` call sites now check the return value; a failed journal write is logged at ERROR and stops further moves in that phase so a run cannot claim success without an undo record.
-- services/catalog_service.py (#6): An empty library now writes an empty-state `Game Library.html` instead of returning early and leaving the old page with stale game cards.
-- tools/quality_gate.py (#7): The mypy step now checks `result.returncode` and prints stderr, so a mypy invocation failure is reported as FAIL instead of a silent PASS.
+- app/controller.py (#1): Added return-value checks at several `rollback.record()` sites; re-review found 12 occurrences, including one unchecked primary-move call, and several checks only log or break an inner loop rather than aborting the full transaction.
+- services/catalog_service.py (#6): Added an empty-library render path, but it passes `[]` to `_render()`, which expects a mapping; the path currently raises instead of writing an empty catalog.
+- tools/quality_gate.py (#7): The mypy step now checks `result.returncode`, but prints only stderr on failure; a type error emitted on stdout is hidden from the report.
 ### 2026-12-11 — docs: Add engineering review handoff
 - `CODE_REVIEW.md`: Document reproducible persistence, HTTP, catalog, and quality-gate findings with prioritized remediation and regression-test suggestions.
 
