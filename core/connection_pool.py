@@ -14,6 +14,43 @@ import threading
 from urllib.parse import urlsplit
 
 
+class PooledHeaders:
+    """Case-insensitive header mapping built from http.client's list of pairs.
+
+    http.client.response.getheaders() returns [(name, value), ...]. Callers such as
+    SteamService expect a mapping with .get(), so wrap the list here. Header name
+    lookup is case-insensitive per RFC 7230, and get_all() returns every value for
+    a name in case a header is repeated (e.g. Set-Cookie).
+    """
+
+    def __init__(self, pairs):
+        self._pairs = list(pairs or [])
+        self._by_name = {}
+        for name, value in self._pairs:
+            self._by_name.setdefault(name.lower(), value)
+
+    def get(self, name, default=None):
+        return self._by_name.get(name.lower(), default)
+
+    def __getitem__(self, name):
+            try:
+                return self._by_name[name.lower()]
+            except KeyError as err:
+                raise KeyError(name) from err
+
+    def get_all(self, name):
+        return [value for n, value in self._pairs if n.lower() == name.lower()]
+
+    def __iter__(self):
+        return iter(self._by_name)
+
+    def __len__(self):
+        return len(self._by_name)
+
+    def items(self):
+        return list(self._pairs)
+
+
 class _ConnectionPool:
     """HTTP/HTTPS connection pool with keep-alive for Steam API calls.
 
@@ -34,17 +71,16 @@ class _ConnectionPool:
             pool = self._pools.setdefault(host, [])
             in_use = self._in_use.setdefault(host, set())
 
-            # Try to reuse an existing connection
+            # Try to reuse an existing connection. Stale connections (server closed
+            # the idle socket) are detected on use: request() closes the connection
+            # and does not return it to the pool, so the next request builds a new
+            # one. Deliberately do not invalidate a healthy socket just to check it
+            # - that defeated keep-alive and forced a new TCP connection every time.
             while pool:
                 conn = pool.pop()
                 if conn not in in_use:
-                    try:
-                        # Test if connection is still alive
-                        conn.sock = None  # Force reconnect check on next request
-                        in_use.add(conn)
-                        return conn
-                    except Exception:
-                        continue
+                    in_use.add(conn)
+                    return conn
 
             # Create new connection
             conn = http.client.HTTPSConnection(host, timeout=self._timeout) if use_ssl else http.client.HTTPConnection(host, timeout=self._timeout)
@@ -87,7 +123,7 @@ class _ConnectionPool:
                 def __init__(self, status, data, headers):
                     self.status = status
                     self._data = data
-                    self.headers = headers
+                    self.headers = PooledHeaders(headers)
 
                 def read(self):
                     return self._data

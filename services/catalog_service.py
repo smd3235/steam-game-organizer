@@ -123,7 +123,22 @@ class CatalogService:
         # a valid index, and a write that fails four lines below still leaves metadata the scan just paid for.
         self._retain(library_root, categories)
         if not categories:
-            return []
+            # An empty library is a valid index: replace the old catalog with an empty-state page
+            # so stale game cards and actions do not point to files no longer present. Preserve the
+            # old catalog only when the root itself is unavailable (handled above).
+            self._remove_previous(library_root)
+            path = library_root / self.CATALOG_NAME
+            try:
+                path.write_text(self._render([], self.extract_folders, library_root), encoding="utf-8")
+            except OSError as exc:
+                self.logger.warning("CATALOG", f"WRITE_FAILED path=[{path}] error={type(exc).__name__}")
+                return []
+            if not (library_root / STATUS_NAME).exists():
+                write_status(library_root, empty_status(), self.logger)
+            if write_launcher:
+                self._write_chrome_launcher(library_root, path)
+            self.logger.info("CATALOG", "GENERATED files=1 games=0")
+            return [path]
         self._remove_previous(library_root)
         path = library_root / self.CATALOG_NAME
         try:

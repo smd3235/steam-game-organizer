@@ -14,16 +14,45 @@ local tree is fresh or invalid.
 from dataclasses import dataclass, field
 from pathlib import Path
 import json
+import logging
 import os
+import shutil
 import sys
 import tempfile
-import shutil
 import time
 from datetime import datetime, timezone
 
 from core.constants import APP_NAME
 
 ROTATED_LOGS = 10  # keep the last 10 run logs; older ones are removed
+
+log = logging.getLogger(__name__)
+
+
+def _atomic_copy(src: Path, dst: Path) -> bool:
+    """Copy src to dst atomically via a unique temp file + os.replace.
+
+    Returns True on success, False on failure. A partial direct copy can leave a
+    damaged destination file, so the temp file is written fully before replacing
+    the destination, and the old destination is left intact on any failure.
+    """
+    try:
+        fd, tmp = tempfile.mkstemp(dir=dst.parent, prefix=dst.name + ".", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "wb") as out:
+                with open(str(src), "rb") as inn:
+                    shutil.copyfileobj(inn, out)
+            os.replace(tmp, str(dst))
+            return True
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+    except OSError as exc:
+        log.warning("CONFIG", f"APPDATA_COPY_FAILED src=[{src}] dst=[{dst}] error={type(exc).__name__}: {exc}")
+        return False
 
 
 @dataclass
@@ -127,9 +156,14 @@ class AppConfig:
             try:
                 local_data = json.loads(self.settings_file.read_text(encoding="utf-8"))
                 local_root = local_data.get("library_root", "")
-                if local_root and Path(local_root).is_dir():
+                # Validate the value's type before passing it to Path(): a hand-edited or
+                # malformed settings file can hold a non-string (e.g. a list), which Path()
+                # rejects with TypeError instead of OSError/ValueError. Treat any
+                # non-string or missing value as invalid local settings and fall through
+                # to the appdata migration instead of crashing startup.
+                if isinstance(local_root, str) and local_root and Path(local_root).is_dir():
                     local_is_valid = True
-            except (OSError, ValueError, AttributeError):
+            except (OSError, ValueError, AttributeError, TypeError):
                 pass
 
         if local_is_valid:
@@ -138,23 +172,35 @@ class AppConfig:
         # Migrate all config files from appdata
         self.config_dir.mkdir(parents=True, exist_ok=True)
         for item in appdata.iterdir():
-            if item.is_file():
-                dest = self.config_dir / item.name
-                shutil.copy2(str(item), str(dest))
+            if not item.is_file():
+                continue
+            dest = self.config_dir / item.name
+            if not _atomic_copy(item, dest):
+                log.warning("CONFIG", f"APPDATA_MIGRATE_FAILED src=[{item}] dst=[{dest}]")
 
     def sync_to_appdata(self):
-        """Copy config files to %LOCALAPPDATA% for persistence across exe updates."""
+        """Copy config files to %LOCALAPPDATA% for persistence across exe updates.
+
+        Each file is written to a unique temp file and replaced atomically so a
+        locked, full, or unavailable LocalAppData location cannot leave a stale or
+        partially written destination. A failure is logged per-file but remains
+        non-fatal: the local config is still usable even when the mirror copy
+        cannot be made.
+        """
         appdata = self._appdata_config_dir()
         if not appdata:
             return
         try:
             appdata.mkdir(parents=True, exist_ok=True)
-            if self.config_dir.is_dir():
-                for item in self.config_dir.iterdir():
-                    if item.is_file():
-                        shutil.copy2(str(item), str(appdata / item.name))
-        except OSError:
-            pass
+        except OSError as exc:
+            log.warning("CONFIG", f"APPDATA_DIR_FAILED dst=[{appdata}] error={type(exc).__name__}: {exc}")
+            return
+        if not self.config_dir.is_dir():
+            return
+        for item in self.config_dir.iterdir():
+            if not item.is_file():
+                continue
+            _atomic_copy(item, appdata / item.name)
 
     @property
     def convert_archives(self):

@@ -23,7 +23,14 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-<!-- 2026-12-11: Add a verified review handoff so the next coding agent can prioritize concrete reliability findings. -->
+### 2026-12-11 — fix: CODE_REVIEW findings — persistence, HTTP, catalog, quality gate
+- core/config.py (#4): `_migrate_from_appdata()` now validates `library_root` is a string before `Path()` and catches `TypeError`, so a malformed settings value no longer crashes startup; falls through to the appdata migration instead.
+- core/config.py (#5): `sync_to_appdata()` and the appdata migration now copy files atomically via a unique temp file + `os.replace`, with per-file `OSError` logged instead of silently swallowed.
+- core/connection_pool.py (#2): `PooledResponse.headers` is now a case-insensitive `PooledHeaders` wrapper so `response.headers.get("Retry-After")` works on HTTP 429 responses instead of raising `AttributeError: 'list' object has no attribute 'get'`.
+- core/connection_pool.py (#3): `_get_connection()` no longer sets `conn.sock = None` on pooled connections, so keep-alive sockets are actually reused instead of forcing a new TCP connection every request.
+- app/controller.py (#1): All 10 `rollback.record()` call sites now check the return value; a failed journal write is logged at ERROR and stops further moves in that phase so a run cannot claim success without an undo record.
+- services/catalog_service.py (#6): An empty library now writes an empty-state `Game Library.html` instead of returning early and leaving the old page with stale game cards.
+- tools/quality_gate.py (#7): The mypy step now checks `result.returncode` and prints stderr, so a mypy invocation failure is reported as FAIL instead of a silent PASS.
 ### 2026-12-11 — docs: Add engineering review handoff
 - `CODE_REVIEW.md`: Document reproducible persistence, HTTP, catalog, and quality-gate findings with prioritized remediation and regression-test suggestions.
 

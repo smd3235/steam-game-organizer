@@ -77,7 +77,15 @@ def main() -> int:
     )
     our_errors = [l for l in result.stdout.splitlines()
                   if "review_view.py" in l or "models.py" in l]
-    if our_errors:
+    # A non-zero exit means mypy itself failed (config error, missing module,
+    # etc.) even if no matching stdout lines were produced. Include stderr so
+    # the failure is visible in the report instead of a silent PASS.
+    if result.returncode != 0:
+        if result.stderr.strip():
+            print(result.stderr.strip())
+        all_pass &= False
+        print("FAIL: mypy type check (modified files)")
+    elif our_errors:
         print("\n".join(our_errors))
         all_pass &= False
         print("FAIL: mypy type check (modified files)")

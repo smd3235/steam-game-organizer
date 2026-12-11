@@ -211,7 +211,8 @@ class AppController:
                 if not preview_only:
                     collapsed = self.services.library.enforce_single_archive(root, self.services.organizer, ctx, dedupe_journal)
                     if dedupe_journal:
-                        self.services.rollback.record(dedupe_journal)
+                        if not self.services.rollback.record(dedupe_journal):
+                            self.logger.error("ORGANIZER", f"DEDUPE_JOURNAL_FAILED moves={len(dedupe_journal)} the dedupe pass cannot be undone")
                     # No owned_dirs here, and deliberately: these rows land in the library's Archive/, which
                     # this run never created and which holds archives besides, so an undo restores them and
                     # removes nothing. Saying so beats passing a set that happens to be empty.
@@ -233,7 +234,8 @@ class AppController:
                 try:
                     archived = self._sweep_cross_category_duplicates(root, ctx, dedupe_journal)
                     if dedupe_journal:
-                        self.services.rollback.record(dedupe_journal)
+                        if not self.services.rollback.record(dedupe_journal):
+                            self.logger.error("ORGANIZER", f"CROSS_CATEGORY_JOURNAL_FAILED moves={len(dedupe_journal)} the cross-category sweep cannot be undone")
                     if archived:
                         phase("cross_category_duplicates_done", f"Cross-category duplicates archived — {archived} older copy(ies) moved to Archive/", archived=archived)
                     else:
@@ -275,7 +277,8 @@ class AppController:
                         work=work,
                     )
                     if dedupe_journal:
-                        self.services.rollback.record(dedupe_journal)
+                        if not self.services.rollback.record(dedupe_journal):
+                            self.logger.error("ORGANIZER", f"REPAIR_JOURNAL_FAILED moves={len(dedupe_journal)} the repair pass cannot be undone")
                     # No owned_dirs here, and deliberately: these rows land in the library's Archive/, which
                     # this run never created and which holds archives besides, so an undo restores them and
                     # removes nothing. Saying so beats passing a set that happens to be empty.
@@ -407,7 +410,8 @@ class AppController:
             try:
                 collapsed = self.services.library.enforce_single_archive(root, self.services.organizer, ctx, dedupe_journal)
                 if dedupe_journal:
-                    self.services.rollback.record(dedupe_journal)
+                    if not self.services.rollback.record(dedupe_journal):
+                        self.logger.error("ORGANIZER", f"ARTWORK_DEDUPE_JOURNAL_FAILED moves={len(dedupe_journal)} the dedupe pass cannot be undone")
                 phase("dedupe_done", "Kept one archive per game folder" + (f" ({collapsed} folder(s) collapsed)" if collapsed else " — nothing to collapse"))
             except CancellationError:
                 raise
@@ -428,7 +432,8 @@ class AppController:
                     zip_password="",
                 )
                 if dedupe_journal:
-                    self.services.rollback.record(dedupe_journal)
+                    if not self.services.rollback.record(dedupe_journal):
+                        self.logger.error("ORGANIZER", f"REPAIR_DONE_JOURNAL_FAILED moves={len(dedupe_journal)} the repair pass cannot be undone")
                 self._pending_repair_outcomes = repair_outcomes
                 # Any ZIP/RAR that was missed (not converted) gets moved to the library root
                 # so the next discovery pass picks it up as a new game.
@@ -683,7 +688,8 @@ class AppController:
             stranded = Path(stranded)
             if stranded.is_file() and not source.exists():
                 journal.append((source, stranded))
-                self.services.rollback.record(journal, owned_dirs)
+                if not self.services.rollback.record(journal, owned_dirs):
+                    self.logger.error("ORGANIZER", f"PARTIAL_MOVE_JOURNAL_FAILED moves={len(journal)} the partial move restore cannot be undone")
                 self._restore_moved(source, stranded, owned_dirs, library_root)
                 self.logger.error("ORGANIZER", f"ORGANIZE_MOVE_FAILED path=[{source}] landed=[{stranded}] error=[{type(move_error).__name__}] partial move restored, run continues")
         note = archive.conversion
@@ -796,7 +802,9 @@ class AppController:
                         moved.append(old)
                         journal.append((source, target))
                         self.logger.info("ORGANIZER", f"PROMOTION_ARCHIVED source=[{source}] target=[{target}]")
-                        self.services.rollback.record(journal)
+                        if not self.services.rollback.record(journal):
+                            self.logger.error("ORGANIZER", f"PROMOTION_JOURNAL_FAILED moves={len(journal)} the organize run cannot be undone")
+                            break
                     archived = set()
                     for old_path in existing.get(key, []):
                         ctx.checkpoint()
@@ -806,7 +814,9 @@ class AppController:
                         journal.append((old_path, target))
                         archived.add(str(old_path))
                         self.logger.info("ORGANIZER", f"EXISTING_ARCHIVE_MOVED source=[{old_path}] target=[{target}]")
-                        self.services.rollback.record(journal)
+                        if not self.services.rollback.record(journal):
+                            self.logger.error("ORGANIZER", f"EXISTING_JOURNAL_FAILED moves={len(journal)} the organize run cannot be undone")
+                            break
                     appid = str(getattr(primary.steam, "appid", "") or "").strip()
                     if appid:
                         # Same Steam appid, different archive filename: normalize_name() could not collapse
@@ -821,7 +831,9 @@ class AppController:
                             journal.append((old_path, target))
                             archived.add(str(old_path))
                             self.logger.info("ORGANIZER", f"EXISTING_ARCHIVE_MOVED_BY_APPID source=[{old_path}] target=[{target}] appid=[{appid}]")
-                            self.services.rollback.record(journal)
+                            if not self.services.rollback.record(journal):
+                                self.logger.error("ORGANIZER", f"APPID_JOURNAL_FAILED moves={len(journal)} the organize run cannot be undone")
+                                break
                     ctx.checkpoint()
                     source = primary.path
                     if not source.is_file():
@@ -969,7 +981,9 @@ class AppController:
                     journal.append((archive, target))
                     archived_count += 1
                     self.logger.info("ORGANIZER", f"CROSS_CATEGORY_DUPLICATE_ARCHIVED source=[{archive}] target=[{target}] appid=[{appid}]")
-                    self.services.rollback.record(journal)
+                    if not self.services.rollback.record(journal):
+                        self.logger.error("ORGANIZER", f"CROSS_CATEGORY_LOOP_JOURNAL_FAILED moves={len(journal)} the cross-category sweep cannot be undone")
+                        break
                 except Exception as exc:
                     self.logger.warning("ORGANIZER", f"CROSS_CATEGORY_DUPLICATE_FAILED source=[{archive}] error={type(exc).__name__}")
         return archived_count
