@@ -37,7 +37,9 @@ APP_ROOT = Path(__file__).resolve().parents[1]
 EXTRACT_PROGRESS_RE = re.compile(r"(\d{1,3})%\s*(.*)")
 
 # Extraction needs room for the unpacked files while the archive itself stays where it is.
-HEADROOM_FACTOR = 1.15  # floor, not a promise: a dense archive can grow several x over
+# A dense archive can expand several times its compressed size, so the headroom factor is
+# deliberately conservative: it is still a floor, not a guarantee.
+HEADROOM_FACTOR = 3.0  # floor, not a promise: a dense archive can grow several x over
 
 # find_tool() does not cache its result. Caching the tool path caused stale
 # results when tests re-pointed APP_ROOT at a scratch tree: the cached path
@@ -134,10 +136,6 @@ class ExtractService:
         bundled = ExtractService._bundled_tool()
         if bundled:
             return bundled, None
-        for name in ("7z", "7za"):
-            found = shutil.which(name)
-            if found:
-                return found, None
         for name in ("7z", "7za"):
             found = shutil.which(name)
             if found:

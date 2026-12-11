@@ -3,9 +3,12 @@ from datetime import datetime
 from html import escape
 from urllib.request import pathname2url
 from urllib.parse import quote
+import json
+import os
+import re
 import sys
+import tempfile
 import threading
-# Imports split one per line for GitHub readability.
 from core.library_summary import LibrarySummary
 from core.catalog_utils import (
     anchor,
@@ -30,8 +33,6 @@ from core.safe_folder_name import safe_folder_name
 from services.catalog_status import STATUS_NAME, already_extracted, empty_status, write_status, archive_has_changed_since_extraction
 from services.installer_detect import NEEDS_INSTALL_DIRNAME, has_needs_install_mark
 from utils.formatting import human_size
-import json
-import re
 
 # sort_date extracted to services\sort_date.py — see that module for its definition.
 from services.sort_date import sort_date
@@ -126,26 +127,24 @@ class CatalogService:
             # An empty library is a valid index: replace the old catalog with an empty-state page
             # so stale game cards and actions do not point to files no longer present. Preserve the
             # old catalog only when the root itself is unavailable (handled above).
-            self._remove_previous(library_root)
             path = library_root / self.CATALOG_NAME
-            try:
-                path.write_text(self._render({}, self.extract_folders, library_root), encoding="utf-8")
-            except OSError as exc:
-                self.logger.warning("CATALOG", f"WRITE_FAILED path=[{path}] error={type(exc).__name__}")
+            html = self._render({}, self.extract_folders, library_root)
+            if not self._atomic_write_text(path, html):
                 return []
+            # Only remove legacy variants once the replacement page is safely on disk.
+            self._remove_previous(library_root)
             if not (library_root / STATUS_NAME).exists():
                 write_status(library_root, empty_status(), self.logger)
             if write_launcher:
                 self._write_chrome_launcher(library_root, path)
             self.logger.info("CATALOG", "GENERATED files=1 games=0")
             return [path]
-        self._remove_previous(library_root)
         path = library_root / self.CATALOG_NAME
-        try:
-            path.write_text(self._render(categories, self.extract_folders, library_root), encoding="utf-8")
-        except OSError as exc:
-            self.logger.warning("CATALOG", f"WRITE_FAILED path=[{path}] error={type(exc).__name__}")
+        html = self._render(categories, self.extract_folders, library_root)
+        if not self._atomic_write_text(path, html):
             return []
+        # Only remove legacy variants once the replacement page is safely on disk.
+        self._remove_previous(library_root)
         # The status file is written only when it is not already there. A run's result is the thing a reader
         # comes back to the page for, and every scan regenerates the catalog - so overwriting it here would
         # erase the last run's outcome on the next scan, which is the one thing the banner exists to report.
@@ -258,6 +257,32 @@ class CatalogService:
                 launcher.unlink()
         except OSError as exc:
             self.logger.warning("CATALOG", f"OLD_FILE_REMOVE_FAILED path=[{launcher}] error={type(exc).__name__}")
+
+    def _atomic_write_text(self, path: Path, text: str):
+        """Write text to `path` atomically via a same-directory temp file + os.replace.
+
+        The existing file is never truncated until the new content is fully on disk, so a
+        disk-full or interrupted write leaves the previous valid catalog intact. Returns True
+        on success, False on failure (logged).
+        """
+        try:
+            fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as out:
+                    out.write(text)
+                    out.flush()
+                    os.fsync(out.fileno())
+                os.replace(tmp, str(path))
+                return True
+            except Exception:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                raise
+        except OSError as exc:
+            self.logger.warning("CATALOG", f"WRITE_FAILED path=[{path}] error={type(exc).__name__}")
+            return False
 
     def _write_chrome_launcher(self, library_root, html_path):
         # Only written when the machine has no browser association for .html at all, in which case double

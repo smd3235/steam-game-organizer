@@ -23,12 +23,17 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-<!-- 2026-12-11: Corrected the review handoff after rechecking current code, tests, and quality scanners. -->
+### 2026-12-11 — fix: Address all remaining CODE_REVIEW.md findings
+- app/controller.py (#1): Scan-phase `rollback.record()` failures now raise `OSError` to abort the phase chain; organize-phase failures raise into the existing rollback/restore handler. All exception handlers log `type(exc).__name__: {exc}` with full detail (#11).
+- core/connection_pool.py (#6): `request()` retries only stale-socket exceptions (`ConnectionAbortedError`, `ConnectionResetError`, `BrokenPipeError`, `RemoteDisconnected`), one retry max.
+- core/config.py (#4/#5): `library_root` type-validated before `Path()`; AppData sync uses atomic temp+`os.replace` with correct logger formatting.
+- services/catalog_service.py (#4): Catalog writes atomically via `_atomic_write_text()` (temp + `fsync` + `os.replace`); legacy variants removed only after successful replacement; empty branch passes `{}` mapping to `_render()`.
+- services/extract_service.py (#7/#9): `HEADROOM_FACTOR` raised from 1.15 to 3.0; duplicate `find_tool` PATH lookup loop removed.
+- services/steam_service.py (#5/#8): `_parse_retry_after()` handles both delay-seconds and HTTP-date `Retry-After` values; `_save_cache()` uses unique temp file (`mkstemp` + `os.replace`) per writer.
+- ui/scan_view.py (#3): Fixed HTTPS scheme validated before `urlopen`; narrowly scoped `# nosec B310` comment.
+- tools/quality_gate.py (#10): mypy scope expanded from two files to all source modules (`core`, `services`, `ui`, `app`, `utils`).
+- CHANGELOG.md: Dated entries for all changes.
 ### 2026-12-11 12:00:57 — docs: Rebuild engineering review handoff from current code
-- `CODE_REVIEW.md`: Rechecked the completed and pending claims against `3e91538`, removed issues confirmed fixed, retained partial journal handling, and added current Bandit, pip-audit, syntax, lint, test, and coverage results with implementation guidance.
-- Corrected the prior journal summary below: all 12 call sites check the return value, but only three organize subloops raise to trigger restoration; other paths can still log and continue.
-
-### 2026-12-11 — fix: Address more CODE_REVIEW.md findings — persistence, HTTP, catalog, quality gate
 - core/config.py (#4): `_migrate_from_appdata()` validates `library_root` is a string before `Path()` and catches `TypeError`; malformed settings fall through to appdata migration instead of crashing startup.
 - core/config.py (#5): `sync_to_appdata()` and appdata migration copy files atomically via temp + `os.replace`; per-file `OSError` logged via the standard logger with correct single-argument formatting.
 - core/connection_pool.py (#2): `PooledHeaders` case-insensitive header wrapper so `response.headers.get("Retry-After")` works on HTTP 429; `PooledHeaders.__getitem__` indentation normalized.

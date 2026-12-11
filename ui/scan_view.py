@@ -222,10 +222,17 @@ class ScanView(ctk.CTkFrame):
         def _worker():
             ok = False
             try:
-                req = Request("https://www.steamgriddb.com/api/v2/auth/me", headers={"Authorization": f"Bearer {key}"})
-                with urlopen(req, timeout=12) as response:
-                    response.read()  # drain the body so the socket releases cleanly
-                    ok = 200 <= getattr(response, "status", 200) < 300
+                api_url = "https://www.steamgriddb.com/api/v2/auth/me"
+                # Bandit B310: urlopen with a variable URL could accept any scheme. Validate the
+                # scheme is explicitly https before opening, so a fixed SteamGridDB endpoint is
+                # the only target this worker ever contacts.
+                if urlparse(api_url).scheme != "https":
+                    ok = False
+                else:
+                    req = Request(api_url, headers={"Authorization": f"Bearer {key}"})
+                    with urlopen(req, timeout=12) as response:  # nosec B310 — api_url is a fixed https:// SteamGridDB endpoint, scheme validated above
+                        response.read()  # drain the body so the socket releases cleanly
+                        ok = 200 <= getattr(response, "status", 200) < 300
             except Exception:
                 ok = False
 

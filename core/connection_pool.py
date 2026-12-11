@@ -130,16 +130,23 @@ class _ConnectionPool:
                 return self.headers
 
         try:
-            # Retry once with a fresh connection when the pooled socket has gone
-            # stale (server closed the idle connection). A second failure is
-            # surfaced to the caller rather than masked.
+            # Retry once only when the pooled socket has gone stale (server closed
+            # the idle connection). Other failures — TLS, protocol, response
+            # processing — are not retried: a non-idempotent method must not be
+            # replayed after the server may already have received it.
+            _RETRYABLE = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)
+            try:
+                from http.client import RemoteDisconnected
+                _RETRYABLE = _RETRYABLE + (RemoteDisconnected,)
+            except ImportError:
+                pass
             for attempt in range(2):
                 try:
                     conn.request(method, path, body=body, headers=headers or {})
                     response = conn.getresponse()
                     data = response.read()
                     return PooledResponse(response.status, data, response.getheaders())
-                except Exception:
+                except _RETRYABLE:
                     # Connection failed, don't return it to pool
                     try:
                         conn.close()

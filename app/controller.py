@@ -198,7 +198,7 @@ class AppController:
                 except CancellationError:
                     raise
                 except Exception as exc:
-                    self.logger.warning("APPLICATION", f"CLEANUP_FAILED error={type(exc).__name__}")
+                    self.logger.warning("APPLICATION", f"CLEANUP_FAILED root=[{root}] error={type(exc).__name__}: {exc}")
                     phase("cleanup_done", f"Cleanup skipped: {type(exc).__name__}", failed=True)
             else:
                 phase("cleanup_done", "Skipped in Preview Only — no files touched", skipped=True)
@@ -213,6 +213,7 @@ class AppController:
                     if dedupe_journal:
                         if not self.services.rollback.record(dedupe_journal):
                             self.logger.error("ORGANIZER", f"DEDUPE_JOURNAL_FAILED moves={len(dedupe_journal)} the dedupe pass cannot be undone")
+                            raise OSError("journal write failed")
                     # No owned_dirs here, and deliberately: these rows land in the library's Archive/, which
                     # this run never created and which holds archives besides, so an undo restores them and
                     # removes nothing. Saying so beats passing a set that happens to be empty.
@@ -222,7 +223,7 @@ class AppController:
             except CancellationError:
                 raise
             except Exception as exc:
-                self.logger.warning("APPLICATION", f"SINGLE_ARCHIVE_FAILED error={type(exc).__name__}")
+                self.logger.warning("APPLICATION", f"SINGLE_ARCHIVE_FAILED error={type(exc).__name__}: {exc}")
                 phase("dedupe_done", f"Could not check for duplicate archives: {type(exc).__name__}", failed=True)
             # Archive older copies of the same game that live in more than one category. Grouped by Steam appid
             # (each folder's .game-info.json): when an appid appears in two or more categories, every copy but
@@ -236,6 +237,7 @@ class AppController:
                     if dedupe_journal:
                         if not self.services.rollback.record(dedupe_journal):
                             self.logger.error("ORGANIZER", f"CROSS_CATEGORY_JOURNAL_FAILED moves={len(dedupe_journal)} the cross-category sweep cannot be undone")
+                            raise OSError("journal write failed")
                     if archived:
                         phase("cross_category_duplicates_done", f"Cross-category duplicates archived — {archived} older copy(ies) moved to Archive/", archived=archived)
                     else:
@@ -243,7 +245,7 @@ class AppController:
                 except CancellationError:
                     raise
                 except Exception as exc:
-                    self.logger.warning("APPLICATION", f"CROSS_CATEGORY_DUPLICATE_FAILED error={type(exc).__name__}")
+                    self.logger.warning("APPLICATION", f"CROSS_CATEGORY_DUPLICATE_FAILED error={type(exc).__name__}: {exc}")
                     phase("cross_category_duplicates_done", f"Cross-category duplicate sweep skipped: {type(exc).__name__}", failed=True)
             else:
                 phase("cross_category_duplicates_done", "Skipped in Preview Only — no files touched", skipped=True)
@@ -279,6 +281,7 @@ class AppController:
                     if dedupe_journal:
                         if not self.services.rollback.record(dedupe_journal):
                             self.logger.error("ORGANIZER", f"REPAIR_JOURNAL_FAILED moves={len(dedupe_journal)} the repair pass cannot be undone")
+                            raise OSError("journal write failed")
                     # No owned_dirs here, and deliberately: these rows land in the library's Archive/, which
                     # this run never created and which holds archives besides, so an undo restores them and
                     # removes nothing. Saying so beats passing a set that happens to be empty.
@@ -289,7 +292,7 @@ class AppController:
                 except CancellationError:
                     raise
                 except Exception as exc:
-                    self.logger.warning("APPLICATION", f"PENDING_CONVERT_FAILED error={type(exc).__name__}")
+                    self.logger.warning("APPLICATION", f"PENDING_CONVERT_FAILED error={type(exc).__name__}: {exc}")
                     phase("repair_done", f"Repair pass failed: {type(exc).__name__}", failed=True)
             # Discovery telemetry keeps its original positional callback contract.
             phase("discover", "Scanning for archives")
@@ -343,7 +346,7 @@ class AppController:
             except CancellationError:
                 raise
             except Exception as exc:
-                self.logger.warning("APPLICATION", f"LIBRARY_AUDIT_FAILED error={type(exc).__name__}")
+                self.logger.warning("APPLICATION", f"LIBRARY_AUDIT_FAILED error={type(exc).__name__}: {exc}")
                 phase("audit_done", f"Library audit skipped: {type(exc).__name__}", failed=True)
             phase("catalog", "Generating the game catalog")
             try:
@@ -359,7 +362,7 @@ class AppController:
             except CancellationError:
                 raise
             except Exception as exc:
-                self.logger.warning("APPLICATION", f"CATALOG_GENERATE_FAILED error={type(exc).__name__}")
+                self.logger.warning("APPLICATION", f"CATALOG_GENERATE_FAILED error={type(exc).__name__}: {exc}")
                 phase("catalog_done", f"Catalog skipped: {type(exc).__name__}", failed=True)
             return result
 
@@ -404,7 +407,7 @@ class AppController:
             except CancellationError:
                 raise
             except Exception as exc:
-                self.logger.warning("APPLICATION", f"ARTWORK_CLEANUP_FAILED error={type(exc).__name__}")
+                self.logger.warning("APPLICATION", f"ARTWORK_CLEANUP_FAILED error={type(exc).__name__}: {exc}")
                 phase("cleanup_done", f"Cleanup skipped: {type(exc).__name__}", failed=True)
             phase("dedupe", "Collapsing duplicate archives in game folders")
             try:
@@ -416,7 +419,7 @@ class AppController:
             except CancellationError:
                 raise
             except Exception as exc:
-                self.logger.warning("APPLICATION", f"ARTWORK_DEDUPE_FAILED error={type(exc).__name__}")
+                self.logger.warning("APPLICATION", f"ARTWORK_DEDUPE_FAILED error={type(exc).__name__}: {exc}")
                 phase("dedupe_done", f"Dedupe skipped: {type(exc).__name__}", failed=True)
             phase("repair", "Checking organized folders for leftover ZIP/RAR archives")
             repair_outcomes = []
@@ -448,12 +451,12 @@ class AppController:
                         shutil.move(str(p), str(target))
                         self.logger.info("APPLICATION", f"MISSED_ARCHIVE_MOVED source=[{p}] destination=[{target}]")
                     except OSError as exc:
-                        self.logger.warning("APPLICATION", f"MISSED_ARCHIVE_MOVE_FAILED source=[{p}] error={type(exc).__name__}")
+                        self.logger.warning("APPLICATION", f"MISSED_ARCHIVE_MOVE_FAILED source=[{p}] error={type(exc).__name__}: {exc}")
                 phase("repair_done", f"Repair pass finished — {converted} archive(s) converted" if converted else "Repair pass finished — every organized archive is already 7z")
             except CancellationError:
                 raise
             except Exception as exc:
-                self.logger.warning("APPLICATION", f"ARTWORK_REPAIR_FAILED error={type(exc).__name__}")
+                self.logger.warning("APPLICATION", f"ARTWORK_REPAIR_FAILED error={type(exc).__name__}: {exc}")
                 phase("repair_done", f"Repair pass failed: {type(exc).__name__}", failed=True)
             phase("discover", "Scanning for archives")
             wrapped_progress = (lambda *event: self.dispatch(lambda event=event: scan_progress(event))) if scan_progress else None
@@ -468,7 +471,7 @@ class AppController:
             except CancellationError:
                 raise
             except Exception as exc:
-                self.logger.warning("APPLICATION", f"ARTWORK_CATALOG_FAILED error={type(exc).__name__}")
+                self.logger.warning("APPLICATION", f"ARTWORK_CATALOG_FAILED error={type(exc).__name__}: {exc}")
                 phase("catalog_done", f"Catalog generation skipped: {type(exc).__name__}", failed=True)
             if not archives:
                 phase("artwork_done", "No new archives found — artwork cache is fresh")
@@ -541,7 +544,7 @@ class AppController:
         except Exception as exc:
             # Named rather than swallowed silently: this is the one place a scan does something strictly
             # optional, and a failure here should be visible in the log without affecting the scan.
-            self.logger.debug("SCAN", f"SUMMARY_NOT_RECORDED error={type(exc).__name__}")
+            self.logger.debug("SCAN", f"SUMMARY_NOT_RECORDED error={type(exc).__name__}: {exc}")
 
     def verify_all(self, archives, on_progress, done, download_artwork=True):
         def work(ctx):
@@ -924,7 +927,7 @@ class AppController:
             try:
                 self.services.catalog.generate(target_root, self.services.organizer.needs_catalog_launcher())
             except Exception as exc:
-                self.logger.warning("APPLICATION", f"CATALOG_GENERATE_FAILED error={type(exc).__name__}")
+                self.logger.warning("APPLICATION", f"CATALOG_GENERATE_FAILED error={type(exc).__name__}: {exc}")
             # The games that could not be filed are handed back too. The Done screen counts what a run achieved
             # from this list, and a game that was quietly dropped from it is a game the user is never told about.
             return moved + failed
@@ -983,11 +986,11 @@ class AppController:
                     archived_count += 1
                     self.logger.info("ORGANIZER", f"CROSS_CATEGORY_DUPLICATE_ARCHIVED source=[{archive}] target=[{target}] appid=[{appid}]")
                 except Exception as exc:
-                    self.logger.warning("ORGANIZER", f"CROSS_CATEGORY_DUPLICATE_FAILED source=[{archive}] error={type(exc).__name__}")
+                    self.logger.warning("ORGANIZER", f"CROSS_CATEGORY_DUPLICATE_FAILED source=[{archive}] error={type(exc).__name__}: {exc}")
                     continue
                 if not self.services.rollback.record(journal):
                     self.logger.error("ORGANIZER", f"CROSS_CATEGORY_LOOP_JOURNAL_FAILED moves={len(journal)} the cross-category sweep cannot be undone")
-                    break
+                    raise OSError("journal write failed")
         return archived_count
 
     def _organize_ok(self, result, done):
@@ -1008,7 +1011,7 @@ class AppController:
                 try:
                     self.services.catalog.invalidate_summary()
                 except Exception as exc:
-                    self.logger.warning("APPLICATION", f"CATALOG_INDEX_INVALIDATE_FAILED error={type(exc).__name__}")
+                    self.logger.warning("APPLICATION", f"CATALOG_INDEX_INVALIDATE_FAILED error={type(exc).__name__}: {exc}")
             return result
 
         return self._submit("undoing", work, lambda r: self._undo_ok(r, done), lambda e: self._failed("undo", e))

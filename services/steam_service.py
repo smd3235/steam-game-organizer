@@ -2,10 +2,14 @@
 
 import contextlib
 import json
+import os
 import re
 import subprocess
+import tempfile
 import time
 from dataclasses import asdict
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import quote
 from urllib.error import HTTPError, URLError
@@ -35,6 +39,33 @@ _DETAILS_CACHE_TTL_SECONDS = 3600  # 1 hour
 _rate_limited_until: float = 0.0  # monotonic time when the rate limit expires
 _backoff_delay: float = 1.0  # current backoff delay in seconds, doubles on each 429
 _MAX_BACKOFF: float = 60.0  # cap the backoff so a single bad run doesn't stall forever
+
+
+def _parse_retry_after(value: str) -> float | None:
+    """Parse an HTTP Retry-After value into a delay in seconds.
+
+    Retry-After supports two forms: a delay in seconds (e.g. "120") or an HTTP-date
+    (e.g. "Wed, 21 Oct 2015 07:28:00 GMT"). Returns None when neither form parses,
+    so the caller falls back to exponential backoff.
+    """
+    # Delay-seconds form: a plain integer or float.
+    try:
+        return float(value)
+    except ValueError:
+        pass
+    # HTTP-date form: parse and convert to a delay relative to now.
+    try:
+        when = parsedate_to_datetime(value)
+        if when is None:
+            return None
+        # parsedate_to_datetime returns an aware datetime in UTC for GMT dates.
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        now = datetime.now(timezone.utc)
+        delay = (when - now).total_seconds()
+        return max(delay, 0.0)
+    except (ValueError, TypeError, OverflowError):
+        return None
 
 
 # How close an AppID read out of an archive has to look to the filename before it is believed. Low enough to
@@ -120,9 +151,21 @@ class SteamService:
             return
         try:
             self.cache_file.parent.mkdir(parents=True, exist_ok=True)
-            temp = self.cache_file.with_suffix(".tmp")
-            temp.write_text(json.dumps({key: asdict(value) for key, value in self.cache.items()}, indent=2), encoding="utf-8")
-            temp.replace(self.cache_file)
+            # Unique temp file in the same directory so concurrent writers cannot
+            # clobber each other's temp file. Atomic replace afterward.
+            fd, tmp = tempfile.mkstemp(dir=self.cache_file.parent, prefix=self.cache_file.name + ".", suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as out:
+                    out.write(json.dumps({key: asdict(value) for key, value in self.cache.items()}, indent=2))
+                    out.flush()
+                    os.fsync(out.fileno())
+                os.replace(tmp, self.cache_file)
+            except Exception:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                raise
         except OSError as exc:
             self.logger.debug("STEAM", f"CACHE_WRITE_FAILED error={type(exc).__name__}")
 
@@ -191,13 +234,12 @@ class SteamService:
         # next request doesn't just get rejected again.
         if response.status == 429:
             retry_after = response.headers.get("Retry-After")
+            now = time.monotonic()
             if retry_after:
-                try:
-                    _rate_limited_until = time.monotonic() + float(retry_after)
-                except ValueError:
-                    _rate_limited_until = time.monotonic() + _backoff_delay
+                delay = _parse_retry_after(retry_after)
+                _rate_limited_until = now + (delay if delay is not None else _backoff_delay)
             else:
-                _rate_limited_until = time.monotonic() + _backoff_delay
+                _rate_limited_until = now + _backoff_delay
             _backoff_delay = min(_backoff_delay * 2, _MAX_BACKOFF)
             self.logger.warning("STEAM", f"RATE_LIMITED url=[{url}] retry_after={retry_after} backoff={_backoff_delay:.1f}s")
             raise RuntimeError(f"Steam rate-limited (HTTP 429), retry after {_rate_limited_until - time.monotonic():.0f}s")

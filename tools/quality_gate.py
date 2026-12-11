@@ -71,12 +71,12 @@ def main() -> int:
 
     # 5. Type checking on source modules we modified
     result = subprocess.run(
-        [str(runtime_python), "-m", "mypy", "ui/review_view.py", "core/models.py",
+        [str(runtime_python), "-m", "mypy", "core", "services", "ui", "app", "utils",
          "--ignore-missing-imports", "--follow-imports=skip"],
         cwd=ROOT, capture_output=True, text=True,
     )
     our_errors = [l for l in result.stdout.splitlines()
-                  if "review_view.py" in l or "models.py" in l]
+                  if any(mod in l for mod in ("core/", "services/", "ui/", "app/", "utils/"))]
     # A non-zero exit means mypy itself failed (config error, missing module,
     # etc.) even if no matching stdout lines were produced. Print both stdout
     # and stderr so the actual diagnostic is visible instead of hidden.
