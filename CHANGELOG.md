@@ -23,6 +23,10 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+<!-- 2026-12-11: Add a verified review handoff so the next coding agent can prioritize concrete reliability findings. -->
+### 2026-12-11 — docs: Add engineering review handoff
+- `CODE_REVIEW.md`: Document reproducible persistence, HTTP, catalog, and quality-gate findings with prioritized remediation and regression-test suggestions.
+
 <!-- 2026-12-11: Record the build/test-hook and artwork-test corrections made after reproducing the post-build failures. -->
 ### 2026-12-11 — fix: Align post-build checks with the quality gate
 - `tools/test_suite.py`: Centralize pytest selection and Tcl/Tk environment so quality-gate and backup checks run the same supported suite.
