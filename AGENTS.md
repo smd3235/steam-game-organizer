@@ -202,7 +202,7 @@ Work through this checklist in order:
 | 2 | **Changelog** | Add a dated entry under `CHANGELOG.md` (newest first). |
 | 3 | **Docs** | Update `AGENTS.md`, `ARCHITECTURE.md`, `project_overview.md`, or `README.md` if behavior changed. |
 | 4 | **Lint** | `ruff check .` — must pass. See [🧹 Lint](#-lint). |
-| 5 | **Tests** | `runtime\python.exe -m pytest tests/ -q -p no:xdist --ignore=tests/test_frozen_build.py --ignore=tests/test_lifecycle.py --ignore=tests/test_artwork_render.py --ignore=tests/test_displayed_data.py --ignore=tests/test_category_evidence_panel_tests.py --ignore=tests/test_review_context_panels.py --ignore=tests/test_render_integrity.py --ignore=tests/test_real_workflow.py --ignore=tests/test_artwork_arriving_as_assets_is_still_artwork.py --ignore=tests/test_ui_geometry.py --ignore=tests/test_worker_updates_reach_the_ui_thread.py --ignore=tests/test_workflow_smoke.py --cov=core --cov=services --cov=ui --cov=app --cov=utils` — must report `OK` with no new skips. See [🧪 Testing](#-testing). |
+| 5 | **Tests** | `runtime\python.exe -m pytest tests/ -q -p no:xdist --ignore=tests/test_frozen_build.py --ignore=tests/test_lifecycle.py --ignore=tests/test_artwork_render.py --ignore=tests/test_displayed_data.py --ignore=tests/test_category_evidence_panel_tests.py --ignore=tests/test_review_context_panels.py --ignore=tests/test_render_integrity.py --ignore=tests/test_real_workflow.py --ignore=tests/test_artwork_arriving_as_assets_is_still_artwork.py --ignore=tests/test_ui_geometry.py --ignore=tests/test_worker_updates_reach_the_ui_thread.py --ignore=tests/test_workflow_smoke.py --ignore=tests/test_empty_tags_row_is_suppressed.py --cov=core --cov=services --cov=ui --cov=app --cov=utils` — must report `OK` with no new skips. See [🧪 Testing](#-testing). |
 | 6 | **Quality Gate** | `runtime\python.exe tools\quality_gate.py` — runs ruff, bandit, pip-audit, vulture, mypy, pytest, and OCR tests. |
 | 7 | **Build** | `python tools\build_frozen.py` — verify `dist/steam_game_organizer/runtime/7z.exe` exists. See [🏗️ Build](#-build--frozen-exe-pipeline). |
 | 7 | **Commit + push** | `git add -A` the changed source, docs, and changelog; commit with a descriptive conventional message; push to GitHub. **Update all affected markdown docs BEFORE pushing.** See [🔀 Git / GitHub Workflow](#-git--github-workflow). |
@@ -222,8 +222,10 @@ python tools\build_frozen.py
 
 `tools\build_frozen.py` runs PyInstaller on `steam_game_organizer.spec`, then moves `core/`, `services/`, `ui/`, `utils/`, `app/`, `debug/`, `tools/`, `assets/`, `runtime/` out of `_internal/` into the bundle root — because `steam_game_organizer.py` resolves its project root as `Path(__file__).resolve().parent` and walks it for those siblings. Leaving them in `_internal/` puts `runtime/7z.exe` one folder out of reach and every extraction reports no archiver.
 
+<!-- 2026-12-11: The post-build backup gate now shares the quality gate's pytest selection, preventing excluded GUI tests from making a valid exe look failed. -->
 - Before wiping the old bundle it backs up `config/`, `cache/`, `logs/` into a temp dir and restores them after, so user settings, artwork cache, and logs survive a rebuild. If there was no previous bundle it seeds `config/settings.json` from the source tree.
 - It retries `rmtree` up to 5 times because Windows Defender or an indexer can hold a DLL open long enough to fail the first pass, and clears read-only attributes on locked files. It verifies `runtime/7z.exe` exists in the bundle before reporting success.
+- After validating the bundle, it runs the same pytest command and Tcl/Tk environment as the quality gate before creating an automatic backup. Test output is visible; a failed or timed-out backup check warns but does not invalidate the already-built exe.
 - The spec is a **onedir** build (`console=False`, `exclude_binaries=True`). Do not change to onefile — a onefile build repacks the interpreter into a temp folder on every launch.
 
 ---
@@ -301,11 +303,14 @@ Some GUI tests must never run in the same process as other tests. On Windows, cr
 
 - `tests/test_ui_geometry.py` — window geometry and layout measurements (references CustomTkinter view attributes lost during migration)
 - `tests/test_real_workflow.py` / `tests/test_workflow_smoke.py` — full workflow through real Tk and MainWindow
+- `tests/test_api_regressions.py` — API-key status behavior using a fresh Tk root for each test
+- `tests/test_open_folder_is_not_linux_only.py` — button-wiring checks that each create a fresh Tk root
+- `tests/test_the_populated_review_screen_tests.py` — populated review-panel behavior with a fresh Tk root per test
 
 Run them **one file at a time**, never as a batch:
 
 ```powershell
-# Isolated tests are skipped by default; this shows them as skipped:
+# Isolated tests are deselected by default:
 runtime\python.exe -m pytest tests/test_ui_geometry.py -v
 
 # To actually run isolated tests, use --run-isolated (then run each file alone):

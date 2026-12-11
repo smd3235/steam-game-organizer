@@ -1,4 +1,5 @@
 from pathlib import Path
+import ctypes
 import glob as globmod
 import fnmatch
 import json
@@ -6,6 +7,7 @@ import os
 import re
 import shutil
 import time
+from ctypes import wintypes
 # Imports split one per line for GitHub readability.
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from core.constants import ARCHIVE_EXTENSIONS, LOCK_MARKER, LIBRARY_RESERVED_DIRS, TEMP_DIR_PREFIX, TEMP_FILE_TAG
@@ -320,14 +322,26 @@ class LibraryService:
 
     @staticmethod
     def _pid_alive(pid):
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
+        if pid <= 0:
             return False
-        except PermissionError:
-            return True
-        except OSError:
-            return False
+        # On Windows, os.kill(pid, 0) sends CTRL_C_EVENT instead of probing liveness.
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        open_process = kernel32.OpenProcess
+        open_process.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        open_process.restype = wintypes.HANDLE
+        close_handle = kernel32.CloseHandle
+        close_handle.argtypes = (wintypes.HANDLE,)
+        close_handle.restype = wintypes.BOOL
+        handle = open_process(0x00100000, False, pid)  # SYNCHRONIZE access only.
+        if not handle:
+            error = ctypes.get_last_error()
+            if error == 5:  # ERROR_ACCESS_DENIED means the process exists but is protected.
+                return True
+            if error in (87, 1168):  # ERROR_INVALID_PARAMETER / ERROR_NOT_FOUND.
+                return False
+            raise ctypes.WinError(error)
+        if not close_handle(handle):
+            raise ctypes.WinError(ctypes.get_last_error())
         return True
 
     def _temp_is_stale(self, path):

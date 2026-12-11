@@ -18,27 +18,41 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BACKUP_DIR = ROOT / "backup"
 SEVEN_ZIP = ROOT / "runtime" / "7z.exe"
+TEST_TIMEOUT_SECONDS = 900
+
+if __package__:
+    from .test_suite import pytest_command, pytest_environment
+else:
+    # The bundled interpreter's ._pth excludes the script directory unless the tool adds it.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_suite import pytest_command, pytest_environment
 
 
 def run_tests() -> bool:
-    """Run test suite and return True if all pass.
-
-    The timeout is 900s, not 180s. The suite includes `tests/test_frozen_build.py`, which runs a real
-    PyInstaller build, so a legitimate pass takes minutes - and every `build_frozen.py` finishes with this
-    check. At 180s the run hit `TimeoutExpired`, which the caller can only report as "Tests failed", so a
-    healthy build was repeatedly announced as a broken one.
-    """
-    result = subprocess.run(
-        [str(ROOT / "runtime" / "python.exe"), "-c",
-         "import sys,unittest; sys.path.insert(0,'.'); "
-         "result=unittest.TextTestRunner(verbosity=0).run("
-         "unittest.defaultTestLoader.discover('tests', pattern='test_*.py')); "
-         "sys.exit(0 if result.wasSuccessful() else 1)"],
-        cwd=ROOT,
-        capture_output=True,
-        timeout=900,
-    )
-    return result.returncode == 0
+    """Run the same supported pytest suite as the quality gate before making a backup."""
+    command = pytest_command(ROOT / "runtime" / "python.exe")
+    try:
+        # Stream pytest's report; hiding output made backup failures impossible to diagnose.
+        result = subprocess.run(
+            command,
+            cwd=ROOT,
+            env=pytest_environment(ROOT),
+            timeout=TEST_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        print(
+            f"ERROR: pytest suite timed out after {TEST_TIMEOUT_SECONDS}s; backup aborted.",
+            file=sys.stderr,
+        )
+        return False
+    if result.returncode != 0:
+        print(
+            f"ERROR: pytest suite failed with exit code {result.returncode}; backup aborted.",
+            file=sys.stderr,
+        )
+        return False
+    return True
 
 
 def latest_backup_age_days() -> float | None:

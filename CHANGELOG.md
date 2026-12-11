@@ -23,6 +23,17 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+<!-- 2026-12-11: Record the build/test-hook and artwork-test corrections made after reproducing the post-build failures. -->
+### 2026-12-11 — fix: Align post-build checks with the quality gate
+- `tools/test_suite.py`: Centralize pytest selection and Tcl/Tk environment so quality-gate and backup checks run the same supported suite.
+- `tests/conftest.py`, `tests/test_api_regressions.py`, `tests/test_open_folder_is_not_linux_only.py`, `tests/test_the_populated_review_screen_tests.py`: Truly deselect isolated GUI tests by default, preventing unsafe Tk-root reuse without adding skipped tests.
+- `services/library_service.py`: Replace Windows `os.kill(pid, 0)` liveness checks, which send Ctrl+C, with a non-signaling process-handle probe.
+- `tools/auto_backup.py`: Replace unfiltered unittest discovery with the shared pytest suite, show failure details, and report timeout/failure explicitly before skipping backup.
+- `tools/build_frozen.py`: Warn when optional backup verification fails without misreporting a successfully built executable.
+- `tests/test_artwork_render.py`: Import `importlib.util` explicitly and actually disable the already-imported Pillow decoder in missing-decoder tests.
+- `tests/test_auto_backup.py`: Cover shared test configuration, visible suite failures, and timeout handling.
+- `tools/quality_gate.py`, `AGENTS.md`, `ARCHITECTURE.md`: Reuse and document the shared test contract.
+
 ### 2026-12-11 — fix: Make catalog HTML actions reliable
 - `services/catalog_service.py`: Bind copy/setup actions once instead of again on every path edit; report failed clipboard copies accurately; keep the setup fallback hidden until requested; remove unreliable protocol-handler detection that could block valid clicks; keep labeled selection checkboxes disabled and outside the Steam link until selection mode; make multi-select cancellable and disable extraction until at least two games are selected; fix Clear so the count and disabled state update after unchecking.
 - `tests/test_catalog_page.py`: Cover checkbox placement, stable action wiring, and multi-select button state.

@@ -18,7 +18,7 @@ itself green while running nothing - on exactly the machines whose artwork cache
 from __future__ import annotations
 
 import atexit
-import importlib
+import importlib.util
 import io
 import shutil
 import struct
@@ -169,6 +169,8 @@ class TestArtworkRenders(unittest.TestCase):
 
         path = self.scratch / "steam_header.jpg"
         path.write_bytes(_jpeg_bytes())
+        # Image was imported when the panel module loaded, so block its decoder as well as future PIL imports.
+        real_image_open = panel_module.Image.open
         real_import = builtins.__import__
         real_which = shutil.which
 
@@ -176,6 +178,9 @@ class TestArtworkRenders(unittest.TestCase):
             if name == "PIL" or name.startswith("PIL."):
                 raise ImportError("Pillow is hidden for this test")
             return real_import(name, *args, **kwargs)
+
+        def no_image_decoder(*args, **kwargs):
+            raise ImportError("Pillow is hidden for this test")
 
         # ffmpeg is neutralised as well, so this test means the same thing on a machine that has it. Otherwise
         # the ffmpeg branch would decode the JPEG and the panel would show a picture, which is not the
@@ -185,6 +190,8 @@ class TestArtworkRenders(unittest.TestCase):
 
         builtins.__import__ = no_pillow
         self.addCleanup(setattr, builtins, "__import__", real_import)
+        panel_module.Image.open = no_image_decoder
+        self.addCleanup(setattr, panel_module.Image, "open", real_image_open)
         panel_module.shutil.which = no_ffmpeg
         self.addCleanup(setattr, panel_module.shutil, "which", real_which)
         # Cleared rather than left set, because a leftover image would mask the message.
@@ -207,6 +214,8 @@ class TestArtworkRenders(unittest.TestCase):
 
         path = self.scratch / "steam_header.jpg"
         path.write_bytes(_jpeg_bytes())
+        # Image was imported when the panel module loaded, so block its decoder as well as future PIL imports.
+        real_image_open = panel_module.Image.open
         real_import = builtins.__import__
         real_which = shutil.which
 
@@ -215,11 +224,16 @@ class TestArtworkRenders(unittest.TestCase):
                 raise ImportError("Pillow is hidden for this test")
             return real_import(name, *args, **kwargs)
 
+        def no_image_decoder(*args, **kwargs):
+            raise ImportError("Pillow is hidden for this test")
+
         def no_ffmpeg(cmd, *args, **kwargs):
             return None if cmd == "ffmpeg" else real_which(cmd, *args, **kwargs)
 
         builtins.__import__ = no_pillow
         self.addCleanup(setattr, builtins, "__import__", real_import)
+        panel_module.Image.open = no_image_decoder
+        self.addCleanup(setattr, panel_module.Image, "open", real_image_open)
         panel_module.shutil.which = no_ffmpeg
         self.addCleanup(setattr, panel_module.shutil, "which", real_which)
         self.panel.label.configure(image="")

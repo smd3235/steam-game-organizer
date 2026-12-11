@@ -180,7 +180,10 @@ def main():
 
     # Run automated backup if conditions are met (no backup in 3 days, tests pass)
     print("Checking backup conditions...")
-    run_backup_if_needed()
+    backup_result = run_backup_if_needed()
+    # Backup verification is optional; report its failure without mislabeling a valid exe build as failed.
+    if backup_result:
+        print("WARNING: Frozen exe built successfully, but the automated backup did not complete successfully.")
 
     return 0
 

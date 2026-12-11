@@ -6,9 +6,6 @@ created and destroyed in sequence. These tests are deselected by default; use
 `--run-isolated` to include them (and then run each test file alone).
 """
 
-import pytest
-
-
 def pytest_addoption(parser):
     parser.addoption(
         "--run-isolated",
@@ -21,7 +18,14 @@ def pytest_addoption(parser):
 def pytest_collection_modifyitems(config, items):
     if config.getoption("--run-isolated"):
         return
-    skip_isolated = pytest.mark.skip(reason="isolated GUI test - run alone with --run-isolated")
+    selected = []
+    deselected = []
     for item in items:
         if item.get_closest_marker("isolated"):
-            item.add_marker(skip_isolated)
+            deselected.append(item)
+        else:
+            selected.append(item)
+    if deselected:
+        # Skip markers count as suite skips; these GUI tests should be excluded from batch runs entirely.
+        items[:] = selected
+        config.hook.pytest_deselected(items=deselected)

@@ -11,6 +11,7 @@ suggested_category must differ so the "Remembered as ... instead" line actually 
 
 import unittest
 import tkinter as tk
+import pytest
 from pathlib import Path
 from core.constants import CategoryEvidence
 from core.models import GameArchive
@@ -23,6 +24,8 @@ from tests.test_helpers import shown
 from tests.tk_support import sandbox_app
 
 
+# Each test creates a fresh Tk root; these checks must not run in a shared GUI batch.
+@pytest.mark.isolated
 class ThePopulatedReviewScreenTests(unittest.TestCase):
     """The panels inside the real view, at both window sizes the app allows.
 

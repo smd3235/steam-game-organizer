@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import tkinter as tk
+import pytest
 
 from ui.scan_view import ScanView
 
@@ -26,6 +27,8 @@ def _tmp_dir(test_case):
     return tmp
 
 
+# Each test creates a Tk root; keep this module out of same-process GUI batches.
+@pytest.mark.isolated
 class TestApiKeyCheckDoesNotLeakTheSocket(unittest.TestCase):
     """The SteamGridDB connection test read the status code and left the response body undrained.
 

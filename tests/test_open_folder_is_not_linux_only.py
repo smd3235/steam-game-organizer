@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 import tkinter
+import pytest
 from ui.artwork_view import ArtworkView
 from utils.desktop import open_folder
 
@@ -62,6 +63,8 @@ class TestOpenFolderIsNotLinuxOnly(unittest.TestCase):
             "a missing folder was handed to the shell instead of being refused",
         )
 
+    # Each button-wiring check creates a fresh Tk root, which cannot share a batch process safely on Windows.
+    @pytest.mark.isolated
     def test_the_library_button_goes_through_the_helper(self):
         from tests.test_ui_geometry import _measured_window
         from tests.tk_support import sandbox_app
@@ -76,6 +79,7 @@ class TestOpenFolderIsNotLinuxOnly(unittest.TestCase):
             app.window.open_library()
             helper.assert_called_once_with(self.folder)
 
+    @pytest.mark.isolated
     def test_the_artwork_screen_goes_through_the_helper(self):
         import tkinter as tk
 

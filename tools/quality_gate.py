@@ -14,13 +14,18 @@ Runs all verification tools in one pass:
 Exit code: 0 if all pass, 1 if any fail.
 """
 
-import os
 import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+if __package__:
+    from .test_suite import pytest_command, pytest_environment
+else:
+    # The bundled interpreter's ._pth excludes the script directory unless the tool adds it.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_suite import pytest_command, pytest_environment
 
+ROOT = Path(__file__).resolve().parent.parent
 
 def run(cmd: list[str], description: str, cwd: Path | None = None,
         env: dict | None = None, fail_on_error: bool = True) -> bool:
@@ -83,31 +88,12 @@ def main() -> int:
     #    and GUI tests that crash the Tcl interpreter when run together on Windows
     #    due to Tcl/Tk not supporting repeated tk.Tk() creation — these pass
     #    individually when run in isolation)
-    env = os.environ.copy()
-    env["TCL_LIBRARY"] = str(ROOT / "runtime" / "tcl" / "tcl8.6")
-    env["TK_LIBRARY"] = str(ROOT / "runtime" / "tcl" / "tk8.6")
+    # Reuse the shared test contract so backup checks cannot drift from this gate.
     all_pass &= run(
-        [str(runtime_python), "-m", "pytest", "tests/", "-q",
-         "-p", "no:xdist",  # xdist causes Tkinter init failures in parallel
-         "--ignore=tests/test_frozen_build.py",
-         "--ignore=tests/test_lifecycle.py",
-         "--ignore=tests/test_artwork_render.py",
-         "--ignore=tests/test_displayed_data.py",
-         "--ignore=tests/test_category_evidence_panel_tests.py",
-         "--ignore=tests/test_review_context_panels.py",
-         "--ignore=tests/test_render_integrity.py",
-         "--ignore=tests/test_real_workflow.py",
-         "--ignore=tests/test_artwork_arriving_as_assets_is_still_artwork.py",
-         "--ignore=tests/test_ui_geometry.py",
-         "--ignore=tests/test_worker_updates_reach_the_ui_thread.py",
-         # 2026-12-02: creates tk.Tk() in setUp; corrupts Tcl when run in the same process as other
-         # GUI tests (same category as test_ui_geometry.py, test_real_workflow.py, etc.)
-         "--ignore=tests/test_empty_tags_row_is_suppressed.py",
-         "--cov=core", "--cov=services", "--cov=ui", "--cov=app", "--cov=utils",
-         "--cov-report=term-missing"],
+        pytest_command(runtime_python),
         "pytest suite with coverage",
         cwd=ROOT,
-        env=env,
+        env=pytest_environment(ROOT),
     )
 
     # 7. OCR UI tests
