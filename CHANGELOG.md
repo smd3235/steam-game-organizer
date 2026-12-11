@@ -23,14 +23,19 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-### 2026-12-11 — fix: Complete CODE_REVIEW.md findings — persistence, HTTP, catalog, quality gate
+<!-- 2026-12-11: Corrected the review handoff after rechecking current code, tests, and quality scanners. -->
+### 2026-12-11 12:00:57 — docs: Rebuild engineering review handoff from current code
+- `CODE_REVIEW.md`: Rechecked the completed and pending claims against `3e91538`, removed issues confirmed fixed, retained partial journal handling, and added current Bandit, pip-audit, syntax, lint, test, and coverage results with implementation guidance.
+- Corrected the prior journal summary below: all 12 call sites check the return value, but only three organize subloops raise to trigger restoration; other paths can still log and continue.
+
+### 2026-12-11 — fix: Address more CODE_REVIEW.md findings — persistence, HTTP, catalog, quality gate
 - core/config.py (#4): `_migrate_from_appdata()` validates `library_root` is a string before `Path()` and catches `TypeError`; malformed settings fall through to appdata migration instead of crashing startup.
 - core/config.py (#5): `sync_to_appdata()` and appdata migration copy files atomically via temp + `os.replace`; per-file `OSError` logged via the standard logger with correct single-argument formatting.
 - core/connection_pool.py (#2): `PooledHeaders` case-insensitive header wrapper so `response.headers.get("Retry-After")` works on HTTP 429; `PooledHeaders.__getitem__` indentation normalized.
-- core/connection_pool.py (#3): Pooled keep-alive sockets are reused (`conn.sock = None` removed); `request()` retries once with a fresh connection on stale-socket failure before surfacing the error.
-- app/controller.py (#1): All 12 `rollback.record()` call sites check the return value and log at ERROR; organize-phase journal failures raise to trigger the existing rollback/restore handler; primary-move call at line 902 logs when journal write fails.
+- core/connection_pool.py (#3): Pooled keep-alive sockets are reused (`conn.sock = None` removed); `request()` retries once after any first-attempt exception, not only stale-socket failures.
+- app/controller.py (#1): All 12 `rollback.record()` call sites check the return value and log at ERROR. Only the promotion, existing-archive, and AppID organize subloops raise to trigger restoration; scan phases, cross-category sweep, primary move, and final journal write can still log and continue.
 - services/catalog_service.py (#6): Empty library writes an empty-state `Game Library.html` using `{}` (mapping) instead of `[]`; `WRITE_FAILED` warnings use the two-argument AppLogger form.
-- tools/quality_gate.py (#7): mypy step checks `result.returncode` and prints both stdout and stderr on failure; non-zero exit = FAIL.
+- tools/quality_gate.py (#7): mypy step checks `result.returncode` and prints both stdout and stderr on failure; non-zero exit = FAIL. The check still targets only `ui/review_view.py` and `core/models.py`.
 ### 2026-12-11 — docs: Add engineering review handoff
 - `CODE_REVIEW.md`: Document reproducible persistence, HTTP, catalog, and quality-gate findings with prioritized remediation and regression-test suggestions.
 
