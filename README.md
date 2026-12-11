@@ -86,6 +86,7 @@ The result is a self-contained, browsable game library that works on any Windows
 
 ## 📸 Screens
 
+<!-- 2026-12-11: Capture all Tk windows maximized; --size controls only the headless catalog viewport. -->
 Every screen below is a real capture of the app running, not a mock-up. They are produced by
 `tools\capture_screens.py`, which builds the actual windows against a throwaway library and writes one PNG per
 screen into [`docs/screenshots/`](docs/screenshots/). The catalog page is a browser document rather than a window,
@@ -95,9 +96,11 @@ invented AppIDs — a public screenshot must never display someone's real collec
 ```powershell
 runtime\python.exe tools\capture_screens.py                    # all screens
 runtime\python.exe tools\capture_screens.py --only review done # two of them
-runtime\python.exe tools\capture_screens.py --size 1440x900    # another window size
+runtime\python.exe tools\capture_screens.py --size 1440x900    # catalog viewport size
 ```
 
+Every Tk window is maximized before its PNG is captured, including setup, batch-extract and extraction dialogs.
+The image dimensions follow the active Windows display; `--size` changes only the headless catalog viewport.
 The script needs an interactive Windows desktop (it grabs composited screen pixels), never writes your real
 `config/`, `cache/` or `logs/`, and refuses to save a blank capture — a flat image is reported as a failure rather
 than shipped as a screenshot.
@@ -151,14 +154,7 @@ and **orange** when it has been overridden, so a deliberate re-categorisation is
 | **ACCEPT & NEXT** | Accepts the selected game with the chosen category and advances to the next unverified archive. |
 | **CONTINUE TO ORGANIZATION** | Stays disabled until at least one game is accepted, so an empty run cannot be started by muscle memory. |
 
-### ➕ 5. Adding a category of your own
-
-<img src="docs/screenshots/add-category.png" width="320" alt="Add Category prompt with a text box for the new category name">
-
-**＋ Add Category** asks for a name, appends it to the list and selects it immediately. The name is then treated
-like any built-in category: it can be suggested, remembered per game, and it becomes a folder in the library.
-
-### ⚙️ 6. Organize — the run, stage by stage
+### ⚙️ 5. Organize — the run, stage by stage
 
 <img src="docs/screenshots/organize.png" width="900" alt="Organize screen: stage timeline, progress bar and a feed of extracting, compressing and converting events">
 
@@ -168,7 +164,7 @@ run of 176 games and 244 GB this is the difference between a window that looks f
 is being compressed and how much disk it has written. **STOP** cancels through the archive tool; nothing partially
 built is left inside a game folder.
 
-### 🖼️ 7. Artwork — every image that will ship with the game
+### 🖼️ 6. Artwork — every image that will ship with the game
 
 <img src="docs/screenshots/artwork.png" width="900" alt="Artwork screen: one card per organized game with its banner and the asset files beside the folder">
 
@@ -177,7 +173,7 @@ One card per accepted game, showing the cached banner, the folder it belongs to,
 cache keys the catalog writes, so this panel is also how you check that a game's folder will hold the artwork the
 catalog page expects. Games whose download failed are named with the reason.
 
-### ✅ 8. Done — what actually happened, including the failures
+### ✅ 7. Done — what actually happened, including the failures
 
 <img src="docs/screenshots/done.png" width="900" alt="Done screen: outcome banner, per-outcome sections and the run report">
 
@@ -186,7 +182,7 @@ The Done screen does not report intent, it reports outcomes. Games are bucketed 
 conversions carry the archiver's own message and the free space at the moment of failure. **UNDO THE LAST RUN**
 restores every file the run moved, using the journal in `config/last-organization.json`.
 
-### 🌐 9. The catalog page — the library as a clickable HTML shelf
+### 🌐 8. The catalog page — the library as a clickable HTML shelf
 
 <img src="docs/screenshots/catalog.png" width="900" alt="Game Library.html catalog page: hero statistics, category shelves and game cards with banner art and Extract buttons">
 
@@ -204,7 +200,7 @@ library folder is copied to another drive or another PC, and it opens from a fil
 | **Status badges** | Reflect the last run: unpacked, partly unpacked, needs install. `Game Library.status.js` is what carries that state, so the page itself never goes stale as a file. |
 | **Search and filters** | Client-side only — no network calls, so the page works offline. |
 
-### 🧭 10. Setup wizard — the three folders that make Extract work
+### 🧭 9. Setup wizard — the three folders that make Extract work
 
 <img src="docs/screenshots/setup.png" width="560" alt="Setup wizard: library folder, app folder and extract folder boxes with live check results below them">
 
@@ -213,7 +209,7 @@ from, where the app lives, and where the catalog's **Extract** button is allowed
 describe the machine as it is *right now* — before saving — so a red row names a problem the save is about to fix.
 Saving registers the `sgo-extract://` link as well, which is what makes extraction startable from the HTML catalog.
 
-### 📦 11. Batch extract — a whole category at once, from one link
+### 📦 10. Batch extract — a whole category at once, from one link
 
 <img src="docs/screenshots/batch-extract.png" width="700" alt="Batch extract window: per-game rows with size, state and detail; overall progress bar and speed metrics">
 
@@ -223,7 +219,7 @@ so a 40-game batch is readable while it runs. The metrics line shows bytes writt
 free space on the destination volume. Installer archives are routed to `Needs Install/` rather than treated as
 playable games.
 
-### ⏳ 12. Extraction progress — what is being unpacked, right now
+### ⏳ 11. Extraction progress — what is being unpacked, right now
 
 <img src="docs/screenshots/extract-progress.png" width="320" alt="Extraction progress dialog: archive name, current file, progress bar and elapsed time">
 
@@ -231,7 +227,7 @@ A single-game extraction shows this dialog instead of freezing the window. It na
 being written, a determinate progress bar and the elapsed time, and **Cancel** asks the archiver to stop rather than
 killing the process. When it finishes the dialog hands over to the result below.
 
-### 🎉 13. Extract result — the outcome of a single game
+### 🎉 12. Extract result — the outcome of a single game
 
 <img src="docs/screenshots/extract-result.png" width="420" alt="Extract result dialog: green success tick, archive name, destination and file counts">
 

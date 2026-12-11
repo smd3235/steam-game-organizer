@@ -23,6 +23,13 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+<!-- 2026-12-11: Maximize all Tk captures, keep the review view stable, and align OCR checks with visible screen titles. -->
+### 2026-12-11 — fix: Simplify and maximize screenshot capture
+- `tools/capture_screens.py`: Centralize maximization/capture for every Tk window, keep seeded review captures from launching background verification, simplify screen dispatch, and keep `--size` scoped to the HTML catalog viewport.
+- `tests/test_capture_screens.py`: Verify maximizing precedes the pixel grab and temporary topmost state is restored.
+- `tools/ocr_test.py`, `tests/test_ocr_ui_regression.py`: Match OCR to visible screen headings, prefer OCR passes that recognize the expected title, and count nested controls in maximized-window layout checks.
+- `README.md`, `AGENTS.md`, `docs/screenshots/`: Document and refresh maximized screenshots; remove the obsolete Add Category screenshot and description.
+
 ### 2026-12-11 — fix: Address all remaining CODE_REVIEW.md findings
 - app/controller.py (#1): Scan-phase `rollback.record()` failures now raise `OSError` to abort the phase chain; organize-phase failures raise into the existing rollback/restore handler. All exception handlers log `type(exc).__name__: {exc}` with full detail (#11).
 - core/connection_pool.py (#6): `request()` retries only stale-socket exceptions (`ConnectionAbortedError`, `ConnectionResetError`, `BrokenPipeError`, `RemoteDisconnected`), one retry max.

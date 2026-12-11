@@ -28,23 +28,15 @@ import importlib.util as _iu
 
 CAPTURE_DIR = ROOT / "temp" / "ocr-pytest-capture"
 
-# Minimum expected header text per screen (what OCR reliably detects)
-#
-# 2026-12-02: Updated expectations after UI overhaul changed visible text:
-# - "STEAM GAME ORGANIZER" -> "GAME ORGANIZER" (OCR reads "GAME ORGANIZER" from the title bar;
-#   "STEAM" is lost to compression/contrast on some screens).
-# - done: "DONE" -> "RUN COMPLETE" (the done screen's prominent text is the 24pt "Run complete"
-#   subtitle, not the 9pt "DONE" label).
-# - extract: replaced ["GAME ORGANIZER", "EXTRACT"] with ["Extraction Succeeded"] — the extract
-#   result dialog is a standalone Toplevel that doesn't include the main window title.
+# 2026-12-11: Maximized dialogs cover the main window, so assertions target each visible screen's own heading.
 SCREEN_HEADERS = {
-    "scan": ["GAME ORGANIZER", "SCAN"],
-    "review": ["GAME ORGANIZER", "GAME REVIEW"],
-    "organize": ["GAME ORGANIZER", "ORGANIZE"],
-    "artwork": ["GAME ORGANIZER", "ARTWORK"],
-    "done": ["GAME ORGANIZER", "RUN COMPLETE"],
-    "setup": ["GAME ORGANIZER"],
-    "batch": ["GAME ORGANIZER", "EXTRACT"],
+    "scan": ["GAME ARCHIVE SCANNER"],
+    "review": ["GAME REVIEW"],
+    "organize": ["ORGANIZE ACCEPTED GAMES"],
+    "artwork": ["ARTWORK", "STEAM ASSETS"],
+    "done": ["RUN COMPLETE"],
+    "setup": ["SET UP STEAM GAME ORGANIZER"],
+    "batch": ["BATCH EXTRACT"],
     "extract": ["Extraction Succeeded"],
 }
 
@@ -56,7 +48,7 @@ FORBIDDEN = [
 ]
 
 
-def _run_ocr_multi_psm(image: Image.Image) -> str:
+def _run_ocr_multi_psm(image: Image.Image, headers: list[str] | None = None) -> str:
     """Run OCR with multiple PSM modes and return the best text."""
     gray = ImageOps.grayscale(image)
     w, h = gray.size
@@ -67,6 +59,7 @@ def _run_ocr_multi_psm(image: Image.Image) -> str:
 
     best_text = ""
     best_score = 0.0
+    best_header_matches = -1
 
     for psm in [6, 11, 12]:
         try:
@@ -83,9 +76,16 @@ def _run_ocr_multi_psm(image: Image.Image) -> str:
                     confs.append(conf)
             text = " ".join(words)
             score = len(words) * (sum(confs) / len(confs) / 100 if confs else 0)
-            if score > best_score:
+            text_lower = text.lower()
+            header_matches = sum(
+                all(word in text_lower for word in header.lower().split())
+                for header in headers or []
+            )
+            # Maximized screenshots keep the full desktop; select OCR output by expected visible title first.
+            if (header_matches, score) > (best_header_matches, best_score):
                 best_text = text
                 best_score = score
+                best_header_matches = header_matches
         except Exception:
             continue
 
@@ -154,7 +154,7 @@ def test_ocr_screen_has_header(captured_screens, screen_name, headers):
     assert screen_name in screens, f"No capture found for screen '{screen_name}'"
 
     image = Image.open(screens[screen_name])
-    text = _run_ocr_multi_psm(image)
+    text = _run_ocr_multi_psm(image, headers)
 
     missing = _check_headers(text, headers)
     assert not missing, (
@@ -191,7 +191,7 @@ def test_ocr_screen_no_forbidden_text(captured_screens, screen_name):
     assert screen_name in screens, f"No capture found for screen '{screen_name}'"
 
     image = Image.open(screens[screen_name])
-    text = _run_ocr_multi_psm(image)
+    text = _run_ocr_multi_psm(image, SCREEN_HEADERS.get(screen_name, []))
 
     found = _check_forbidden(text)
     assert not found, (

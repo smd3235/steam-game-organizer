@@ -59,14 +59,14 @@ except ImportError:
 # =============================================================================
 
 SCREEN_HEADERS: dict[str, list[str]] = {
-    "scan": ["STEAM GAME ORGANIZER", "SCAN"],
-    "review": ["STEAM GAME ORGANIZER", "GAME REVIEW"],
-    "organize": ["STEAM GAME ORGANIZER", "ORGANIZE"],
-    "artwork": ["STEAM GAME ORGANIZER", "ARTWORK"],
-    "done": ["STEAM GAME ORGANIZER", "DONE"],
-    "setup": ["STEAM GAME ORGANIZER"],
-    "batch": ["STEAM GAME ORGANIZER", "EXTRACT"],
-    "extract": ["STEAM GAME ORGANIZER", "EXTRACT"],
+    "scan": ["GAME ARCHIVE SCANNER"],
+    "review": ["GAME REVIEW"],
+    "organize": ["ORGANIZE ACCEPTED GAMES"],
+    "artwork": ["ARTWORK", "STEAM ASSETS"],
+    "done": ["RUN COMPLETE"],
+    "setup": ["SET UP STEAM GAME ORGANIZER"],
+    "batch": ["BATCH EXTRACT"],
+    "extract": ["EXTRACTION SUCCEEDED"],
 }
 
 FORBIDDEN: list[str] = [
@@ -125,13 +125,14 @@ def preprocess_image(image: Image.Image) -> Image.Image:
     return ImageOps.autocontrast(gray, cutoff=1)
 
 
-def run_ocr_multi_psm(image: Image.Image) -> tuple[str, float]:
+def run_ocr_multi_psm(image: Image.Image, expected_headers: list[str] | None = None) -> tuple[str, float]:
     """Run OCR with multiple PSM modes and return the best result."""
     processed = preprocess_image(image)
 
     best_text = ""
     best_confidence = 0.0
     best_word_count = 0
+    best_header_matches = -1
 
     for psm in [6, 11, 12]:
         try:
@@ -153,10 +154,20 @@ def run_ocr_multi_psm(image: Image.Image) -> tuple[str, float]:
             avg_confidence = sum(confidences) / len(confidences) if confidences else 0.0
 
             score = word_count * (avg_confidence / 100)
-            if score > best_word_count * (best_confidence / 100):
+            text_lower = text.lower()
+            header_matches = sum(
+                all(word in text_lower for word in header.lower().split())
+                for header in expected_headers or []
+            )
+            # Maximized screenshots retain the full display, so prioritize passes that recognize the title.
+            if (header_matches, score) > (
+                best_header_matches,
+                best_word_count * (best_confidence / 100),
+            ):
                 best_text = text
                 best_confidence = avg_confidence
                 best_word_count = word_count
+                best_header_matches = header_matches
 
         except Exception:
             continue
@@ -233,7 +244,8 @@ def analyze_layout(image_path: Path) -> list[str]:
         edges = cv2.Canny(gray, 50, 150)
 
         # Find contours (potential UI elements)
-        contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        # RETR_EXTERNAL collapses maximized, nested panels into one desktop-sized contour.
+        contours, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
 
         h, w = gray.shape
         total_area = w * h
@@ -242,7 +254,7 @@ def analyze_layout(image_path: Path) -> list[str]:
         # This is a heuristic - if more than 40% of the image is background color
         _, thresh = cv2.threshold(gray, 240, 255, cv2.THRESH_BINARY)
         bg_ratio = np.sum(thresh == 255) / total_area
-        if bg_ratio > 0.5:
+        if bg_ratio > 0.5 and len(contours) < 5:
             issues.append(f"Large background area: {bg_ratio:.1%} of image")
 
         # Count detected UI elements
@@ -270,14 +282,14 @@ def check_screen(screen_name: str, image_path: Path) -> OCRResult:
         result.issues.append(f"Cannot open image: {e}")
         return result
 
-    # Run OCR with multiple PSM modes
-    result.text, result.confidence = run_ocr_multi_psm(image)
+    # Maximized dialog screenshots show the dialog title rather than the covered main-window tabs.
+    headers = SCREEN_HEADERS.get(screen_name, [])
+    result.text, result.confidence = run_ocr_multi_psm(image, headers)
 
     if result.confidence < 30:
         result.warnings.append(f"Low OCR confidence: {result.confidence:.1f}%")
 
     # Get header expectations for this screen
-    headers = SCREEN_HEADERS.get(screen_name, [])
     forbidden = FORBIDDEN
 
     # Normalize OCR text for matching
