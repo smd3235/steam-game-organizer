@@ -148,12 +148,12 @@ On a first run with no settings, `_needs_setup` detects a missing `settings.json
 
 - **Single `Extract` per card**: source percent-encoded (library names are full of spaces/ampersands/quotes), destination taken from the typed box at click time (falls back to the first configured folder). No confirmation prompt — one archive is small and reversible.
 - **`Extract all` / `Extract remaining`** per category or whole library: confirmed on evidence (count, archive size, destination) before the run starts — `Extract all` on a 176-game library is one click from filling a drive. Skip logic skips games already unpacked there.
-- **Multi-select mode**: reveal checkboxes, pick two or more games, extract them together as one `extract-multi://` batch.
+- **Multi-select mode**: enable labeled checkboxes outside the Steam card link, pick two or more games, and extract them together as one `extract-multi://` batch. Checkboxes cannot intercept card clicks while selection mode is off. The Extract button stays disabled until two games are selected; the Select games button becomes Cancel selection while the mode is active, and Clear removes picks without leaving the mode.
 - **The destination box** offers configured folders as datalist suggestions but starts on the first; paths are rebuilt from the typed root at click time so they follow a moved library rather than being frozen to the machine that ran the scan.
 
 ### Setup and refresh
 
-- **Set up on this PC** → `steamgameorganizer://setup`, carrying the typed game folder and extract destination so the wizard starts on them. A command-line fallback shows if the protocol never opened.
+- **Set up on this PC** → `steamgameorganizer://setup`, carrying the typed game folder and extract destination so the wizard starts on them. Clicking it reveals a persistent command-line fallback; the page does not guess whether the browser handed off the protocol, since that can falsely block working actions.
 - **Refresh catalog** → `steamgameorganizer://refresh-catalog`: re-walks the library and rewrites the page so Unpacked badges match what is actually on disk now. Needed because an extraction done outside the app leaves stale badges until regenerated.
 - **run-status banner** shows the last batch run result (`Game Library.status.js`, rewritten by the app after every batch run), summarised as a one-line chip in the rail so it stays visible when scrolled past.
 

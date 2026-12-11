@@ -668,8 +668,8 @@ class CatalogService:
       {batch_button("", total_games, total_bytes, "Extract all", "Unpack every game in the whole library", scope="the whole library") if total_games else ""}
       {remaining_button(sum(1 for games in categories.values() for g in games if g["archive"] and g["archive"] not in unpacked), "Extract remaining", "Unpack only games not already extracted") if total_games else ""}
       <button id="refresh-catalog" class="btn btn-ghost" type="button" data-refresh="{refresh_uri()}" title="Re-scan the library and refresh this page so Unpacked badges match what is on disk">Refresh catalog</button>
-      <button id="multi-btn" class="btn btn-warning" type="button" data-multi="select" title="Select games to extract them together">Select games</button>
-    <button id="extract-selected" class="btn btn-accent" type="button" data-multi="extract" title="Extract the selected games" hidden>Extract <span id="multi-count">0</span></button>
+      <button id="multi-btn" class="btn btn-warning" type="button" data-multi="select" aria-pressed="false" title="Select games to extract them together">Select games</button>
+    <button id="extract-selected" class="btn btn-accent" type="button" data-multi="extract" title="Select at least two games to extract them together" disabled hidden>Extract <span id="multi-count">0</span></button>
     <button id="clear-selection" class="btn btn-ghost" type="button" data-multi="clear" title="Clear the selection" hidden>Clear</button>
     <div class="size-toggle">
       <button class="size-btn" data-size="medium" title="Medium cards">M</button>
@@ -995,13 +995,14 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
             secondary_actions.append(mark_installed_action)
         secondary_open = "".join(secondary_actions)
         archive_abs = escape(str(game["folder"] / game["archive"])) if game["archive"] else ""
-        checkbox = f'<input class="card-check" type="checkbox" data-archive-path="{archive_abs}"{archive_attr}>' if game["archive"] else ""
+        checkbox = f'<input class="card-check" type="checkbox" disabled aria-label="Select {escape(game["name"])} for batch extraction" data-archive-path="{archive_abs}"{archive_attr}>' if game["archive"] else ""
         copy_button = f'<button class="btn btn-copy" data-rel="{escape(game["folder_rel"])}" data-archive="{escape(game["archive"])}" data-copy="" title="Copy the folder path to the clipboard">Copy path</button>' if game["archive"] else ""
+        # Keep the checkbox outside the Steam link so selecting a game never activates the link underneath it.
         return f'''<article class="card" data-search="{escape(haystack)}" data-name="{escape(sort_name)}" data-date="{sort_date_key}" data-size="{sort_size}" data-added="{escape(sort_added)}" data-art="{"1" if game["banner"] else "0"}"{' data-days="' + sort_days + '"' if sort_days else ""}{' data-unpacked="1"' if is_unpacked or is_needs_install else ""}{' data-stale="1"' if is_stale else ""}{genre_attrs}>
+  {checkbox}
   {link_open}
     <div class="card-art">
       <img loading="lazy" src="{art}" alt="{escape(game["name"])} artwork">
-      {checkbox}
       <span class="scrim" aria-hidden="true"></span>
       <span class="card-cat">{escape(game["category"])}</span>
        <span class="card-hover"><span class="hover-date">Releases {escape(game["release_date"]) if game["release_date"] else "date unknown"}</span><span class="hover-genres">{escape(", ".join(str(g) for g in game["genres"][:5]) if game["genres"] else "No genres listed")}</span></span>
@@ -1047,8 +1048,6 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
    var counts=Array.prototype.slice.call(document.querySelectorAll('[data-toc-count]'));
    var tally=document.getElementById('result-count');
    var root;
-   // Protocol handler detection: try to navigate to the scheme; if it fails, show a persistent banner.
-   var handlerChecked=false, handlerWorks=null;
    function store(key,value){
      try{if(value===undefined){return window.localStorage.getItem(key);}window.localStorage.setItem(key,value);}catch(e){return null;}
    }
@@ -1073,9 +1072,11 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
        var ta=document.createElement('textarea'); ta.value=p;
        ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.opacity='0';
        document.body.appendChild(ta); ta.select();
-       try{document.execCommand('copy'); show('Copied: '+p);}
-       catch(e){show('Copy failed — path: '+p);}
-       document.body.removeChild(ta);
+       try{
+         if(document.execCommand('copy')) show('Copied: '+p);
+         else show('Copy failed — path: '+p);
+       }catch(e){show('Copy failed — path: '+p);}
+       finally{document.body.removeChild(ta);}
      }
    }
   function apply(){
@@ -1265,55 +1266,16 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
       var cb=copyButtons[i];
       cb.setAttribute('data-copy',root?archiveSrc(cb):'');
     }
-    document.querySelectorAll('.btn-copy').forEach(function(btn){
-      btn.addEventListener('click',function(event){
-        event.preventDefault();
-        var path=(btn.getAttribute('data-copy')||'');
-        if(!path) return;
-        var ta=document.createElement('textarea');
-        ta.value=path;
-        ta.setAttribute('readonly','');
-        ta.style.position='fixed';
-        ta.style.opacity='0';
-        document.body.appendChild(ta);
-        ta.select();
-        try{document.execCommand('copy');show('Copied: '+path);}
-        catch(e){show('Copy failed — path: '+path);}
-        document.body.removeChild(ta);
-      });
-    });
     // The setup button carries both boxes with it, so the wizard it opens starts on the
     // folders this reader has already typed rather than the ones the page was written
     // with - the same values the Extract links above were just rebuilt from. An empty
     // box sends no parameter, and the wizard falls back to the app's own setting.
     var setupLink=document.getElementById('setup-link');
-    var setupFallback=document.getElementById('setup-fallback');
     if(setupLink){
       var sbase=setupLink.getAttribute('data-setup'), params=[];
       if(root)params.push('library='+encodePath(root));
       if(dest)params.push('extract='+encodePath(dest));
       setupLink.setAttribute('href',params.length?sbase+'?'+params.join('&'):sbase);
-      // A browser that has never seen the scheme shows a prompt and then opens the
-      // app; one that has dismissed the prompt once opens nothing at all. Either way
-      // the reader is left staring at a page that did not change, and the footer's
-      // sentence is the only help. Showing the command-line fallback next to the
-      // button the moment it is clicked turns that into an answer in place.
-      setupLink.addEventListener('click',function(){
-        if(!setupFallback) return;
-        setupFallback.hidden=false;
-        setTimeout(function(){ if(setupFallback) setupFallback.hidden=true; }, 2500);
-      });
-      // The "Copy" button beside the setup command: copy the --setup command so a reader
-      // can paste it into a terminal when the browser will not hand the steamgameorganizer://
-      // link over (e.g. handler not registered yet).
-      var setupCopy=document.getElementById('setup-copy');
-      var setupCmd=document.getElementById('setup-cmd');
-      if(setupCopy && setupCmd){
-        setupCopy.addEventListener('click',function(event){
-          event.preventDefault();
-          copyText(setupCmd.textContent||setupCmd.innerText||'');
-        });
-      }
     }
     // The batch links carry the same destination, rebuilt the same way from the same box - always from the
     // pristine data-batch, so typing in the box cannot accumulate a second dest parameter onto a link that
@@ -1370,6 +1332,26 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
   // remembered has to drop them on load rather than wait for the reader to touch the box.
   applyLinks();
   syncUnpackedBadges();
+  // Bind action handlers once: applyLinks runs on every path-box edit and should only update targets.
+  document.querySelectorAll('.btn-copy').forEach(function(btn){
+    btn.addEventListener('click',function(event){
+      event.preventDefault();
+      copyText(btn.getAttribute('data-copy')||'');
+    });
+  });
+  var setupLink=document.getElementById('setup-link');
+  var setupFallback=document.getElementById('setup-fallback');
+  if(setupLink && setupFallback){
+    setupLink.addEventListener('click',function(){setupFallback.hidden=false;});
+  }
+  var setupCopy=document.getElementById('setup-copy');
+  var setupCmd=document.getElementById('setup-cmd');
+  if(setupCopy && setupCmd){
+    setupCopy.addEventListener('click',function(event){
+      event.preventDefault();
+      copyText(setupCmd.textContent||setupCmd.innerText||'');
+    });
+  }
   // Every batch link is confirmed before the browser hands it to the desktop. preventDefault() does the work:
   // without it the navigation starts the run immediately and the prompt would appear over a window that is
   // already unpacking. The single Extract links are deliberately not confirmed - one archive is a small,
@@ -1565,12 +1547,12 @@ document.addEventListener('keydown',function(event){
        if(document.activeElement===search){search.value='';}
        if(document.body.classList.contains('multi-mode')){
          document.body.classList.remove('multi-mode');
-         multiBtn.hidden=false;
+         multiBtn.textContent='Select games';
+         multiBtn.setAttribute('aria-pressed','false');
          extractSelected.hidden=true;
          clearSelection.hidden=true;
          document.querySelectorAll('.card').forEach(function(card){card.classList.remove('multi-ready','multi-selected');});
-         document.querySelectorAll('.card-check').forEach(function(cb){cb.checked=false;});
-         state.multi=[];
+         document.querySelectorAll('.card-check').forEach(function(cb){cb.checked=false;cb.setAttribute('disabled','');});
          updateMultiCount();
        }
        state.genre='';state.noart=false;state.year='';state.unextracted=false;state.hide_extracted=false;
@@ -1595,32 +1577,35 @@ search.addEventListener('input',apply);
    var extractSelected=document.getElementById('extract-selected');
    var clearSelection=document.getElementById('clear-selection');
    var multiCount=document.getElementById('multi-count');
-   state.multi=state.multi||[];
-  multiBtn.addEventListener('click',function(){
+   multiBtn.addEventListener('click',function(){
     if(document.body.classList.contains('multi-mode')){
       document.body.classList.remove('multi-mode');
-      multiBtn.hidden=false;
+      multiBtn.textContent='Select games';
+      multiBtn.setAttribute('aria-pressed','false');
       extractSelected.hidden=true;
       clearSelection.hidden=true;
       document.querySelectorAll('.card').forEach(function(card){card.classList.remove('multi-ready','multi-selected');});
-      document.querySelectorAll('.card-check').forEach(function(cb){cb.checked=false;});
-      state.multi=[];
+      document.querySelectorAll('.card-check').forEach(function(cb){cb.checked=false;cb.setAttribute('disabled','');});
       updateMultiCount();
     }else{
       document.body.classList.add('multi-mode');
-      multiBtn.hidden=true;
+      multiBtn.textContent='Cancel selection';
+      multiBtn.setAttribute('aria-pressed','true');
       extractSelected.hidden=false;
       clearSelection.hidden=false;
-      document.querySelectorAll('.card-check').forEach(function(cb){cb.closest('.card').classList.add('multi-ready');});
+      document.querySelectorAll('.card-check').forEach(function(cb){
+        cb.removeAttribute('disabled');
+        cb.closest('.card').classList.add('multi-ready');
+      });
+      updateMultiCount();
     }
   });
-  clearSelection.addEventListener('click',function(){
-    state.multi=[];
-    updateMultiCount();
-document.querySelectorAll('.card-check').forEach(function(cb){cb.checked=false;});
+   clearSelection.addEventListener('click',function(){
+     document.querySelectorAll('.card-check').forEach(function(cb){cb.checked=false;});
      document.querySelectorAll('.card').forEach(function(card){card.classList.remove('multi-selected');});
+     updateMultiCount();
    });
-extractSelected.addEventListener('click',function(){
+   extractSelected.addEventListener('click',function(){
       var selected=[];
       document.querySelectorAll('.card-check:checked').forEach(function(cb){selected.push(cb.getAttribute('data-archive-path'));});
       if(selected.length<2){alert('Select at least two games to extract them together.');return;}
@@ -1630,74 +1615,14 @@ extractSelected.addEventListener('click',function(){
     function updateMultiCount(){
       var count=document.querySelectorAll('.card-check:checked').length;
       multiCount.textContent=String(count);
-      extractSelected.hidden=!count;
+      extractSelected.disabled=count<2;
+      extractSelected.title=count<2?'Select at least two games to extract them together':'Extract the selected games';
     }
     document.addEventListener('change',function(event){
       if(event.target.classList.contains('card-check')){
         var card=event.target.closest('.card');
-        if(event.target.checked){state.multi.push(event.target.getAttribute('data-archive-path'));card.classList.add('multi-selected');}
-        else{state.multi=state.multi.filter(function(f){return f!==event.target.getAttribute('data-archive-path');});card.classList.remove('multi-selected');}
+        card.classList.toggle('multi-selected',event.target.checked);
         updateMultiCount();
-      }
-    });
-   // --- New: Protocol handler detection & status polling ---
-   function checkHandler(){
-     if(handlerChecked) return;
-     handlerChecked=true;
-     // Try to navigate to the scheme. If it fails, the browser may show a prompt or do nothing.
-     // We can't reliably detect success synchronously, so we use a timeout heuristic.
-     var testLink=document.createElement('a');
-     testLink.href='steamgameorganizer://ping';
-     testLink.style.display='none';
-     document.body.appendChild(testLink);
-     testLink.click();
-     document.body.removeChild(testLink);
-     // After a short delay, if the page is still here and no navigation occurred,
-     // assume the handler is not registered. This is best-effort.
-     setTimeout(function(){
-       handlerWorks=false;
-       showHandlerBanner();
-     }, 800);
-     // If the handler IS registered, the app will launch and we'll likely navigate away.
-     // If we're still here after 2s, it probably didn't work.
-     setTimeout(function(){
-       if(handlerWorks===null){
-         handlerWorks=false;
-         showHandlerBanner();
-       }
-     }, 2000);
-   }
-   function showHandlerBanner(){
-     if(document.getElementById('handler-banner')) return;
-     var banner=document.createElement('div');
-     banner.id='handler-banner';
-     banner.style.cssText='position:fixed;top:0;left:0;right:0;background:var(--warn);color:var(--bg);padding:12px 20px;text-align:center;z-index:80;font-size:.85rem;box-shadow:var(--shadow);';
-     banner.innerHTML='<strong>Protocol handler not registered.</strong> Extract/Open/Play buttons need the <code>steamgameorganizer://</code> scheme. '
-       + '<button id="handler-setup-btn" style="margin-left:12px;padding:4px 12px;background:var(--bg);color:var(--warn);border:none;border-radius:4px;cursor:pointer;">Set up on this PC</button>'
-       + '<button id="handler-dismiss" style="margin-left:8px;background:none;border:none;color:var(--bg);cursor:pointer;font-size:1.2rem;line-height:1;">&times;</button>';
-     document.body.insertBefore(banner, document.body.firstChild);
-     document.getElementById('handler-setup-btn').addEventListener('click',function(){
-       var setupLink=document.getElementById('setup-link');
-       if(setupLink) setupLink.click();
-     });
-     document.getElementById('handler-dismiss').addEventListener('click',function(){
-       banner.remove();
-     });
-   }
-    // Check handler on first Extract/Open/Play button click. When the handler is not registered the
-    // browser would try to navigate to steamgameorganizer://... and fail silently, so prevent that and
-    // show the banner right away instead of leaving the reader staring at a dead click. The setup link
-    // is deliberately exempt: it opens the wizard that registers the handler, so it must still navigate.
-    document.addEventListener('click',function(e){
-      var target=e.target.closest('[href^="steamgameorganizer://"]');
-      if(!target) return;
-      if(target.id==='setup-link') return;
-      if(!handlerChecked){
-        checkHandler();
-      }
-      if(handlerWorks===false){
-        e.preventDefault();
-        showHandlerBanner();
       }
     });
    // Status polling during batch runs: re-fetch Game Library.status.js every 5s while a run is active.
@@ -1957,7 +1882,7 @@ main{padding:26px 0 72px;min-width:0;}
 .jump-top{font:inherit;font-size:.72rem;font-weight:600;color:var(--text);background:rgba(6,10,18,.48);border:1px solid rgba(255,255,255,.24);border-radius:999px;padding:6px 14px;cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease;}
 .jump-top:hover{background:var(--accent);border-color:var(--accent);transform:translateY(-1px);}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(268px,1fr));gap:18px;margin-top:18px;}
-   .card{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;
+   .card{position:relative;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;
    transition:transform .2s cubic-bezier(.2,.7,.3,1),border-color .2s ease,box-shadow .2s ease,background .2s ease;}
 .card.is-hidden{display:none;}
 .card.in-view{opacity:1;transform:translateY(0);}
@@ -2077,13 +2002,11 @@ body.multi-mode .badge-done,body.multi-mode .badge-warn,body.multi-mode .badge-i
   .btn-setup:hover{background:var(--accent-soft);}
   .bar .btn-setup{font-size:.78rem;padding:9px 18px;animation:setup-pulse 2s cubic-bezier(.4,0,.6,1) 1s 1;}
   @keyframes setup-pulse{0%,100%{box-shadow:0 0 0 0 rgba(90,169,255,.4);}50%{box-shadow:0 0 0 8px rgba(90,169,255,0);}}
-/* The command-line fallback shown beside the setup button. A browser that has never seen
-   steamgameorganizer:// shows a prompt and then opens the app; one that has dismissed the
-   prompt once opens nothing at all, and the reader is left staring at a page that did not
-   change. This row is always visible so the fallback is an answer in place, not a footnote
-   the reader has to scroll to find. */
+/* Keep the fallback hidden until the setup action is tried; the explicit rule is needed
+   because this row's author-level display style otherwise overrides the hidden attribute. */
 .setup-fallback{display:inline-flex;align-items:center;gap:8px;margin-left:12px;
   font-size:.72rem;color:var(--muted);}
+.setup-fallback[hidden]{display:none;}
 .setup-fallback-text{color:var(--muted);}
 .setup-cmd{background:var(--panel);border:1px solid var(--line);border-radius:6px;
   padding:2px 8px;font-size:.7rem;color:var(--text);white-space:nowrap;}

@@ -130,6 +130,33 @@ class CatalogPageInteractiveContracts(unittest.TestCase):
         ):
             self.assertIn(needle, self.html, f"missing JS wiring: {needle}")
 
+    def test_selecting_cards_does_not_activate_steam_and_button_state_tracks_selection(self):
+        # The checkbox must be a sibling of the Steam anchor, and the batch action must track its minimum size.
+        card = re.search(r'<article class="card".*?</article>', self.html, re.S)
+        self.assertIsNotNone(card)
+        markup = card.group(0)
+        self.assertLess(markup.index('class="card-check"'), markup.index('class="card-link"'))
+        script = self.svc._script()
+        self.assertRegex(markup, r'class="card-check" type="checkbox" disabled aria-label=')
+        self.assertIn("cb.removeAttribute('disabled')", script)
+        self.assertIn("cb.setAttribute('disabled','')", script)
+        self.assertIn("extractSelected.disabled=count<2", script)
+        self.assertIn("multiBtn.textContent='Cancel selection'", script)
+        self.assertIn("multiBtn.setAttribute('aria-pressed','true')", script)
+
+    def test_path_updates_do_not_rebind_copy_or_setup_actions(self):
+        # Editing either path box calls applyLinks repeatedly; action listeners belong outside that function.
+        script = self.svc._script()
+        link_updates = script.split("function applyLinks(){", 1)[1].split("function confirmBatch", 1)[0]
+        self.assertNotIn("addEventListener('click'", link_updates)
+        self.assertIn("copyText(btn.getAttribute('data-copy')||'')", script)
+        self.assertIn("setupLink.addEventListener('click'", script)
+        self.assertIn("setupFallback.hidden=false", script)
+        self.assertIn(".setup-fallback[hidden]{display:none;}", self.html)
+        self.assertNotIn("handlerWorks=false", script)
+        clear_handler = script.split("clearSelection.addEventListener('click'", 1)[1].split("extractSelected.addEventListener", 1)[0]
+        self.assertLess(clear_handler.index("querySelectorAll('.card-check')"), clear_handler.index("updateMultiCount()"))
+
     def test_open_extracted_prefers_marker_resolved_absolute_path(self):
         # Ready has marker extracted_root -> card and JS should carry absolute data-extracted-path.
         self.assertRegex(self.html, r'data-extracted-path="[^"]*Ready[^"]*"')

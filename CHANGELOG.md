@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-11 — fix: Make catalog HTML actions reliable
+- `services/catalog_service.py`: Bind copy/setup actions once instead of again on every path edit; report failed clipboard copies accurately; keep the setup fallback hidden until requested; remove unreliable protocol-handler detection that could block valid clicks; keep labeled selection checkboxes disabled and outside the Steam link until selection mode; make multi-select cancellable and disable extraction until at least two games are selected; fix Clear so the count and disabled state update after unchecking.
+- `tests/test_catalog_page.py`: Cover checkbox placement, stable action wiring, and multi-select button state.
+- `project_overview.md`: Document the updated catalog button behavior.
+
 ### 2026-12-11 — fix: steamgameorganizer:// handler auto-registered on startup
 - core/main.py: `_ensure_handler_registered()` runs before the GUI opens and registers the handler if it is missing. Settings could be saved while registration silently failed, leaving every Extract/Open/Play/Setup button in the catalog as a dead link with nothing to show for it. The app now self-heals on first launch instead of requiring the user to run the setup wizard or the installer by hand.
 - services/catalog_service.py: Fixed three HTML/JS bugs in the catalog page:
