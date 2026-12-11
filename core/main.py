@@ -7,11 +7,12 @@
 
 from pathlib import Path
 import argparse
-from core.constants import APP_NAME
+from core.constants import APP_NAME, ENTRY_POINT
 from core.config import AppConfig
 from core.logger import AppLogger
 from core.state import StateStore
 from debug.diagnostics import Diagnostics
+from services.setup_service import SetupService
 from steam_game_organizer import _extract_to_disk
 from steam_game_organizer import _needs_setup
 from steam_game_organizer import _open_setup
@@ -121,4 +122,28 @@ def main():
             parser.error("Tkinter is required for the GUI. Re-run the Python installer and tick 'tcl/tk and IDLE'.")
         raise
     root = tk.Tk()
+    _ensure_handler_registered(config, logger)
     return Application(root, args.mock, config=config).run()
+
+
+def _ensure_handler_registered(config, logger):
+    """Register the steamgameorganizer:// handler on startup if it is not registered.
+
+    Settings can be saved (and the wizard can report "all paths configured") while the
+    registration itself silently failed, which left every Extract/Open/Play button in the
+    catalog as a dead link. Self-healing here means a fresh PC gets working protocol links
+    on the first launch without the user having to run the setup wizard or the installer by hand.
+    """
+    import sys
+
+    setup = SetupService(logger)
+    if setup._registered():
+        return
+    entry = config.project_root / ENTRY_POINT
+    if not entry.is_file():
+        entry = config.project_root / ENTRY_POINT.replace(".py", ".exe")
+    try:
+        setup._register(sys.executable, entry)
+    except OSError as exc:
+        # Best effort: registration failing must not keep the app from opening.
+        logger.warning("HANDLER", f"AUTO_REGISTER_FAILED error={type(exc).__name__}")

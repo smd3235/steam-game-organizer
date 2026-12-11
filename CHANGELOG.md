@@ -23,6 +23,8 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-11 — fix: steamgameorganizer:// handler auto-registered on startup
+- core/main.py: `_ensure_handler_registered()` runs before the GUI opens and registers the handler if it is missing. Settings could be saved while registration silently failed, leaving every Extract/Open/Play/Setup button in the catalog as a dead link with nothing to show for it. The app now self-heals on first launch instead of requiring the user to run the setup wizard or the installer by hand.
 ### 2026-12-02 — fix: Restore app functionality after UI overhaul regressions
 - tools/capture_screens.py: Lowered _min_png_bytes threshold from //60 to //80 so the idle scan screen (uniform BG, empty activity feed) captures successfully instead of failing as "blank panel".
 - tools/capture_screens.py: Removed call to review._verified() which no longer exists on the rebuilt ReviewView; removed add-category screen capture (feature removed in overhaul); fixed review.category → review.category_combo (two references); fixed batch-extract and extract-progress Toplevel viewability (deiconify/wm_state before capture); fixed extract-progress progress bar (CTkProgressBar.set() instead of ["value"]).
