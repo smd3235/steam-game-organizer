@@ -23,6 +23,13 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-11 — fix: Restore missing UI controls and fix broken interactions
+- `ui/scan_view.py`: Restore library browse/display, SteamGridDB API key entry/Save/Test, mode/convert/artwork/preview options, plan label, and live metrics; fix `cancel_run` (referenced a non-existent `self.status`), `set_elapsed` (compared a CTkLabel to a string so the timer never painted), and `load_api` (never updated `api_var`/`api_status`).
+- `ui/review_view.py`: Bind the filter dropdown to `filter_var` so changing "All"/"Needs Review"/"Verified"/etc. actually re-filters the queue.
+- `ui/main_window.py`: Pass `on_save_api` to ScanView so API key save is wired; fix `cancel_run` Organize branch (referenced a non-existent `detail_label` — now calls `show_cancel_requested`).
+- `ui/organize_view.py`: Add `show_cancel_requested` so cancelling an organize run updates the active panel's stage pill and feed.
+- `ui/batch_extract_window.py`: Stop calling `self.master.quit()` when the batch window closes — that killed the entire app instead of just the window.
+
 <!-- 2026-12-11: Correct Tk canvas defaults and constrain batch path text after reviewing the actual UI widget configuration. -->
 ### 2026-12-11 — fix: Keep maximized UI content visible
 - `ui/widgets/game_list.py`, `ui/artwork_view.py`: Apply the dark app background to scrollable canvases instead of Tk's white system default.

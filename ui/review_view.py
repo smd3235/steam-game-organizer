@@ -70,7 +70,7 @@ class ReviewView(ctk.CTkFrame):
         filter_frame.grid(row=0, column=1, sticky="w", padx=(0, 10))
         CTkLabel(filter_frame, text="FILTER", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8, "bold")).pack(side="left")
         self.filter_combo = CTkComboBox(filter_frame, values=["All", "Needs Review", "Verified", "Accepted", "Skipped", "Artwork"],
-                                        width=130, command=lambda _v: self._filters_changed())
+                                        width=130, variable=self.filter_var, command=self._filters_changed)
         self.filter_combo.pack(side="left", padx=(5, 0))
         self.filter_combo.set("All")
 
@@ -359,10 +359,12 @@ class ReviewView(ctk.CTkFrame):
 
     # ------------------------------------------------------------------ filtering
 
-    def _filters_changed(self):
+    def _filters_changed(self, selected_filter=None):
         """Re-run the review filters when the search text or filter changes."""
         text = self.search_var.get()
-        mode = self.filter_var.get()
+        # The combo box is bound to filter_var, so read its selection on every callback.
+        mode = selected_filter if selected_filter is not None else self.filter_var.get()
+        self.filter_var.set(mode)
         self.game_list.set_filter(text, mode)
         self._update_summary()
 

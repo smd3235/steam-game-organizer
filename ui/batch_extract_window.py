@@ -297,10 +297,6 @@ class BatchExtractWindow(ctk.CTkToplevel):
                 pass
             self._pump = None
         self.destroy()
-        try:
-            self.master.quit()
-        except (tk.TclError, AttributeError):
-            pass
 
     def _center_on_screen(self):
         """Place the window near the centre of the screen once it has a size."""

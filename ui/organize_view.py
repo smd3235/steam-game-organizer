@@ -260,6 +260,11 @@ class OrganizeView(ctk.CTkFrame):
             self.on_cancel()
         self.cancel_btn.configure(state="disabled", text="Stopping…")
 
+    def show_cancel_requested(self, message):
+        # The footer is outside the active view, so mirror cancellation in the live organize panel.
+        self.stage_pill.configure(text="STOPPING")
+        self._feed(message)
+
     def _organize_done(self, archives):
         """Called by the controller when the organize run completes."""
         self.ctx = None

@@ -13,7 +13,7 @@ import time
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from .custom_theme import CTk, CTkToplevel, CTkFrame, CTkLabel, CTkButton, CTkTextbox, CTkScrollbar, Theme, panel, tooltip
-from .theme import ACCENT, ACCENT_HI, ACCENT_HOVER, BG, MUTED, ORANGE, PANEL, PANEL2, PANEL3, TEXT
+from .theme import ACCENT, ACCENT_HI, ACCENT_HOVER, BG, MUTED, PANEL, PANEL2, PANEL3, TEXT
 from core.constants import APP_NAME
 from debug.diagnostics import Diagnostics
 from .scan_view import ScanView, SCAN_PHASES
@@ -144,7 +144,15 @@ class MainWindow:
         self.body.grid(row=2, column=0, sticky="nsew")
         self.body.columnconfigure(0, weight=1)
         self.body.rowconfigure(0, weight=1)
-        self.views["scan"] = ScanView(self.body, self.scan, self.choose, self.cancel_run, on_scan_artwork=self.scan_new_artwork, scan_summary=self.config.load_scan_summary())
+        self.views["scan"] = ScanView(
+            self.body,
+            self.scan,
+            self.choose,
+            self.cancel_run,
+            on_scan_artwork=self.scan_new_artwork,
+            scan_summary=self.config.load_scan_summary(),
+            on_save_api=self.save_api,
+        )
         self.views["scan"].set_library(self.config.library_root)
         self.views["scan"].load_api(self.config.settings.get("steamgriddb_api_key", ""))
         # The checkbox has to show the saved value on open, not default to on every launch - otherwise
@@ -382,9 +390,7 @@ class MainWindow:
         if self.current == "scan":
             self.views["scan"].current.configure(text=message)
         if self.current == "organize":
-            label = getattr(self.views["organize"], "detail_label", None)
-            if label is not None:
-                label.configure(text=message, fg=ORANGE)
+            self.views["organize"].show_cancel_requested(message)
         self.status.configure(text="Cancel requested — no further files will be moved")
         self.runtime.configure(text="STOPPING  •  00:00")
 
