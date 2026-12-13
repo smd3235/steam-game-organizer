@@ -24,10 +24,15 @@ PILL_COLOURS = {
 
 
 def pill(parent, text, kind="accent"):
-    """Pill-shaped label matching the HTML catalog's data-tip callout."""
+    """Pill-shaped label matching the HTML catalog's data-tip callout.
+
+    No padx/pady here - those are geometry-manager options, not CTkLabel widget options,
+    so they were silently ignored and left text flush against the colored background edge.
+    Padding is applied by the caller via grid padx instead.
+    """
     bg, fg = PILL_COLOURS.get(kind, PILL_COLOURS["accent"])
     return ctk.CTkLabel(parent, text=text, fg_color=bg, text_color=fg, corner_radius=12,
-                        font=("TkDefaultFont", 8, "bold"), padx=9, pady=4)
+                        font=("TkDefaultFont", 8, "bold"))
 
 
 class PhaseTimeline(ctk.CTkFrame):
@@ -49,14 +54,27 @@ class PhaseTimeline(ctk.CTkFrame):
         self.started = {}
         self.elapsed = {}
         self.show_timing = show_timing
+        # Each phase chip is placed in its own grid column with weight=1 so all chips
+        # distribute evenly across the available width instead of clustering at the left
+        # edge (which made them overlap and unreadable at narrow window sizes). The cell
+        # uses grid internally (divider + chip) instead of pack, which avoids geometry
+        # manager conflicts between the cell's grid placement and its children's pack().
+        # padx=9/pady=4 were removed from pill() because they are geometry-manager options,
+        # not CTkLabel widget options - they were silently ignored, leaving text flush
+        # against the colored background edge. Padding is now applied via grid padx.
         for column, (key, label) in enumerate(phases):
+            self.columnconfigure(column, weight=1, uniform="phase")
             cell = CTkFrame(self, fg_color=bg)
-            cell.grid(row=0, column=column, sticky="w", padx=(0, 10))
+            cell.grid(row=0, column=column, sticky="ew", padx=(0, 8))
+            # Column 0 of each cell holds the chip and expands; column 1 (only for
+            # columns > 0) holds the thin divider and never expands.
+            cell.columnconfigure(0, weight=1)
             if column:
-                divider = CTkFrame(cell, fg_color=BORDER, width=2, height=20)
-                divider.pack(side="left", fill="y", padx=(0, 8))
+                cell.columnconfigure(1, weight=0)
+                divider = CTkFrame(cell, fg_color=BORDER, width=2)
+                divider.grid(row=0, column=1, sticky="ns", padx=(6, 0))
             self.chips[key] = pill(cell, label, "muted")
-            self.chips[key].pack(side="left")
+            self.chips[key].grid(row=0, column=0, sticky="ew", padx=(6, 6 if column else 0))
             self.states[key] = "pending"
             self.labels[key] = label
 

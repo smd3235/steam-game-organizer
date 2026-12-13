@@ -43,6 +43,11 @@ Each entry starts with a type prefix:
   `columnconfigure`/`rowconfigure`, so `feed_frame` (sticky="nsew") stayed at natural width, leaving empty
   space on the right side of the bordered panel at every window size. Added `columnconfigure(0, weight=1)`
   and `rowconfigure(2, weight=1)` so header/timeline/feed expand to fill the panel's full width.
+- `ui/phase_timeline.py`: Phase chips clustered at the left edge instead of distributing across the
+  timeline width. Added `columnconfigure(weight=1, uniform="phase")` so all chips spread evenly, and
+  switched each cell's internal layout from `pack()` to `grid()` so the divider and chip don't conflict.
+  Also removed invalid `padx=9/pady=4` from `pill()` (geometry-manager options silently ignored by
+  CTkLabel, leaving text flush against the colored background edge); padding is now applied via grid `padx`.
 
 ### 2026-12-11 — fix: Restore missing UI controls and fix broken interactions
 - `ui/scan_view.py`: Restore library browse/display, SteamGridDB API key entry/Save/Test, mode/convert/artwork/preview options, plan label, and live metrics; fix `cancel_run` (referenced a non-existent `self.status`), `set_elapsed` (compared a CTkLabel to a string so the timer never painted), and `load_api` (never updated `api_var`/`api_status`).
