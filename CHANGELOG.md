@@ -39,6 +39,10 @@ Each entry starts with a type prefix:
   width, the search and filter columns needed ~450px, leaving too little room and crowding the action buttons
   off the right edge. Reduced button widths (total ~555px) and padding so all six buttons fit side-by-side
   without overlapping or being clipped.
+- `ui/organize_view.py`: The live per-file work panel (`self.work`) expanded to fill card width but had no
+  `columnconfigure`/`rowconfigure`, so `feed_frame` (sticky="nsew") stayed at natural width, leaving empty
+  space on the right side of the bordered panel at every window size. Added `columnconfigure(0, weight=1)`
+  and `rowconfigure(2, weight=1)` so header/timeline/feed expand to fill the panel's full width.
 
 ### 2026-12-11 — fix: Restore missing UI controls and fix broken interactions
 - `ui/scan_view.py`: Restore library browse/display, SteamGridDB API key entry/Save/Test, mode/convert/artwork/preview options, plan label, and live metrics; fix `cancel_run` (referenced a non-existent `self.status`), `set_elapsed` (compared a CTkLabel to a string so the timer never painted), and `load_api` (never updated `api_var`/`api_status`).

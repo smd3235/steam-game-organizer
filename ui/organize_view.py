@@ -109,6 +109,12 @@ class OrganizeView(ctk.CTkFrame):
         # Organized into three visual zones: HEADER (stage + file), BODY (bar + timeline + feed), FOOTER (metrics + space).
         self.work = CTkFrame(self.card, fg_color=PANEL2, border_color=BORDER, border_width=1)
         self.work.grid(row=2, column=0, sticky="ew", padx=18, pady=(0, 14))
+        # work expands to fill card width (sticky="ew"), but without columnconfigure/rowconfigure its
+        # children (header_frame, timeline, feed_frame) stay at natural width, leaving empty space on
+        # the right side of the bordered panel. Weight column 0 and row 2 so header/timeline/feed
+        # expand to fill work's full width at every window size.
+        self.work.columnconfigure(0, weight=1)
+        self.work.rowconfigure(2, weight=1)
         self.work.grid_remove()
 
         # ── HEADER ── Stage pill + file name + game name
