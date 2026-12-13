@@ -124,7 +124,7 @@ class MainWindow:
         outer.rowconfigure(2, weight=1)
         head = CTkFrame(outer, fg_color=BG)
         head.grid(row=0, column=0, sticky="ew")
-        CTkLabel(head, text=APP_NAME.upper(), fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold")).pack(side="left")
+        CTkLabel(head, text=APP_NAME.upper(), fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 4))
         nav = panel(outer)
         nav.grid(row=1, column=0, sticky="ew", pady=(4, 6))
         self.nav_buttons = {}
@@ -132,13 +132,13 @@ class MainWindow:
             # Navigation tabs - clickable, keyboard accessible, with clear active state.
             # Numbering removed: workflow is non-linear (users jump back to Scan from Review, etc.)
             b = CTkButton(nav, text=label, fg_color=PANEL2, text_color=MUTED, hover_color=PANEL3,
-                font=("TkDefaultFont", 9, "bold"), height=34, cursor="hand2")
-            b.pack(side="left", padx=(22, 2), pady=4)
+                font=("TkDefaultFont", 10, "bold"), height=36, cursor="hand2")
+            b.pack(side="left", padx=(24, 2), pady=4)
             b.configure(command=lambda k=key: self._nav(k))
             b.bind("<Return>", lambda e, k=key: self._nav(k))
             b.bind("<KP_Enter>", lambda e, k=key: self._nav(k))
             self.nav_buttons[key] = b
-        self.nav_summary = CTkLabel(nav, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 8, "bold"), anchor="e")
+        self.nav_summary = CTkLabel(nav, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9, "bold"), anchor="e")
         self.nav_summary.pack(side="right", padx=14)
         self.body = CTkFrame(outer, fg_color=BG)
         self.body.grid(row=2, column=0, sticky="nsew")
@@ -172,26 +172,26 @@ class MainWindow:
             config=self.config, on_scan_artwork=self.scan_new_artwork)
         foot = CTkFrame(outer, fg_color=BG)
         foot.grid(row=3, column=0, sticky="ew", pady=(4, 0))
-        self.status = CTkLabel(foot, text="Ready — configure options and scan your Games directory.", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 8), anchor="w")
+        self.status = CTkLabel(foot, text="Ready — configure options and scan your Games directory.", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9), anchor="w")
         self.status.pack(side="left", fill="x", expand=True)
         self.setup_btn = CTkButton(foot, text="Setup", command=self.open_setup, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32, width=80)
+            font=("TkDefaultFont", 10), hover_color=PANEL3, height=34, width=90)
         self.setup_btn.pack(side="right", padx=(0, 6))
         tooltip(self.setup_btn, "Set up game library, app folder, and extract folder")
         self._pulse_setup_btn()
         self.regen_btn = CTkButton(foot, text="Regenerate HTML", command=self.regenerate_html, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32)
+            font=("TkDefaultFont", 10), hover_color=PANEL3, height=34)
         self.regen_btn.pack(side="right", padx=(6, 0))
         tooltip(self.regen_btn, "Rewrite Game Library.html from the current library without scanning")
         health_btn = CTkButton(foot, text="System Health", command=self.health, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32)
+            font=("TkDefaultFont", 10), hover_color=PANEL3, height=34)
         health_btn.pack(side="right", padx=(6, 0))
         tooltip(health_btn, "Check configuration and environment")
         diag_btn = CTkButton(foot, text="Diagnostics", command=self.diagnostics, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32)
+            font=("TkDefaultFont", 10), hover_color=PANEL3, height=34)
         diag_btn.pack(side="right", padx=(6, 0))
         tooltip(diag_btn, "Full diagnostic report for troubleshooting")
-        self.runtime = CTkLabel(foot, text="READY", fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 8, "bold"), anchor="w")
+        self.runtime = CTkLabel(foot, text="READY", fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold"), anchor="w")
         self.runtime.pack(side="right", padx=(0, 6))
         self.show("scan")
 

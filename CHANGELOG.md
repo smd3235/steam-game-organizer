@@ -23,7 +23,39 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-### 2026-12-13 — fix: Setup button pulse glow no longer clips off the bottom-right corner; review detail panel no longer cuts off bottom-right buttons
+### 2026-12-13 — fix: Increase all small UI font sizes so text is 100% readable at minimum window size
+- `ui/main_window.py`: App name header (9→10), nav tabs (9→10), nav summary (8→9), status bar (8→9),
+  footer buttons (9→10), READY indicator (8→9).
+- `ui/scan_view.py`: Library label (9→10), Browse (9→10), MODE label (8→9), checkboxes (9→10), Scan Library
+  (9→10), Scan + Artwork (9→10), Plan label (8→9), STEAMGRIDDB API (8→9), API entry/buttons (8→9),
+  API status (8→9), PHASES label (8→9), Stage label (8→9), Metrics label (8→9), SCAN ACTIVITY (9→10),
+  Activity feed (8→9), Current label (9→10), Cancel button (9→10).
+- `ui/review_view.py`: GAME REVIEW header (9→10), Progress (9→10), Summary (8→9), SEARCH/FILTER (8→9),
+  Search entry height (28→32), Filter combo height (28→32), all action buttons (9→10, widths increased),
+  Subtitle (11→12), Status badge (9→10), Detail buttons (9→10, widths increased), TITLE/CATEGORY (8→9),
+  Edit row entry/combo heights (28→32), No selection (10→11).
+- `ui/organize_view.py`: ORGANIZE header (9→10), Plan label (9→10), Start/Stop buttons (9→10), Preview Only (9→10),
+  PLAN header (9→10), Plan list (9→10, height 8→10), Stage pill (8→9), File label (10→11), Feed (8→9, height 90→100).
+- `ui/artwork_view.py`: ARTWORK header (9→10), Summary (9→10), Continue button (9→10), Empty state (11→12, 10→11),
+  Game name (12→13), Folder (8→9), Link/assets (8→9), Open Game Folder (9→10).
+- `ui/done_view.py`: DONE header (9→10), Summary (10→11), Fact labels (8→9), Fact values (9→10), Result list (9→10),
+  All action buttons (9→10, widths increased).
+- `ui/setup_window.py`: Title (17→18), Description (9→10), Field labels (10→11), Entries (10→11), Browse buttons
+  (height 28→32, width 80→90), Hints (8→9), Checks header (9→10), Report (9→10), Status (9→10), Save/Lunch
+  buttons (9→10).
+- `ui/batch_extract_window.py`: Title (17→18), Header count (11→12), Description (9→10), Destination (9→10),
+  Footer buttons (9→10, height 32→34), Remaining/Metrics/Summary (8/9→9/10).
+- `ui/extract_result_window.py`: Extracting label (8→9), Archive name (12→13), File label (9→10), Elapsed (8→9),
+  Cancel button (9→10, height 32→34), Result icon (32→36), Title (14→15), Subtitle (9→10), Body name (11→12),
+  Installer note (14→15), Message (9→10), Destination (8→9), Footer buttons (9→10, height 32→34).
+- `ui/widgets/game_card.py`: Title (10→11), Badge (7→8), Confidence (7→8), Status (8→9), Meta (7→8), Overlay (7→8).
+- `ui/widgets/metadata_panel.py`: STEAM DETAILS (9→10), Identity keys (7→8), Identity values (8→9), Detail keys
+  (7→8), Detail values (8→9), MATCH TRUST (8→9), Score (8→9), Reason (8→9).
+- `ui/widgets/category_evidence_panel.py`: WHY THIS CATEGORY (9→10), Lines (8→9).
+- `ui/widgets/artwork_panel.py`: Loading text (8→9).
+- `ui/widgets/game_list.py`: GAME QUEUE header (9→10), Count (8→9).
+- `ui/theme.py`: Radio button (8→9), Pill (8→9, removed invalid padx/pady), Sparkline peak (7→8), Tooltip (8→9,
+  removed invalid padx/pady, added pack padx/pady).
 - `ui/main_window.py`: `_pulse_setup_btn()` created a bare `CTkFrame` for the glow, which defaults to
   200x200 and extends off the right and bottom edges at minimum window size (1100x680), producing a
   clipped block at the bottom-right of every screen. Sized the glow to exactly 80x32 (the Setup button's
