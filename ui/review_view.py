@@ -75,27 +75,29 @@ class ReviewView(ctk.CTkFrame):
         self.filter_combo.pack(side="left", padx=(5, 0))
         self.filter_combo.set("All")
 
-        # Action group
+        # Action group — sized so all six buttons fit side-by-side at the 1100px minimum width.
+        # Total button width ~555px + padding ~30px = ~585px, leaving room for the search
+        # (~250px) and filter (~200px) columns within the 1100px window.
         action_frame = CTkFrame(controls, fg_color=PANEL)
-        action_frame.grid(row=0, column=2, sticky="e")
+        action_frame.grid(row=0, column=2, sticky="e", padx=(0, 10))
         self.accept_btn = CTkButton(action_frame, text="Accept", command=self.accept_current, fg_color=GREEN, text_color="#071b12",
-            font=("TkDefaultFont", 9, "bold"), hover_color="#3fb878", height=32, width=90)
-        self.accept_btn.pack(side="left", padx=(0, 4))
+            font=("TkDefaultFont", 9, "bold"), hover_color="#3fb878", height=32, width=75)
+        self.accept_btn.pack(side="left", padx=(0, 3))
         self.skip_btn = CTkButton(action_frame, text="Skip", command=self.skip_current, fg_color=ORANGE, text_color="#211705",
-            font=("TkDefaultFont", 9, "bold"), hover_color="#ffc474", height=32, width=80)
-        self.skip_btn.pack(side="left", padx=(0, 4))
+            font=("TkDefaultFont", 9, "bold"), hover_color="#ffc474", height=32, width=65)
+        self.skip_btn.pack(side="left", padx=(0, 3))
         self.wrong_match_btn = CTkButton(action_frame, text="Wrong Match", command=self.wrong_match_current, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32, width=100)
-        self.wrong_match_btn.pack(side="left", padx=(0, 4))
+            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32, width=85)
+        self.wrong_match_btn.pack(side="left", padx=(0, 3))
         self.use_all_btn = CTkButton(action_frame, text="Use All Suggestions", command=self.use_all_suggestions, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32, width=120)
-        self.use_all_btn.pack(side="left", padx=(0, 4))
+            font=("TkDefaultFont", 9), hover_color=PANEL3, height=32, width=95)
+        self.use_all_btn.pack(side="left", padx=(0, 3))
         self.approve_all_button = CTkButton(action_frame, text="Approve All Verified", command=self.approve_all, fg_color=ACCENT_HI, text_color=TEXT,
-            font=("TkDefaultFont", 9, "bold"), hover_color=ACCENT_HOVER, height=32, width=120)
-        self.approve_all_button.pack(side="left", padx=(4, 0))
+            font=("TkDefaultFont", 9, "bold"), hover_color=ACCENT_HOVER, height=32, width=95)
+        self.approve_all_button.pack(side="left", padx=(3, 0))
         self.continue_button = CTkButton(action_frame, text="CONTINUE TO ORGANIZATION", command=self.continue_to_organize, fg_color=ACCENT_HI, text_color="white",
-                                         font=("TkDefaultFont", 9, "bold"), hover_color=ACCENT_HOVER, height=32, width=170)
-        self.continue_button.pack(side="left", padx=(10, 0))
+                                         font=("TkDefaultFont", 9, "bold"), hover_color=ACCENT_HOVER, height=32, width=140)
+        self.continue_button.pack(side="left", padx=(8, 0))
 
         # Body: game list on the left, per-archive detail on the right
         body = CTkFrame(self, fg_color=BG)

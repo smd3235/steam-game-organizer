@@ -34,6 +34,11 @@ Each entry starts with a type prefix:
   minimum window height (~680px) the stacked content (~545px minimum) exceeded the available space (~510px),
   cutting off the bottom-right action buttons. Rebuilt the detail panel inside a CTkCanvas with a vertical
   scrollbar and mouse-wheel binding so every button stays reachable regardless of window size.
+- `ui/review_view.py`: The top action bar packed six buttons (Accept, Skip, Wrong Match, Use All Suggestions,
+  Approve All Verified, Continue to Organization) with widths totaling ~780px. At the 1100px minimum window
+  width, the search and filter columns needed ~450px, leaving too little room and crowding the action buttons
+  off the right edge. Reduced button widths (total ~555px) and padding so all six buttons fit side-by-side
+  without overlapping or being clipped.
 
 ### 2026-12-11 — fix: Restore missing UI controls and fix broken interactions
 - `ui/scan_view.py`: Restore library browse/display, SteamGridDB API key entry/Save/Test, mode/convert/artwork/preview options, plan label, and live metrics; fix `cancel_run` (referenced a non-existent `self.status`), `set_elapsed` (compared a CTkLabel to a string so the timer never painted), and `load_api` (never updated `api_var`/`api_status`).
