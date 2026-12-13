@@ -8,9 +8,10 @@ Actions: Accept, Skip, Wrong Match, Approve All Verified, Use All Suggestions, C
 from __future__ import annotations
 
 import customtkinter as ctk
+import tkinter as tk
 from tkinter import messagebox
 
-from .custom_theme import CTkFrame, CTkLabel, CTkButton, CTkEntry, CTkComboBox, panel
+from .custom_theme import CTkFrame, CTkLabel, CTkButton, CTkEntry, CTkComboBox, CTkScrollbar, panel
 from .theme import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ENTRY_BG, BORDER, GREEN, ORANGE, human_size
 from ui.widgets.game_list import GameList
 from ui.widgets.metadata_panel import MetadataPanel
@@ -111,11 +112,44 @@ class ReviewView(ctk.CTkFrame):
         self.game_list = GameList(list_container, on_select=self.select)
         self.game_list.pack(fill="both", expand=True, padx=6, pady=6)
 
-        # Right: detail panel
-        detail_frame = CTkFrame(body, fg_color=BG)
-        detail_frame.grid(row=0, column=1, sticky="nsew", padx=(4, 8), pady=(0, 8))
-        detail_frame.rowconfigure(2, weight=1)
-        detail_frame.columnconfigure(0, weight=1)
+        # Right: detail panel (scrollable — content can exceed window height at narrow sizes,
+        # so every button stays reachable instead of being cut off at the bottom edge).
+        detail_container = CTkFrame(body, fg_color=BG)
+        detail_container.grid(row=0, column=1, sticky="nsew", padx=(4, 8), pady=(0, 8))
+        detail_container.columnconfigure(0, weight=1)
+        detail_container.rowconfigure(0, weight=1)
+
+        detail_canvas = ctk.CTkCanvas(detail_container, bg=BG, highlightthickness=0)
+        detail_scroll = CTkScrollbar(detail_container, orientation="vertical", command=detail_canvas.yview)
+        detail_canvas.configure(yscrollcommand=detail_scroll.set)
+        detail_canvas.grid(row=0, column=0, sticky="nsew")
+        detail_scroll.grid(row=0, column=1, sticky="ns")
+
+        self.detail_canvas = detail_canvas
+        detail_frame = CTkFrame(detail_canvas, fg_color=BG)
+        detail_window = detail_canvas.create_window((0, 0), window=detail_frame, anchor="nw")
+
+        def _detail_configure(_e=None):
+            detail_canvas.configure(scrollregion=detail_canvas.bbox("all"))
+
+        def _detail_canvas_configure(_e):
+            detail_canvas.itemconfigure(detail_window, width=max(1, _e.width))
+
+        detail_frame.bind("<Configure>", _detail_configure)
+        detail_canvas.bind("<Configure>", _detail_canvas_configure)
+
+        def _detail_enter(_e):
+            detail_canvas.bind_all("<MouseWheel>", self._on_detail_wheel)
+            detail_canvas.bind_all("<Button-4>", self._on_detail_wheel)
+            detail_canvas.bind_all("<Button-5>", self._on_detail_wheel)
+
+        def _detail_leave(_e):
+            detail_canvas.unbind_all("<MouseWheel>")
+            detail_canvas.unbind_all("<Button-4>")
+            detail_canvas.unbind_all("<Button-5>")
+
+        detail_canvas.bind("<Enter>", _detail_enter)
+        detail_canvas.bind("<Leave>", _detail_leave)
 
         self.subtitle = CTkLabel(detail_frame, text="Select a game to review it.", fg_color=BG, text_color=MUTED,
                                  font=("TkDefaultFont", 11, "bold"), wraplength=900, justify="left")
@@ -158,7 +192,7 @@ class ReviewView(ctk.CTkFrame):
 
         self._no_selection = CTkLabel(detail_frame, text="No game selected.", fg_color=BG, text_color=MUTED,
                                       font=("TkDefaultFont", 10), justify="center")
-        self._no_selection.pack(expand=True)
+        self._no_selection.pack()
 
     # ------------------------------------------------------------------ loading
 
@@ -367,6 +401,21 @@ class ReviewView(ctk.CTkFrame):
         self.filter_var.set(mode)
         self.game_list.set_filter(text, mode)
         self._update_summary()
+
+    def _on_detail_wheel(self, event):
+        """Scroll the detail panel canvas with the mouse wheel while the cursor is over it."""
+        delta = int(getattr(event, "delta", 0) or 0)
+        if delta:
+            step = -max(1, abs(delta) // 120) * (1 if delta > 0 else -1)
+        elif getattr(event, "num", 0) == 4:
+            step = -1
+        else:
+            step = 1
+        try:
+            self.detail_canvas.yview_scroll(step, "units")
+        except tk.TclError:
+            pass
+        return "break"
 
     # ------------------------------------------------------------------ hand-off
 

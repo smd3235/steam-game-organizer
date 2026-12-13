@@ -203,12 +203,11 @@ class MainWindow:
         placed immediately behind the button. Its border width grows from 0px to
         8px and back to 0px over two animation halves, using ACCENT_HI.
         """
-        # Glow is sized to match the Setup button (80x32) plus border-animation padding; a bare
-        # CTkFrame defaults to 200x200 which extends off the right and bottom edges at minimum
-        # window size (1100x680), producing a clipped block at the bottom-right corner of every
-        # screen. 100x44 keeps the glow (and its 8px border animation) fully on screen.
-        glow = CTkFrame(self.setup_btn.master, fg_color=ACCENT_HI, width=100, height=44)
-        glow.place(in_=self.setup_btn, x=-4, y=-4, relx=0, rely=0, anchor="nw")
+        # Glow is sized exactly to the Setup button (80x32) so it can never extend past the
+        # button's right edge at the bottom-right corner of the window. Border animation
+        # (0px->8px) draws within the frame's bounds, never outside it.
+        glow = CTkFrame(self.setup_btn.master, fg_color=ACCENT_HI, width=80, height=32)
+        glow.place(in_=self.setup_btn, x=0, y=0, relx=0, rely=0, anchor="nw")
         glow.lower(self.setup_btn)
 
         steps = 24

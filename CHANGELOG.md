@@ -23,11 +23,17 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-### 2026-12-13 — fix: Setup button pulse glow no longer clips off the bottom-right corner
+### 2026-12-13 — fix: Setup button pulse glow no longer clips off the bottom-right corner; review detail panel no longer cuts off bottom-right buttons
 - `ui/main_window.py`: `_pulse_setup_btn()` created a bare `CTkFrame` for the glow, which defaults to
   200x200 and extends off the right and bottom edges at minimum window size (1100x680), producing a
-  clipped block at the bottom-right of every screen. Sized the glow to 100x44 (Setup button 80x32 plus
-  border-animation padding) so it stays fully on screen.
+  clipped block at the bottom-right of every screen. Sized the glow to exactly 80x32 (the Setup button's
+  size, placed at x=0,y=0) so the border animation (0px->8px) draws within the frame's bounds and never
+  extends past the button or window edge.
+- `ui/review_view.py`: The detail panel packed subtitle, status badge, metadata panel, category evidence
+  panel, Accept/Skip/Wrong Match buttons, and TITLE/CATEGORY edit row vertically with no scrolling. At
+  minimum window height (~680px) the stacked content (~545px minimum) exceeded the available space (~510px),
+  cutting off the bottom-right action buttons. Rebuilt the detail panel inside a CTkCanvas with a vertical
+  scrollbar and mouse-wheel binding so every button stays reachable regardless of window size.
 
 ### 2026-12-11 — fix: Restore missing UI controls and fix broken interactions
 - `ui/scan_view.py`: Restore library browse/display, SteamGridDB API key entry/Save/Test, mode/convert/artwork/preview options, plan label, and live metrics; fix `cancel_run` (referenced a non-existent `self.status`), `set_elapsed` (compared a CTkLabel to a string so the timer never painted), and `load_api` (never updated `api_var`/`api_status`).
