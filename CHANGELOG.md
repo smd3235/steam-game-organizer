@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-13 — fix: Setup button pulse glow no longer clips off the bottom-right corner
+- `ui/main_window.py`: `_pulse_setup_btn()` created a bare `CTkFrame` for the glow, which defaults to
+  200x200 and extends off the right and bottom edges at minimum window size (1100x680), producing a
+  clipped block at the bottom-right of every screen. Sized the glow to 100x44 (Setup button 80x32 plus
+  border-animation padding) so it stays fully on screen.
+
 ### 2026-12-11 — fix: Restore missing UI controls and fix broken interactions
 - `ui/scan_view.py`: Restore library browse/display, SteamGridDB API key entry/Save/Test, mode/convert/artwork/preview options, plan label, and live metrics; fix `cancel_run` (referenced a non-existent `self.status`), `set_elapsed` (compared a CTkLabel to a string so the timer never painted), and `load_api` (never updated `api_var`/`api_status`).
 - `ui/review_view.py`: Bind the filter dropdown to `filter_var` so changing "All"/"Needs Review"/"Verified"/etc. actually re-filters the queue.
