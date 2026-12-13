@@ -37,7 +37,7 @@ Each entry starts with a type prefix:
 - `ui/organize_view.py`: ORGANIZE header (9→10), Plan label (9→10), Start/Stop buttons (9→10), Preview Only (9→10),
   PLAN header (9→10), Plan list (9→10, height 8→10), Stage pill (8→9), File label (10→11), Feed (8→9, height 90→100).
 - `ui/artwork_view.py`: ARTWORK header (9→10), Summary (9→10), Continue button (9→10), Empty state (11→12, 10→11),
-  Game name (12→13), Folder (8→9), Link/assets (8→9), Open Game Folder (9→10).
+  Game name (12→13), Folder (9→10), Link/assets (8→9→10), Open Game Folder (9→10).
 - `ui/done_view.py`: DONE header (9→10), Summary (10→11), Fact labels (8→9), Fact values (9→10), Result list (9→10),
   All action buttons (9→10, widths increased).
 - `ui/setup_window.py`: Title (17→18), Description (9→10), Field labels (10→11), Entries (10→11), Browse buttons
@@ -47,15 +47,17 @@ Each entry starts with a type prefix:
   Footer buttons (9→10, height 32→34), Remaining/Metrics/Summary (8/9→9/10).
 - `ui/extract_result_window.py`: Extracting label (8→9), Archive name (12→13), File label (9→10), Elapsed (8→9),
   Cancel button (9→10, height 32→34), Result icon (32→36), Title (14→15), Subtitle (9→10), Body name (11→12),
-  Installer note (14→15), Message (9→10), Destination (8→9), Footer buttons (9→10, height 32→34).
-- `ui/widgets/game_card.py`: Title (10→11), Badge (7→8), Confidence (7→8), Status (8→9), Meta (7→8), Overlay (7→8).
-- `ui/widgets/metadata_panel.py`: STEAM DETAILS (9→10), Identity keys (7→8), Identity values (8→9), Detail keys
-  (7→8), Detail values (8→9), MATCH TRUST (8→9), Score (8→9), Reason (8→9).
+  Installer note (14→15), Message (9→10), Destination (9→10), Footer buttons (9→10, height 32→34).
+- `ui/widgets/game_card.py`: Title (10→11), Badge (7→9), Confidence (7→9), Status (8→10), Meta (7→9), Overlay (7→9).
+- `ui/widgets/metadata_panel.py`: STEAM DETAILS (9→10), Identity keys (8→9), Identity values (9→10), Detail keys
+  (8→9), Detail values (9→10), MATCH TRUST (9→10), Score (9→10), Reason (9→10).
 - `ui/widgets/category_evidence_panel.py`: WHY THIS CATEGORY (9→10), Lines (8→9).
 - `ui/widgets/artwork_panel.py`: Loading text (8→9).
 - `ui/widgets/game_list.py`: GAME QUEUE header (9→10), Count (8→9).
-- `ui/theme.py`: Radio button (8→9), Pill (8→9, removed invalid padx/pady), Sparkline peak (7→8), Tooltip (8→9,
+- `ui/theme.py`: Radio button (8→9), Pill (8→9, removed invalid padx/pady), Sparkline peak (8→9), Tooltip (8→9,
   removed invalid padx/pady, added pack padx/pady).
+- Removed invalid `padx`/`pady` kwargs from `CTkLabel` constructors (geometry-manager options silently ignored,
+  leaving text flush against colored backgrounds). Padding now applied via `grid`/`pack` instead.
 - `ui/main_window.py`: `_pulse_setup_btn()` created a bare `CTkFrame` for the glow, which defaults to
   200x200 and extends off the right and bottom edges at minimum window size (1100x680), producing a
   clipped block at the bottom-right of every screen. Sized the glow to exactly 80x32 (the Setup button's

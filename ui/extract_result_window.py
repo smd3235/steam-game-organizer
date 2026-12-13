@@ -214,7 +214,7 @@ class ExtractResultWindow(ctk.CTkToplevel):
         if self.ok:
             dest_frame = CTkFrame(msg_frame, fg_color=BG, corner_radius=6)
             dest_frame.pack(fill="x", pady=(0, 0))
-            CTkLabel(dest_frame, text=str(destination), fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 9), wraplength=420, justify="left").pack(padx=12, pady=8)
+            CTkLabel(dest_frame, text=str(destination), fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 10), wraplength=420, justify="left").pack(padx=12, pady=8)
 
     def _draw_footer(self, parent, ok):
         footer = CTkFrame(parent, fg_color=BG)

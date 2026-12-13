@@ -127,7 +127,7 @@ class ArtworkView(ctk.CTkFrame):
                      font=("TkDefaultFont", 13, "bold"), anchor="w").grid(row=0, column=1,
                      sticky="ew", padx=(0, 12), pady=(12, 3))
             CTkLabel(card, text=f"Folder: {archive.path.parent}", fg_color=PANEL2, text_color=MUTED,
-                     font=("TkDefaultFont", 9), anchor="w", wraplength=700,
+                     font=("TkDefaultFont", 10), anchor="w", wraplength=700,
                      justify="left").grid(row=1, column=1, sticky="ew", padx=(0, 12), pady=2)
             prefix = _asset_prefix_for(archive)
             names = []

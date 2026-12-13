@@ -262,7 +262,7 @@ class Sparkline(ctk.CTkCanvas):
         if self.fill:
             self.create_polygon(0, h, *points, w, h, fill=self.fill, stipple="gray25", outline="")
         self.create_line(*points, fill=self.fg, width=2, smooth=True)
-        self.create_text(4, 4, anchor="nw", text=f"peak {human_size(peak)}/s", fill=MUTED, font=("TkDefaultFont", 8))
+        self.create_text(4, 4, anchor="nw", text=f"peak {human_size(peak)}/s", fill=MUTED, font=("TkDefaultFont", 9))
 
 
 class ActivityFeed:
