@@ -109,12 +109,10 @@ class GameList(ctk.CTkFrame):
         self.apply_filter(reset=True)
 
     def select_archive(self, a):
-        if a in self.selected_archives:
-            self.selected_archives.remove(a)
-        else:
-            self.selected_archives.add(a)
+        """Single-selection: clear all other cards and select only this one."""
+        self.selected_archives = {a}
         for c in self.cards:
-            c.select(c.archive in self.selected_archives)
+            c.select(c.archive is a)
 
     def refresh(self):
         # While a run is streaming into the queue, stay parked on the newest card instead of holding the

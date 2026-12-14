@@ -238,8 +238,13 @@ class ReviewView(ctk.CTkFrame):
     def _verification_progress(self, index, total, archive, steam_match, artwork=None, asset_event=None):
         # 2026-12-14: refresh the review summary as each archive is verified so the verified/matched
         # count reflects the live verification state rather than the pre-verification value captured
-        # in load() before any Steam lookups ran.
+        # in load() before any Steam lookups ran. Also re-render the selected archive's detail pane
+        # when that archive is verified, because load() calls select() before verification completes
+        # and the detail pane / category combo would otherwise stay stuck at the pre-verification
+        # values (steam.found=False, category=Unsorted) until the user clicks the game again.
         self._update_summary()
+        if archive is self.selected:
+            self.select(archive)
 
     def _refresh_buttons(self):
         have = self.selected is not None
