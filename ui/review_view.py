@@ -66,10 +66,6 @@ class ReviewView(ctk.CTkFrame):
                                      border_width=0, corner_radius=6, width=220, height=36)
         self.search_entry.pack(side="left", padx=(5, 0))
         self.search_var.trace_add("write", lambda *_: self._filters_changed())
-        self.research_btn = CTkButton(search_frame, text="Re-search", command=self.research_current, fg_color=PANEL2, text_color=TEXT,
-                                      font=("TkDefaultFont", 11), hover_color=PANEL3, height=36, width=90)
-        self.research_btn.pack(side="left", padx=(8, 0))
-        tooltip(self.research_btn, "Re-lookup the selected game on Steam using the typed name")
 
         # Body: game list on the left, per-archive detail on the right
         body = CTkFrame(self, fg_color=BG)
@@ -150,6 +146,10 @@ class ReviewView(ctk.CTkFrame):
         CTkLabel(edit, text="TITLE", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10, "bold")).pack(side="left")
         self.title_entry = CTkEntry(edit, fg_color=ENTRY_BG, text_color=TEXT, border_width=0, corner_radius=6, width=280, height=36)
         self.title_entry.pack(side="left", padx=(8, 12), fill="x", expand=True)
+        self.research_btn = CTkButton(edit, text="Re-search", command=self.research_current, fg_color=PANEL2, text_color=TEXT,
+                                      font=("TkDefaultFont", 11), hover_color=PANEL3, height=36, width=90)
+        self.research_btn.pack(side="left")
+        tooltip(self.research_btn, "Re-lookup this game on Steam using the title above")
 
 
         self._no_selection = CTkLabel(detail_frame, text="No game selected.", fg_color=BG, text_color=MUTED,
@@ -245,6 +245,9 @@ class ReviewView(ctk.CTkFrame):
         self._update_summary()
         if archive is self.selected:
             self.select(archive)
+        # Refresh the game list so the left cards pick up the newly verified Steam
+        # match data (score, name, AppID) instead of showing stale "Steam match not found".
+        self.game_list.refresh()
 
     def _refresh_buttons(self):
         have = self.selected is not None
@@ -367,11 +370,11 @@ class ReviewView(ctk.CTkFrame):
         self.select(a)
 
     def research_current(self):
-        """Re-lookup the selected game on Steam using the name typed in the search box."""
+        """Re-lookup the selected game on Steam using the title typed in the title box."""
         if not self.selected:
             return
         a = self.selected
-        term = self.search_var.get().strip()
+        term = self.title_entry.get().strip()
         if not term:
             return
         self.logger.info("REVIEW", f"RESEARCH identity=[{a.identity_key}] title=[{a.display_name}] term=[{term}]")

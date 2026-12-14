@@ -25,9 +25,9 @@ Each entry starts with a type prefix:
 
 ### 2026-12-14 — fix: review screen category dropdown, auto-select, re-search button
 - `ui/review_view.py`: Category dropdown now shows every category from `DEFAULT_CATEGORIES` instead of only the few already decided on in this run; populated once in `__init__` rather than rebuilt per-game selection.
-- `ui/review_view.py`: `_verification_progress()` now re-renders the selected archive's detail pane when that archive is verified, so the Steam match data and category show immediately instead of requiring a click. `load()` no longer calls `GameList.select_archive()` before `select()`.
+- `ui/review_view.py`: `_verification_progress()` now re-renders the selected archive's detail pane when that archive is verified, so the Steam match data and category show immediately instead of requiring a click; also refreshes the game list so left cards pick up newly verified Steam match data instead of showing stale "Steam match not found". `load()` no longer calls `GameList.select_archive()` before `select()`.
 - `ui/widgets/game_list.py`: `select_archive()` changed from a toggle to single-selection so programmatic selection (auto-select first game, verification refresh) can't accidentally deselect the current game.
-- `ui/review_view.py`: Added a "Re-search" button next to the search box that re-lookups the selected game on Steam using the typed name.
+- `ui/review_view.py`: "Re-search" button moved next to the title entry in the edit row; uses the title box text for the Steam re-lookup.
 
 ### 2026-12-14 — fix: review screen showed 0 matched after scan, scan screen did not advance
 - `ui/review_view.py`: `load()` now passes a real progress callback to `verify_all()` so `_update_summary()` runs as each archive is verified, instead of a no-op lambda that left the verified/matched count stuck at 0 after Steam lookups completed in the background. Also wires `on_verified` as `verify_all()`'s done callback so verification completion advances to the Review screen.
