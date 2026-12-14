@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-14 — fix: Extract button on catalog HTML does nothing
+- `core/handle_uri.py`: handling a `steamgameorganizer://extract` link crashed with `AttributeError: 'BatchExtractWindow' object has no attribute '_show_scanning'` because `run_batch_window()` was called with `scanning=True` (which calls the missing method) and the plan was built on a background thread with `window.set_plan()` (also missing). Builds the plan synchronously and passes `scanning=False` so `start()` renders the row and starts extraction immediately. Removed the now-unused `threading` import.
+
 ### 2026-12-14 — fix: artwork image on review screen increased by 50%
 - `ui/widgets/artwork_panel.py`: panel height increased from 360 to 540 so the Steam artwork image renders at least 50% larger.
 

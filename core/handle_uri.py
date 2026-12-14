@@ -6,7 +6,6 @@
 """
 
 import subprocess
-import threading
 from core.constants import APP_NAME
 from core.constants import NO_WINDOW
 from core.handle_batch_uri import _handle_batch_uri
@@ -132,42 +131,33 @@ def _handle_uri(uri, config, logger):
             pass
         return 1
 
-    # Open the window immediately so the reader sees something is working, even on
-    # a big library where walking every archive for catalog names takes minutes.
-    # The name map and the plan are built on a background thread, then set_plan()
-    # swaps in the real rows and starts extraction - same arrangement batch mode uses.
+    # Build the plan synchronously so extraction can start immediately. The name map gives
+    # the clean Steam-name destination; falling back to the archive stem is fine on its own.
+    name_map = build_name_map(logger, config.library_root)
+
+    entry = name_map.get(request.archive)
+    dest = request.destination
+    if entry:
+        steam_name, release_date = entry
+        clean = f"{steam_name or request.archive.stem}"
+        if release_date:
+            clean = f"{clean} - {release_date.replace(',', '')}"
+        from services.batch_extract_service import safe_folder_name
+
+        dest = dest.parent / safe_folder_name(clean)
+
+    try:
+        size = request.archive.stat().st_size
+    except OSError:
+        size = 0
+    plan = BatchPlan(destination=dest, category=request.archive.stem, items=[BatchItem(archive=request.archive, destination=dest, name=request.archive.stem, size=size)], total_bytes=size)
+    plan.already_done = 0
+
+    # Open the window and start extraction immediately.
     plan_holder = {}
-    window = run_batch_window(root, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=True)
+    window = run_batch_window(root, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan)
     window.cancel_btn.configure(state="disabled", text="CANCEL")
     window.cancel_btn.configure(command=lambda: _cancel_planning(window, plan_holder, root, outcome))
-
-    def _plan():
-        # Build a name_map from catalog metadata so the extraction folder uses the clean
-        # Steam name + release date ("Game Name - 2024-01-01") instead of the messy
-        # archive filename stem. Archives not in the catalog fall back to the stem.
-        name_map = build_name_map(logger, config.library_root)
-
-        # Override the destination with the clean folder name when catalog metadata is available.
-        entry = name_map.get(request.archive)
-        dest = request.destination
-        if entry:
-            steam_name, release_date = entry
-            clean = f"{steam_name or request.archive.stem}"
-            if release_date:
-                clean = f"{clean} - {release_date.replace(',', '')}"
-            from services.batch_extract_service import safe_folder_name
-
-            dest = dest.parent / safe_folder_name(clean)
-
-        try:
-            size = request.archive.stat().st_size
-        except OSError:
-            size = 0
-        plan = BatchPlan(destination=dest, category=request.archive.stem, items=[BatchItem(archive=request.archive, destination=dest, name=request.archive.stem, size=size)], total_bytes=size)
-        plan.already_done = 0
-        root.after(0, lambda: window.set_plan(plan) if not window._closed else None)
-
-    threading.Thread(target=_plan, name="plan-single", daemon=True).start()
 
     def finished(job):
         outcome["code"] = 0 if job.succeeded else 1
