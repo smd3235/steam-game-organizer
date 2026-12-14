@@ -55,6 +55,13 @@ class MetadataPanel(ctk.CTkFrame):
         for row, (key, value) in enumerate(rows):
             CTkLabel(detail, text=key.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 10, "bold")).grid(row=row, column=0, sticky="nw", padx=(0, 8), pady=2)
             CTkLabel(detail, text=value, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 11), anchor="w", wraplength=760, justify="left").grid(row=row, column=1, sticky="ew", pady=2)
+        # Full game description — prominent, like Steam's store page
+        if s.description:
+            desc_frame = CTkFrame(self, fg_color=PANEL)
+            desc_frame.pack(fill="x", padx=14, pady=(6, 6))
+            desc_frame.columnconfigure(0, weight=1)
+            CTkLabel(desc_frame, text="DESCRIPTION", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 10, "bold")).grid(row=0, column=0, sticky="w", padx=8, pady=(4, 2))
+            CTkLabel(desc_frame, text=s.description, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 10), anchor="w", wraplength=760, justify="left").grid(row=1, column=0, sticky="ew", padx=8, pady=(0, 4))
         if s.source or s.confidence or s.reason:
             trust = CTkFrame(self, fg_color=PANEL)
             trust.pack(fill="x", padx=14, pady=(0, 6))

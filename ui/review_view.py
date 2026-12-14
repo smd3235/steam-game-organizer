@@ -16,6 +16,7 @@ from .theme import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOV
 from ui.widgets.game_list import GameList
 from ui.widgets.metadata_panel import MetadataPanel
 from ui.widgets.category_evidence_panel import CategoryEvidencePanel
+from ui.widgets.artwork_panel import ArtworkPanel
 
 
 # 2026-11-24: rebuilt ReviewView on the GameList/GameCard widgets that were built during the CustomTkinter
@@ -161,6 +162,10 @@ class ReviewView(ctk.CTkFrame):
                                      font=("TkDefaultFont", 11, "bold"), corner_radius=8, padx=10, pady=4)
         self.status_badge.pack(anchor="w", padx=14, pady=(0, 8))
 
+        # Artwork panel — shows the matched game's Steam artwork (header/library hero/capsule)
+        self.artwork_panel = ArtworkPanel(detail_frame)
+        self.artwork_panel.pack(fill="x", padx=14, pady=(0, 10))
+
         self.meta_panel = MetadataPanel(detail_frame)
         self.meta_panel.pack(fill="x", padx=14, pady=(0, 8))
         self.meta = self.meta_panel  # backward-compatible alias for tests that read self.view.meta
@@ -275,6 +280,9 @@ class ReviewView(ctk.CTkFrame):
             self.status_badge.configure(text=f"STEAM MATCH — {steam.name} (AppID {steam.appid})", fg_color=PANEL2, text_color=GREEN)
         else:
             self.status_badge.configure(text="NO STEAM MATCH — review before organizing", fg_color=PANEL2, text_color=ORANGE)
+
+        # Artwork panel — show the matched game's Steam artwork
+        self.artwork_panel.show(getattr(archive, "artwork", None))
 
         # Metadata panel
         self.meta_panel.show(archive, copies=copies_list if copies > 1 else None)

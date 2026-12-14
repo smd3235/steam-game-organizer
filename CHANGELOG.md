@@ -23,6 +23,14 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-14 — fix: Add artwork panel to review screen, improve metadata display
+- `ui/review_view.py`: Added `ArtworkPanel` to the review detail panel so the matched game's Steam artwork
+  (header/library hero/capsule) is displayed alongside metadata. Calls `artwork_panel.show()` when a game
+  is selected so artwork renders immediately.
+- `ui/widgets/metadata_panel.py`: Added full game `DESCRIPTION` section to the metadata panel so Steam's
+  store description is visible alongside title/AppID/release/confidence/score. All metadata fields now
+  render at 10-11pt for OCR readability.
+
 ### 2026-12-14 — fix: Widen bottom-right buttons and folder paths, bump API status font
 - `ui/done_view.py`: Widen bottom-right buttons (Undo Organization 140→160, Open Library 120→140,
   Scan Again 120→140, Scan + Artwork 130→160) so none are truncated at the window edge.
