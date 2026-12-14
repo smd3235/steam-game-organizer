@@ -52,7 +52,7 @@ class ReviewView(ctk.CTkFrame):
         self.progress.pack(side="right", padx=(0, 18))
         self.summary = CTkLabel(head, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 12, "bold"))
         self.summary.pack(side="right", padx=(0, 18))
-        # Controls row: search + filter only - action buttons moved to bottom footer
+        # Controls row: search only - filter moved to bottom footer
         controls = panel(self)
         controls.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 4))
         controls.columnconfigure(0, weight=1)
@@ -60,20 +60,11 @@ class ReviewView(ctk.CTkFrame):
         # Search group
         search_frame = CTkFrame(controls, fg_color=PANEL)
         search_frame.grid(row=0, column=0, sticky="w", padx=(0, 10))
-        CTkLabel(search_frame, text="SEARCH", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(0, 12))
+        CTkLabel(search_frame, text="SEARCH", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(0, 4))
         self.search_entry = CTkEntry(search_frame, textvariable=self.search_var, fg_color=ENTRY_BG, text_color=TEXT,
                                      border_width=0, corner_radius=6, width=220, height=36)
         self.search_entry.pack(side="left", padx=(5, 0))
         self.search_var.trace_add("write", lambda *_: self._filters_changed())
-
-        # Filter group
-        filter_frame = CTkFrame(controls, fg_color=PANEL)
-        filter_frame.grid(row=0, column=1, sticky="w", padx=(0, 10))
-        CTkLabel(filter_frame, text="FILTER", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(0, 12))
-        self.filter_combo = CTkComboBox(filter_frame, values=["All", "Needs Review", "Verified", "Accepted", "Skipped", "Artwork"],
-                                        width=160, height=36, variable=self.filter_var, command=self._filters_changed)
-        self.filter_combo.pack(side="left", padx=(5, 0))
-        self.filter_combo.set("All")
 
         # Body: game list on the left, per-archive detail on the right
         body = CTkFrame(self, fg_color=BG)
@@ -148,29 +139,13 @@ class ReviewView(ctk.CTkFrame):
         self.evidence_panel = CategoryEvidencePanel(detail_frame)
         self.evidence_panel.pack(fill="x", padx=14, pady=(0, 12))
 
-        # Per-archive action bar for the current game (detail panel level)
-        actions = CTkFrame(detail_frame, fg_color=BG)
-        actions.pack(fill="x", padx=14, pady=(0, 12))
-        actions.columnconfigure(0, weight=1)
-        self.accept_detail_btn = CTkButton(actions, text="Accept", command=self.accept_current, fg_color=GREEN, text_color="#071b12",
-            font=("TkDefaultFont", 11, "bold"), hover_color="#3fb878", height=34, width=100)
-        self.accept_detail_btn.grid(row=0, column=0, sticky="w", padx=(0, 6))
-        self.skip_detail_btn = CTkButton(actions, text="Skip", command=self.skip_current, fg_color=ORANGE, text_color="#211705",
-            font=("TkDefaultFont", 11, "bold"), hover_color="#ffc474", height=34, width=90)
-        self.skip_detail_btn.grid(row=0, column=1, sticky="w", padx=(0, 6))
-        self.wrong_match_detail_btn = CTkButton(actions, text="Wrong Match", command=self.wrong_match_current, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 11), hover_color=PANEL3, height=34, width=110)
-        self.wrong_match_detail_btn.grid(row=0, column=2, sticky="w")
-
         # Edit row: title + category
         edit = CTkFrame(detail_frame, fg_color=BG)
         edit.pack(fill="x", padx=14, pady=(0, 12))
         CTkLabel(edit, text="TITLE", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10, "bold")).pack(side="left")
         self.title_entry = CTkEntry(edit, fg_color=ENTRY_BG, text_color=TEXT, border_width=0, corner_radius=6, width=280, height=36)
         self.title_entry.pack(side="left", padx=(8, 12), fill="x", expand=True)
-        CTkLabel(edit, text="CATEGORY", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10, "bold")).pack(side="left")
-        self.category_combo = CTkComboBox(edit, values=[], width=170, height=36)
-        self.category_combo.pack(side="left")
+
 
         self._no_selection = CTkLabel(detail_frame, text="No game selected.", fg_color=BG, text_color=MUTED,
                                       font=("TkDefaultFont", 12), justify="center")
@@ -194,6 +169,12 @@ class ReviewView(ctk.CTkFrame):
         self.wrong_match_detail_btn = CTkButton(left_actions, text="Wrong Match", command=self.wrong_match_current, fg_color=PANEL2, text_color=TEXT,
             font=("TkDefaultFont", 11), hover_color=PANEL3, height=40, width=100)
         self.wrong_match_detail_btn.pack(side="left", padx=(0, 6))
+
+        # Category dropdown in bottom footer
+        CTkLabel(left_actions, text="CATEGORY", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(12, 4))
+        self.category_combo = CTkComboBox(left_actions, values=[], width=150, height=36)
+        self.category_combo.pack(side="left", padx=(0, 6))
+        self.category_combo.bind("<<ComboboxSelected>>", lambda _e: self._category_changed())
 
         middle_actions = CTkFrame(footer, fg_color=PANEL)
         middle_actions.pack(side="left", padx=(14, 0))
@@ -416,6 +397,22 @@ class ReviewView(ctk.CTkFrame):
         self.filter_var.set(mode)
         self.game_list.set_filter(text, mode)
         self._update_summary()
+
+    def _category_changed(self):
+        """Apply the selected category to the currently selected game."""
+        if not self.selected:
+            return
+        category = self.category_combo.get()
+        if not category or category == "Unsorted":
+            return
+        d = self.selected.decision
+        old_category = d.category or ""
+        d.category = category
+        d.changed_from_suggestion = True
+        self.logger.info("REVIEW", f"CATEGORY_CHANGED identity=[{self.selected.identity_key}] title=[{self.selected.display_name}] category=[{old_category}] -> [{category}]")
+        self.game_list.refresh()
+        self._update_summary()
+
 
     def _on_detail_wheel(self, event):
         """Scroll the detail panel canvas with the mouse wheel while the cursor is over it."""
