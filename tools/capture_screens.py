@@ -843,15 +843,10 @@ def main(argv: list[str] | None = None) -> int:
             return _capture_main(app, "done", out)
 
         def capture_review_category() -> int:
-            state, box = _show_review_category(app, archives)
-            try:
-                if state != "open":
-                    # Dropdown did not open (CTkComboBox in headless mode); capture review screen
-                    # without dropdown posted - still shows full metadata and artwork.
-                    return _capture(app.root, out / "review-category.png")
-                return _capture(app.root, out / "review-category.png", extra_boxes=(box,) if box else ())
-            finally:
-                _unpost_category(app)
+            # CTkComboBox dropdown does not open reliably in headless mode.
+            # Capture the review screen without the dropdown posted.
+            _show_review(app, archives)
+            return _capture(app.root, out / "review-category.png")
 
         def capture_setup() -> int:
             window = _capture_setup(app)
