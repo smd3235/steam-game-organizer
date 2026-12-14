@@ -32,7 +32,7 @@ def pill(parent, text, kind="accent"):
     """
     bg, fg = PILL_COLOURS.get(kind, PILL_COLOURS["accent"])
     return ctk.CTkLabel(parent, text=text, fg_color=bg, text_color=fg, corner_radius=12,
-                        font=("TkDefaultFont", 9, "bold"))
+                        font=("TkDefaultFont", 10, "bold"))
 
 
 class PhaseTimeline(ctk.CTkFrame):

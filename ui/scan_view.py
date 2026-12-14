@@ -91,8 +91,8 @@ class ScanView(ctk.CTkFrame):
         self._scan_state = "idle"
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
-        CTkLabel(self, text="COMMAND CENTER", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="w")
-        CTkLabel(self, text="Game Archive Scanner", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 24, "bold")).grid(row=1, column=0, sticky="nw", pady=(2, 0))
+        CTkLabel(self, text="COMMAND CENTER", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).grid(row=0, column=0, sticky="w")
+        CTkLabel(self, text="Game Archive Scanner", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 26, "bold")).grid(row=1, column=0, sticky="nw", pady=(2, 0))
         body = CTkFrame(self, fg_color=BG)
         body.grid(row=2, column=0, sticky="nsew", pady=(10, 0))
         body.columnconfigure(0, weight=1, minsize=550)
@@ -110,26 +110,26 @@ class ScanView(ctk.CTkFrame):
 
         # Keep the active library visible beside its chooser; a hidden path made scans hard to verify.
         CTkLabel(cfg, text="GAMES DIRECTORY", fg_color=PANEL, text_color=MUTED,
-                 font=("TkDefaultFont", 9, "bold")).grid(row=0, column=0, sticky="w", padx=(14, 6), pady=(8, 2))
+                 font=("TkDefaultFont", 11, "bold")).grid(row=0, column=0, sticky="w", padx=(14, 6), pady=(8, 2))
         self.library_label = CTkLabel(cfg, text="Choose a Games folder", fg_color=PANEL, text_color=TEXT,
-                                      font=("TkDefaultFont", 10), anchor="w", justify="left", wraplength=600)
+                                      font=("TkDefaultFont", 11), anchor="w", justify="left", wraplength=600)
         self.library_label.grid(row=0, column=1, columnspan=2, sticky="ew", pady=(8, 2))
         self.browse_btn = CTkButton(cfg, text="Browse…", command=self._choose_library,
                                     fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                                    font=("TkDefaultFont", 10), height=32, width=100)
+                                    font=("TkDefaultFont", 11), height=36, width=110)
         self.browse_btn.grid(row=0, column=3, sticky="e", padx=(6, 14), pady=(6, 2))
 
         self.library_stats = CTkLabel(cfg, text="Library totals unavailable", fg_color=PANEL, text_color=MUTED,
-                                      font=("TkDefaultFont", 9), anchor="w")
+                                      font=("TkDefaultFont", 10), anchor="w")
         self.library_stats.grid(row=1, column=0, columnspan=2, sticky="ew", padx=14, pady=(0, 4))
         self.last_scan_label = CTkLabel(cfg, text="", fg_color=PANEL, text_color=MUTED,
-                                        font=("TkDefaultFont", 9), anchor="e", justify="right")
+                                        font=("TkDefaultFont", 10), anchor="e", justify="right")
         self.last_scan_label.grid(row=1, column=2, columnspan=2, sticky="ew", padx=(6, 14), pady=(0, 4))
 
         options = CTkFrame(cfg, fg_color=PANEL)
         options.grid(row=2, column=0, columnspan=4, sticky="ew", padx=14, pady=(2, 4))
         CTkLabel(options, text="MODE", fg_color=PANEL, text_color=MUTED,
-                 font=("TkDefaultFont", 9, "bold")).pack(side="left", padx=(0, 6))
+                 font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(0, 6))
         self.mode_menu = CTkComboBox(options, values=["New Only", "All Archives"], variable=self.mode_var,
                                      state="readonly", width=140, height=32, command=self._refresh_plan)
         self.mode_menu.pack(side="left", padx=(0, 10))
@@ -139,16 +139,16 @@ class ScanView(ctk.CTkFrame):
         self.art_var = ctk.BooleanVar(value=True)
         self.convert_cb = CTkCheckBox(options, text="Convert Archives", variable=self.convert_var,
                                       fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
-                                      font=("TkDefaultFont", 10))
-        self.convert_cb.pack(side="left", padx=(0, 8))
+                                      font=("TkDefaultFont", 11))
+        self.convert_cb.pack(side="left", padx=(0, 10))
         self.art_cb = CTkCheckBox(options, text="Download Artwork", variable=self.art_var,
                                   fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
-                                  font=("TkDefaultFont", 10))
-        self.art_cb.pack(side="left", padx=(0, 8))
+                                  font=("TkDefaultFont", 11))
+        self.art_cb.pack(side="left", padx=(0, 10))
         self.preview_var = ctk.BooleanVar(value=False)
         self.preview_cb = CTkCheckBox(options, text="Preview Only", variable=self.preview_var,
                                       fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
-                                      font=("TkDefaultFont", 10))
+                                      font=("TkDefaultFont", 11))
         self.preview_cb.pack(side="left")
         for variable in (self.mode_var, self.convert_var, self.art_var, self.preview_var):
             variable.trace_add("write", self._refresh_plan)
@@ -157,14 +157,14 @@ class ScanView(ctk.CTkFrame):
         actions.grid(row=3, column=0, columnspan=4, sticky="ew", padx=14, pady=(0, 2))
         self.scan_btn = CTkButton(actions, text="Scan Library", command=self.on_scan,
                                   fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=TEXT,
-                                  font=("TkDefaultFont", 10, "bold"), height=34, width=140)
+                                  font=("TkDefaultFont", 11, "bold"), height=36, width=150)
         self.scan_btn.pack(side="left", padx=(0, 8))
         self.artwork_scan_btn = CTkButton(actions, text="Scan + Artwork", command=self.on_scan_artwork,
                                           fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                                          font=("TkDefaultFont", 10), height=34, width=140)
+                                          font=("TkDefaultFont", 11), height=36, width=150)
         self.artwork_scan_btn.pack(side="left")
         self.plan_label = CTkLabel(cfg, text="", fg_color=PANEL, text_color=ACCENT_HI,
-                                   font=("TkDefaultFont", 9), anchor="w", justify="left", wraplength=900)
+                                   font=("TkDefaultFont", 10), anchor="w", justify="left", wraplength=900)
         self.plan_label.grid(row=4, column=0, columnspan=4, sticky="ew", padx=14, pady=(2, 6))
         self._refresh_plan()
 
@@ -172,20 +172,20 @@ class ScanView(ctk.CTkFrame):
         api_row = CTkFrame(cfg, fg_color=PANEL)
         api_row.grid(row=5, column=0, columnspan=4, sticky="ew", padx=14, pady=(0, 8))
         CTkLabel(api_row, text="STEAMGRIDDB API", fg_color=PANEL, text_color=MUTED,
-                 font=("TkDefaultFont", 9, "bold")).pack(side="left", padx=(0, 8))
+                 font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 8))
         self.api_entry = CTkEntry(api_row, textvariable=self.api_var, show="•", fg_color=ENTRY_BG,
-                                  text_color=TEXT, border_width=0, corner_radius=6, width=230, height=32)
+                                  text_color=TEXT, border_width=0, corner_radius=6, width=250, height=36)
         self.api_entry.pack(side="left", padx=(0, 6))
         self.save_api_btn = CTkButton(api_row, text="Save API", command=self._save_api,
                                       fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                                      font=("TkDefaultFont", 9), height=32, width=84)
+                                      font=("TkDefaultFont", 10), height=36, width=92)
         self.save_api_btn.pack(side="left", padx=(0, 6))
         self.test_api_btn = CTkButton(api_row, text="Test API", command=self.test_api,
                                       fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                                      font=("TkDefaultFont", 9), height=32, width=84)
+                                      font=("TkDefaultFont", 10), height=36, width=92)
         self.test_api_btn.pack(side="left", padx=(0, 8))
         self.api_status = CTkLabel(api_row, text="API key not configured", fg_color=PANEL,
-                                   text_color=MUTED, font=("TkDefaultFont", 9), anchor="w")
+                                   text_color=MUTED, font=("TkDefaultFont", 11), anchor="w")
         self.api_status.pack(side="left", fill="x", expand=True)
 
         # The previous summary is useful at idle; live counts take its place while work is running.
@@ -195,7 +195,7 @@ class ScanView(ctk.CTkFrame):
         # Phase timeline strip under the options card.
         row_frame = CTkFrame(body, fg_color=BG)
         row_frame.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 8))
-        CTkLabel(row_frame, text="PHASES", fg_color=MUTED, text_color=MUTED, font=("TkDefaultFont", 9, "bold")).pack(side="left", pady=(0, 4))
+        CTkLabel(row_frame, text="PHASES", fg_color=MUTED, text_color=MUTED, font=("TkDefaultFont", 10, "bold")).pack(side="left", pady=(0, 4))
         self.timeline = PhaseTimeline(row_frame, SCAN_PHASES)
         self.timeline.pack(side="left", expand=True, fill="x")
 
@@ -205,10 +205,10 @@ class ScanView(ctk.CTkFrame):
         self.progress = CTkProgressBar(prog_frame, width=500, height=18)
         self.progress.pack(side="left", fill="x", expand=True, padx=(0, 8))
         self.progress.set(0)
-        self.stage_label = CTkLabel(prog_frame, text="Idle", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9))
+        self.stage_label = CTkLabel(prog_frame, text="Idle", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10))
         self.stage_label.pack(side="left")
         self.metrics_label = CTkLabel(body, text="Archives: 0  •  Total size: 0 B  •  Supported: 0  •  Skipped: 0  •  Elapsed: 00:00",
-                                      fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9), anchor="w")
+                                      fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 10), anchor="w")
         self.metrics_label.grid(row=3, column=0, sticky="ew", padx=14, pady=(0, 6))
 
         # Right column: activity feed
@@ -216,15 +216,15 @@ class ScanView(ctk.CTkFrame):
         right.grid(row=1, column=1, rowspan=5, sticky="nsew", padx=(8, 0))
         right.columnconfigure(0, weight=1)
         right.rowconfigure(1, weight=1)
-        CTkLabel(right, text="SCAN ACTIVITY", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 10, "bold")).pack(anchor="w", padx=10, pady=(8, 4))
+        CTkLabel(right, text="SCAN ACTIVITY", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).pack(anchor="w", padx=10, pady=(8, 4))
         self.activity = CTkTextbox(right, width=280, height=200, fg_color=ENTRY_BG, text_color=TEXT,
-                                   font=("TkDefaultFont", 9), corner_radius=6, border_width=0)
+                                   font=("TkDefaultFont", 10), corner_radius=6, border_width=0)
         self.activity.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         self.activity.configure(state="disabled")
 
         # Keep the current operation details in a visible, expanding panel below the telemetry.
         self.current = CTkLabel(body, text="Ready to scan.", fg_color=PANEL2, text_color=TEXT,
-                                font=("TkDefaultFont", 10), anchor="nw", justify="left", wraplength=600)
+                                font=("TkDefaultFont", 11), anchor="nw", justify="left", wraplength=600)
         self.current.grid(row=4, column=0, sticky="nsew", padx=14, pady=(2, 6))
 
         # The cancel row is mapped by MainWindow._start and removed again by MainWindow._end.
@@ -233,7 +233,7 @@ class ScanView(ctk.CTkFrame):
         self._run_controls.grid_remove()
         self.cancel_btn = CTkButton(self._run_controls, text="Cancel Run", command=self.cancel_run,
                                     fg_color=RED, hover_color="#c0392b", text_color="white",
-                                    font=("TkDefaultFont", 10, "bold"), height=32)
+                                    font=("TkDefaultFont", 11, "bold"), height=34)
         self.cancel_btn.pack(side="left")
         self.cancel_btn.configure(state="disabled")
         self._render_metrics()
@@ -276,7 +276,7 @@ class ScanView(ctk.CTkFrame):
             )
             return
         self.library_stats.configure(
-            text=f"{folders:,} folders  •  {archives:,} root archives  •  {human_size(free)} free"
+            text=f"{folders:,} folders  |  {archives:,} root archives  |  {human_size(free)} free"
         )
 
     def _render_last_scan(self, summary):

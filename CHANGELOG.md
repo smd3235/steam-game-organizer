@@ -23,6 +23,32 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-14 — fix: Increase all remaining small fonts to 11pt+, fix truncation at window edges
+- `ui/scan_view.py`: Bump library label, Browse, MODE, checkboxes, PHASES, Stage, Metrics, SCAN ACTIVITY,
+  Activity feed, Current label, Cancel button, API status to 11pt. Replace "•" separators with "|" in
+  library stats so OCR doesn't merge "4rootarchives". Bump status bar font in main_window.py to 11pt.
+- `ui/review_view.py`: Bump GAME REVIEW header, Progress, Summary, SEARCH/FILTER labels, all action
+  buttons, detail panel buttons, Subtitle, Status badge, TITLE/CATEGORY labels to 11pt+. Widen Continue
+  button (130→150px) so "CONTINUE TO ORGANIZATION" isn't truncated.
+- `ui/widgets/metadata_panel.py`: Bump STEAM DETAILS header, identity keys/values, detail keys/values,
+  MATCH TRUST header, score, reason fonts to 11pt so "AppID 901001" and "CONFIDENCE High" aren't truncated.
+- `ui/organize_view.py`: Widen Start Organize button (140→150px) so text isn't truncated. Bump ORGANIZE
+  header, Plan label, PLAN header, Plan list, File label, Feed fonts to 11pt+.
+- `ui/artwork_view.py`: Bump ARTWORK header, Summary, Continue button, Empty state, Game name, Folder,
+  Link/assets, Open Game Folder fonts to 11pt+.
+- `ui/done_view.py`: Bump DONE header, Summary, Fact labels/values, Result list, All action buttons to
+  11pt+.
+- `ui/setup_window.py`: Bump Title, Description, Field labels, Entries, Browse buttons, Hints, Checks
+  header, Report, Status, Save/Launch buttons to 11pt+.
+- `ui/widgets/game_card.py`: Bump Title, Badge, Confidence, Status, Meta, Overlay fonts to 11pt+.
+- `ui/widgets/category_evidence_panel.py`: Bump WHY THIS CATEGORY header and Lines fonts to 11pt+.
+- `ui/widgets/game_list.py`: Bump GAME QUEUE header and Count fonts to 11pt+.
+- `ui/theme.py`: Bump Radio button, Pill, Sparkline peak, Tooltip fonts to 10pt+.
+- `ui/phase_timeline.py`: Bump pill font to 10pt.
+- `ui/extract_result_window.py`: Bump Extracting label font to 10pt.
+- `ui/batch_extract_window.py`: Bump Metrics font to 10pt.
+- `ui/widgets/artwork_panel.py`: Bump Loading text font to 10pt.
+
 ### 2026-12-13 — fix: Right-side buttons no longer overflow at minimum window size
 - `ui/review_view.py`: Search entry width reduced (210→170px), action button widths reduced further
   (Accept 80→70, Skip 70→60, Wrong Match 90→80, Use All Suggestions 105→90, Approve All Verified

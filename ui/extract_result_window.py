@@ -48,7 +48,7 @@ class ExtractProgressDialog(ctk.CTkToplevel):
         outer = CTkFrame(self, fg_color=BG)
         outer.pack(fill="both", expand=True, padx=0, pady=0)
 
-        CTkLabel(outer, text="Extracting installer" if needs_install else "Extracting", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9, "bold")).pack(anchor="w", padx=24, pady=(18, 8))
+        CTkLabel(outer, text="Extracting installer" if needs_install else "Extracting", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10, "bold")).pack(anchor="w", padx=24, pady=(18, 8))
         CTkLabel(outer, text=str(archive.name), fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 13, "bold")).pack(anchor="w", padx=24)
 
         self._file_label = CTkLabel(outer, text="Starting...", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10))

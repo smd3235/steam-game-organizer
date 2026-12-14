@@ -172,7 +172,7 @@ class MainWindow:
             config=self.config, on_scan_artwork=self.scan_new_artwork)
         foot = CTkFrame(outer, fg_color=BG)
         foot.grid(row=3, column=0, sticky="ew", pady=(4, 0))
-        self.status = CTkLabel(foot, text="Ready — configure options and scan your Games directory.", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9), anchor="w")
+        self.status = CTkLabel(foot, text="Ready — configure options and scan your Games directory.", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11), anchor="w")
         self.status.pack(side="left", fill="x", expand=True)
         self.setup_btn = CTkButton(foot, text="Setup", command=self.open_setup, fg_color=PANEL2, text_color=TEXT,
             font=("TkDefaultFont", 10), hover_color=PANEL3, height=34, width=90)

@@ -18,13 +18,13 @@ from core.constants import CategoryEvidence
 class CategoryEvidencePanel(ctk.CTkFrame):
     def __init__(self, parent, **kw):
         super().__init__(parent, fg_color=PANEL, **kw)
-        self.heading = CTkLabel(self, text="WHY THIS CATEGORY", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 10, "bold"), anchor="w")
+        self.heading = CTkLabel(self, text="WHY THIS CATEGORY", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold"), anchor="w")
         self.heading.pack(anchor="w", padx=14, pady=(10, 4))
         self.body = CTkFrame(self, fg_color=PANEL)
         self.body.pack(fill="x", padx=14, pady=(0, 6))
 
     def _line(self, text, fg=TEXT, bold=False, pady=0):
-        CTkLabel(self.body, text=text, fg_color=PANEL, text_color=fg, font=("TkDefaultFont", 9, "bold" if bold else "normal"), justify="left", anchor="w").pack(fill="x", pady=pady)
+        CTkLabel(self.body, text=text, fg_color=PANEL, text_color=fg, font=("TkDefaultFont", 10, "bold" if bold else "normal"), justify="left", anchor="w").pack(fill="x", pady=pady)
 
     def show(self, decision, genres=()):
         for w in self.body.winfo_children():

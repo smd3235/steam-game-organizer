@@ -15,7 +15,7 @@ class ArtworkPanel(ctk.CTkFrame):
         super().__init__(parent, fg_color=PANEL2, border_color=BORDER, border_width=1)
         self.photo = None
         # Reduced padding and more compact loading text
-        self.label = CTkLabel(self, text="ARTWORK\nLoading…", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 9, "bold"), justify="center")
+        self.label = CTkLabel(self, text="ARTWORK\nLoading…", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 10, "bold"), justify="center")
         self.label.pack(expand=True, padx=2, pady=2)
 
     def show(self, result):
