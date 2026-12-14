@@ -386,7 +386,9 @@ class Tooltip:
         if self.tip is not None:
             return
         try:
-            self.tip = ctk.CTkToplevel(bg=ACCENT_HI)
+            # 2026-12-14: CTkToplevel does not accept bg as a constructor argument; fg_color (set below)
+            # is the correct CustomTkinter option. bg= raised ValueError on every tooltip show.
+            self.tip = ctk.CTkToplevel()
             self.tip.withdraw()
             self.tip.overrideredirect(True)
             self.tip.configure(fg_color=ACCENT_HI)

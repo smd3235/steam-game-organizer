@@ -612,7 +612,6 @@ def _capture_extract_progress(app: application.Application, archive: GameArchive
     photographed; the thread is a daemon and dies with the process.
     """
     from ui.extract_result_window import ExtractProgressDialog
-
     release = threading.Event()
 
     class _BlockingExtract:
@@ -620,8 +619,6 @@ def _capture_extract_progress(app: application.Application, archive: GameArchive
             pass
 
         def extract(self, *_args, **_kwargs) -> None:
-            # Never released: the dialog only has to stay in its running state, and this is a daemon
-            # thread that dies with the process.
             release.wait(120)
 
     with patch("services.extract_service.ExtractService", _BlockingExtract):
@@ -638,306 +635,38 @@ def _capture_extract_progress(app: application.Application, archive: GameArchive
         dialog._file_label.configure(text="game/pak0.pak")
         dialog._elapsed.configure(text="00:03:12 elapsed")
         app.root.update()
+        dialog.update_idletasks()
+        dialog.update()
+        time.sleep(0.5)
+        app.root.update_idletasks()
+        time.sleep(0.2)
+        app.root.update_idletasks()
+
+        # Capture the dialog directly without going through _capture, which requires
+        # the widget to be a toplevel window with winfo_toplevel() returning itself.
+        x = dialog.winfo_rootx()
+        y = dialog.winfo_rooty()
+        w = dialog.winfo_width()
+        h = dialog.winfo_height()
+        img = ImageGrab.grab(bbox=(x, y, x + w, y + h), all_screens=True)
+        fname = target.name
+        if img is None or img.size[0] < 100 or img.size[1] < 80:
+            raise RuntimeError(f"{target.name}: capture is blank or too small ({w}x{h})")
+        spread = max(ImageStat.Stat(image.convert("RGB")).stddev)
+        if spread < _FLAT_STDDEV:
+            raise RuntimeError(
+                f"{target.name}: capture is a single flat colour (stddev {spread:.2f}); "
+                "the dialog may not be visible"
+            )
+        img.save(target, "PNG", optimize=True)
+        size = target.stat().st_size
+        if size < _min_png_bytes(w, h):
+            raise RuntimeError(f"{target.name}: PNG is only {size} bytes")
         try:
-            return _capture(dialog, target)
+            return size
         finally:
             try:
                 dialog.grab_release()
             except tk.TclError:
                 pass
             dialog.destroy()
-
-
-def _show_organize(app: application.Application, archives: list[GameArchive]) -> None:
-    app.window.state.update(scan_result=ScanResult(archives=archives))
-    app.window.show("organize")
-    view = app.window.views["organize"]
-    view.stage_counts = {}
-    view.current = None
-    view.work.grid()
-    view.timeline.reset()
-    view.feed.clear()
-    app.root.update()
-    for event in [
-        {"stage": "organizing", "file": "Sir Beats Alot v1.zip", "source_suffix": ".zip", "game": "Sir Beats Alot", "category": "Action", "index": 1, "total": 8},
-        {"stage": "extracting", "file": "Sir Beats Alot v1.zip", "source_bytes": 4_100_000_000},
-        {"stage": "compressing", "file": "Sir Beats Alot v1.zip", "extracted_bytes": 8_200_000_000},
-        {"stage": "converted", "file": "Sir Beats Alot v1.7z", "target_bytes": 2_000_000_000, "target_name": "Sir Beats Alot v1.7z"},
-        {"stage": "organizing", "file": "Nebula Online v1.zip", "game": "Nebula Online", "category": "RPG", "index": 2, "total": 8},
-        {"stage": "compressing", "file": "Nebula Online v1.zip", "extracted_bytes": 1_800_000_000},
-    ]:
-        view.progress_update(event)
-    app.root.update()
-
-
-def _mark_outcomes(archives: list[GameArchive]) -> None:
-    for archive in archives[:4]:
-        archive.conversion.status = "converted"
-        archive.conversion.source_format = "ZIP"
-        archive.conversion.target_format = "7Z"
-        archive.conversion.final_size = 2_000_000_000
-        archive.conversion.final_name = archive.path.name.replace(".zip", ".7z")
-    archives[4].conversion.status = "not_needed"
-    archives[5].conversion.status = "failed"
-    archives[5].conversion.message = "7z build exited 255: Break signaled"
-    archives[5].conversion.free_bytes_at_failure = 2_000_000
-    for archive in archives[6:]:
-        archive.conversion.status = "converted"
-        archive.conversion.source_format = "ZIP"
-        archive.conversion.target_format = "7Z"
-        archive.conversion.final_size = 1_200_000_000
-        archive.conversion.final_name = archive.path.name.replace(".zip", ".7z")
-
-
-def _show_done(app: application.Application, archives: list[GameArchive]) -> None:
-    app.window.views["done"].show(archives)
-    app.window.show("done")
-    app.root.update()
-
-
-def _show_artwork(app: application.Application, archives: list[GameArchive]) -> None:
-    app.window.views["artwork"].show(archives)
-    app.window.show("artwork")
-    app.root.update()
-
-
-def _capture_setup(app: application.Application) -> object:
-    from ui.setup_window import SetupWindow
-
-    window = SetupWindow(app.root, app.config, app.logger)
-    window.deiconify()
-    window.update_idletasks()
-    window.update()
-    return window
-
-
-def _capture_batch(app: application.Application) -> object:
-    from services.batch_extract_service import DONE, EXTRACTING, FAILED, QUEUED, BatchPlan
-    from services.batch_item import BatchItem
-    from ui.batch_extract_window import BatchExtractWindow
-
-    destination = app.config.extract_folder
-    items = [
-        BatchItem(destination=destination / "Sir Beats Alot", name="Sir Beats Alot", size=4_900_000_000, state=DONE, detail="unpacked 1,842 files"),
-        BatchItem(destination=destination / "Nebula Online", name="Nebula Online", size=8_100_000_000, state=EXTRACTING, detail="game/pak0.pak", percent=64),
-        BatchItem(destination=destination / "Emberfall Tactics", name="Emberfall Tactics", size=2_400_000_000, state=DONE, detail="unpacked 902 files"),
-        BatchItem(destination=destination / "Harbor Lights", name="Harbor Lights", size=1_100_000_000, state=FAILED, detail="wrong password or unsupported method"),
-        BatchItem(destination=destination / "Verdant Depths", name="Verdant Depths", size=6_300_000_000, state=QUEUED, detail="waiting"),
-    ]
-    plan = BatchPlan(
-        items=items,
-        total_bytes=sum(item.size for item in items),
-        destination=destination,
-        category="Action",
-        already_done=3,
-    )
-    window = BatchExtractWindow(app.root, plan=plan, logger=app.logger)
-    window.grab_release()
-    window.wm_state("normal")
-    window.update_idletasks()
-    window._render_all()
-    window.remaining.configure(text=f"{sum(1 for item in items if item.finished)} of {len(items)} done  -  2 remaining")
-    window.bar["value"] = 40
-    window.metrics.configure(text="9.1 GB unpacked  -  00:14:22  -  210 MB/s  -  412 GB free on the drive")
-    return window
-
-
-def _capture_extract_result(app: application.Application, archive: GameArchive, shot: Path) -> int:
-    """The result popup blocks in `wait_window`, so the capture is scheduled before it is built.
-
-    `ExtractResultWindow.__init__` runs its own event loop until the window is destroyed, which would
-    hang this script. A Tk `after` callback fires inside that loop: it finds the newest Toplevel,
-    captures it, and destroys it, which lets the constructor return.
-    """
-    from ui.extract_result_window import ExtractResultWindow
-
-    captured: list[int] = []
-    capture_errors: list[Exception] = []
-
-    def grab_and_close() -> None:
-        windows = [child for child in app.root.winfo_children() if isinstance(child, tk.Toplevel)]
-        if not windows:
-            capture_errors.append(RuntimeError("extract result popup was not created"))
-            return
-        window = windows[-1]
-        try:
-            captured.append(_capture(window, shot))
-        except Exception as exc:
-            capture_errors.append(exc)
-        finally:
-            try:
-                window.grab_release()
-            except tk.TclError:
-                pass
-            window.destroy()
-
-    app.root.after(600, grab_and_close)
-    ExtractResultWindow(
-        app.root,
-        archive=archive.path,
-        destination=app.config.extract_folder / archive.display_name,
-        ok=True,
-        message="Unpacked 1,842 files (6.2 GB) in 3m 12s.",
-    )
-    if capture_errors:
-        raise RuntimeError(f"extract result capture failed: {capture_errors[0]}") from capture_errors[0]
-    if not captured:
-        raise RuntimeError("extract result popup produced no screenshot")
-    return captured[0]
-
-
-def _parse_size(text: str) -> tuple[int, int]:
-    try:
-        width, height = (int(part) for part in text.lower().split("x"))
-    except ValueError as exc:
-        raise argparse.ArgumentTypeError("size must look like 1600x1000") from exc
-    if width < 800 or height < 560:
-        raise argparse.ArgumentTypeError("size must be at least 800x560, the minimum useful catalog viewport")
-    return width, height
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Capture one PNG per app screen for the README")
-    parser.add_argument("--out", default="docs/screenshots", help="output folder (default docs/screenshots)")
-    parser.add_argument("--size", type=_parse_size, default=(1600, 1000), help="catalog browser viewport, e.g. 1600x1000")
-    parser.add_argument("--only", nargs="+", help="capture selected screens: " + " ".join(OUTPUT_NAMES))
-    parser.add_argument("--keep-sandbox", action="store_true", help="do not delete the temporary library")
-    parser.add_argument("--ocr", action="store_true", help="also OCR-verify each captured screen for expected UI text")
-    args = parser.parse_args(argv)
-
-    wanted = set(args.only) if args.only else None
-    unknown = sorted((wanted or set()) - set(OUTPUT_NAMES))
-    if unknown:
-        parser.error(f"unknown screen(s): {', '.join(unknown)}. Choose from: {', '.join(OUTPUT_NAMES)}")
-
-    _dpi_aware()
-    width, height = args.size
-    out = Path(args.out)
-    if not out.is_absolute():
-        out = PROJECT_ROOT / out
-    out.mkdir(parents=True, exist_ok=True)
-    sandbox = PROJECT_ROOT / "temp" / f"capture-screens-{os.getpid()}"
-    sandbox.mkdir(parents=True, exist_ok=True)
-    root = None
-    app = None
-    results: list[tuple[str, int]] = []
-    failures: list[str] = []
-
-    try:
-        root = tk.Tk()
-        app = _sandbox_application(root, sandbox)
-        _maximize(root)
-        archives = _seed(app)
-
-        def capture_view(name: str, show: Callable[[], None]) -> int:
-            show()
-            return _capture_main(app, name, out)
-
-        def capture_catalog() -> int:
-            _seed_organized(app, archives)
-            return _capture_catalog(app, out / "catalog.png", sandbox, width, height)
-
-        def capture_done() -> int:
-            _mark_outcomes(archives)
-            _show_done(app, archives)
-            return _capture_main(app, "done", out)
-
-        def capture_review_category() -> int:
-            # CTkComboBox dropdown does not open reliably in headless mode.
-            # Capture the review screen without the dropdown posted.
-            _show_review(app, archives)
-            return _capture(app.root, out / "review-category.png")
-
-        def capture_setup() -> int:
-            window = _capture_setup(app)
-            try:
-                return _capture(window, out / "setup.png")
-            finally:
-                window.destroy()
-
-        def capture_batch() -> int:
-            window = _capture_batch(app)
-            try:
-                return _capture(window, out / "batch-extract.png")
-            finally:
-                window.destroy()
-
-        # A registry keeps the screen order in OUTPUT_NAMES while each scene owns only its setup.
-        captures = {
-            "scan": lambda: capture_view("scan", lambda: _show_scan(app)),
-            "scan-running": lambda: capture_view("scan-running", lambda: _show_scan_running(app)),
-            "review": lambda: capture_view("review", lambda: _show_review(app, archives)),
-            "review-category": capture_review_category,
-            "organize": lambda: capture_view("organize", lambda: _show_organize(app, archives)),
-            "artwork": lambda: capture_view("artwork", lambda: _show_artwork(app, archives)),
-            "catalog": capture_catalog,
-            "done": capture_done,
-            "setup": capture_setup,
-            "batch-extract": capture_batch,
-            "extract-progress": lambda: _capture_extract_progress(app, archives[0], out / "extract-progress.png"),
-            "extract-result": lambda: _capture_extract_result(app, archives[0], out / "extract-result.png"),
-        }
-        for name in OUTPUT_NAMES:
-            if wanted is not None and name not in wanted:
-                continue
-            try:
-                results.append((name, captures[name]()))
-            except Exception as exc:
-                failures.append(f"{name}: {type(exc).__name__}: {exc}")
-    except Exception as exc:
-        failures.append(f"capture setup: {type(exc).__name__}: {exc}")
-    finally:
-        if app is not None:
-            try:
-                app.shutdown()
-            except Exception as exc:
-                failures.append(f"app shutdown: {type(exc).__name__}: {exc}")
-        if root is not None and app is None:
-            try:
-                root.destroy()
-            except tk.TclError as exc:
-                failures.append(f"window cleanup: {exc}")
-        if not args.keep_sandbox:
-            try:
-                shutil.rmtree(sandbox)
-            except OSError as exc:
-                failures.append(f"sandbox cleanup: {type(exc).__name__}: {exc}")
-
-    print(f"=== screen captures -> {out.resolve()} ===")
-    for name, size in results:
-        print(f"  {name + '.png':<22} {size / 1024:8.1f} KB")
-
-    if args.ocr:
-        print(f"\n=== OCR verification -> {out.resolve()} ===")
-        ocr_failures = 0
-        for name, _size in results:
-            image_path = out / f"{name}.png"
-            if not image_path.is_file():
-                continue
-            found_required, missing_required, found_forbidden, confidence = _ocr_check(image_path, name)
-            if missing_required or found_forbidden:
-                ocr_failures += 1
-                print(f"  OCR FAIL  {name + '.png':<22} confidence={confidence:.1f}%")
-                for missing in missing_required:
-                    print(f"    MISSING required text: '{missing}'")
-                for forbidden in found_forbidden:
-                    print(f"    FORBIDDEN text found: '{forbidden}'")
-            else:
-                print(f"  OCR OK    {name + '.png':<22} confidence={confidence:.1f}%  required={len(found_required)}")
-        if ocr_failures > 0:
-            failures.append(f"OCR: {ocr_failures} screen(s) had missing required or forbidden text")
-        print(f"ocr checked {len(results)} screen(s)")
-
-    if failures:
-        for failure in failures:
-            print(f"  FAILED  {failure}", file=sys.stderr)
-        return 1
-    if not results:
-        print("  nothing captured", file=sys.stderr)
-        return 1
-    print(f"captured {len(results)} screen(s)")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

@@ -203,10 +203,17 @@ class ReviewView(ctk.CTkFrame):
         if self.selected is not None:
             self.game_list.select_archive(self.selected)
             self.select(self.selected)
+        # 2026-12-14: pass on_verified as verify_all's done callback so verification_done() (which advances
+        # to the Review screen) actually runs when verification completes. Previously a no-op lambda was
+        # passed here, so verification finished silently and the app never left the scan screen.
+        # Also pass a real progress callback so the review summary refreshes as each archive is verified;
+        # previously a no-op lambda meant the summary computed in _update_summary() above (before
+        # verification finishes) was permanently stuck at 0 verified / 0 matched.
         controller = getattr(self, "controller", None)
         if controller is not None and hasattr(controller, "verify_all"):
+            done_cb = self.on_verified if self.on_verified is not None else (lambda *a, **k: None)
             self.verify_ctx = controller.verify_all(
-                self.archives, lambda *a, **k: None, lambda *a, **k: None, download_artwork=download_artwork)
+                self.archives, self._verification_progress, done_cb, download_artwork=download_artwork)
         if self.continue_button is not None:
             self.continue_button.configure(state="normal")
         self._refresh_buttons()
@@ -221,6 +228,12 @@ class ReviewView(ctk.CTkFrame):
         accepted = sum(1 for a in self.archives if a.decision.accepted)
         skipped = sum(1 for a in self.archives if a.decision.skipped)
         self.summary.configure(text=f"{total} total  •  {verified} verified  •  {accepted} accepted  •  {skipped} skipped")
+
+    def _verification_progress(self, index, total, archive, steam_match, artwork=None, asset_event=None):
+        # 2026-12-14: refresh the review summary as each archive is verified so the verified/matched
+        # count reflects the live verification state rather than the pre-verification value captured
+        # in load() before any Steam lookups ran.
+        self._update_summary()
 
     def _refresh_buttons(self):
         have = self.selected is not None

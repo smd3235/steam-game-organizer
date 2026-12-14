@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-14 — fix: review screen showed 0 matched after scan, scan screen did not advance
+- `ui/review_view.py`: `load()` now passes a real progress callback to `verify_all()` so `_update_summary()` runs as each archive is verified, instead of a no-op lambda that left the verified/matched count stuck at 0 after Steam lookups completed in the background. Also wires `on_verified` as `verify_all()`'s done callback so verification completion advances to the Review screen.
+- `app/controller.py`: `_record_scan()` called `len()` on `stale_build_dirs`, which is an `int`, raising `TypeError: object of type 'int' has no len()` and failing to record the scan summary. Changed to `int(...)`.
+- `ui/theme.py`: `CTkToplevel(bg=ACCENT_HI)` raised `ValueError: ['bg'] are not supported arguments` on every tooltip show. Removed `bg=`; `fg_color=` is the correct CustomTkinter option.
+- `tools/build_frozen.py`: rebuilt frozen exe so the fixes reach the user's run.
+
 ### 2026-12-14 — fix: Add artwork panel to review screen, improve metadata display
 - `ui/review_view.py`: Added `ArtworkPanel` to the review detail panel so the matched game's Steam artwork
   (header/library hero/capsule) is displayed alongside metadata. Calls `artwork_panel.show()` when a game

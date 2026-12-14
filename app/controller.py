@@ -536,7 +536,7 @@ class AppController:
                     "unmatched": sum(1 for a in archives if not getattr(a.steam, "found", False)),
                     "artwork": sum(1 for a in archives if artwork_present(a)),
                     "errors": len(getattr(result, "errors", ()) or ()),
-                    "stale_dirs": len(getattr(result, "stale_build_dirs", ()) or ()),
+                    "stale_dirs": int(getattr(result, "stale_build_dirs", 0) or 0),
                     "stale_bytes": int(getattr(result, "stale_build_bytes", 0) or 0),
                     "library_root": str(getattr(self.config, "library_root", "") or ""),
                 }
