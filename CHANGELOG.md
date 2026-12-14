@@ -23,6 +23,15 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-14 — fix: Widen bottom-right buttons and folder paths, bump API status font
+- `ui/done_view.py`: Widen bottom-right buttons (Undo Organization 140→160, Open Library 120→140,
+  Scan Again 120→140, Scan + Artwork 130→160) so none are truncated at the window edge.
+- `ui/review_view.py`: Widen Continue to Organization button (170→200px) so full text fits.
+- `ui/artwork_view.py`: Increase folder path wraplength (700→950px) so long library paths aren't cut off.
+- `ui/scan_view.py`: Increase spacing between Convert Archives / Download Artwork / Preview Only checkboxes
+  (10→16px) so OCR can distinguish each checkbox label clearly.
+- `ui/scan_view.py`: Bump API status font to 12pt so "API key not configured" is fully legible.
+
 ### 2026-12-14 — fix: Increase all remaining small fonts to 11pt+, fix truncation at window edges
 - `ui/scan_view.py`: Bump library label, Browse, MODE, checkboxes, PHASES, Stage, Metrics, SCAN ACTIVITY,
   Activity feed, Current label, Cancel button, API status to 11pt. Replace "•" separators with "|" in

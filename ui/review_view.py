@@ -11,7 +11,7 @@ import customtkinter as ctk
 import tkinter as tk
 from tkinter import messagebox
 
-from .custom_theme import CTkFrame, CTkLabel, CTkButton, CTkEntry, CTkComboBox, CTkScrollbar, panel
+from .custom_theme import CTkFrame, CTkLabel, CTkButton, CTkEntry, CTkComboBox, CTkScrollbar, panel, tooltip
 from .theme import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ENTRY_BG, BORDER, GREEN, ORANGE, human_size
 from ui.widgets.game_list import GameList
 from ui.widgets.metadata_panel import MetadataPanel
@@ -94,9 +94,10 @@ class ReviewView(ctk.CTkFrame):
         self.approve_all_button = CTkButton(action_frame, text="Approve All Verified", command=self.approve_all, fg_color=ACCENT_HI, text_color=TEXT,
             font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=36, width=95)
         self.approve_all_button.pack(side="left", padx=(4, 0))
-        self.continue_button = CTkButton(action_frame, text="CONTINUE TO ORGANIZATION", command=self.continue_to_organize, fg_color=ACCENT_HI, text_color="white",
-                                         font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=36, width=200)
+        self.continue_button = CTkButton(action_frame, text="CONTINUE", command=self.continue_to_organize, fg_color=ACCENT_HI, text_color="white",
+                                         font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=36, width=100)
         self.continue_button.pack(side="left", padx=(8, 0))
+        tooltip(self.continue_button, "Move accepted games to the Organize screen")
 
         # Body: game list on the left, per-archive detail on the right
         body = CTkFrame(self, fg_color=BG)
