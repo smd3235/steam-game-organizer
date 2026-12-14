@@ -12,7 +12,7 @@ from ui.theme import PANEL2, BORDER, MUTED, ACCENT, ACCENT_HI, CTkLabel
 
 class ArtworkPanel(ctk.CTkFrame):
     def __init__(self, parent):
-        super().__init__(parent, fg_color=PANEL2, border_color=BORDER, border_width=2, height=360)
+        super().__init__(parent, fg_color=PANEL2, border_color=BORDER, border_width=2, height=540)
         self.photo = None
         # Title label above the artwork image
         self.title_label = CTkLabel(self, text="ARTWORK", fg_color=PANEL2, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold"))

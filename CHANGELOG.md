@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-14 — fix: artwork image on review screen increased by 50%
+- `ui/widgets/artwork_panel.py`: panel height increased from 360 to 540 so the Steam artwork image renders at least 50% larger.
+
 ### 2026-12-14 — fix: review screen category dropdown, auto-select, re-search button
 - `ui/review_view.py`: Category dropdown now shows every category from `DEFAULT_CATEGORIES` instead of only the few already decided on in this run; populated once in `__init__` rather than rebuilt per-game selection.
 - `ui/review_view.py`: `_verification_progress()` now re-renders the selected archive's detail pane when that archive is verified, so the Steam match data and category show immediately instead of requiring a click; also refreshes the game list so left cards pick up newly verified Steam match data instead of showing stale "Steam match not found". `load()` no longer calls `GameList.select_archive()` before `select()`.
