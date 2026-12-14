@@ -60,7 +60,7 @@ class ArtworkView(ctk.CTkFrame):
         self.summary = CTkLabel(actions, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10), anchor="w")
         self.summary.pack(side="left", fill="x", expand=True)
         CTkButton(actions, text="CONTINUE TO DONE  ›", fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color=TEXT,
-                  font=("TkDefaultFont", 10, "bold"), command=self.on_done).pack(side="right")
+                  font=("TkDefaultFont", 10, "bold"), command=self.on_done, width=120).pack(side="right")
 
     def _wheel(self, event):
         self.canvas.yview_scroll(-1 if getattr(event, "delta", 0) > 0 or getattr(event, "num", 0) == 4 else 1, "units")

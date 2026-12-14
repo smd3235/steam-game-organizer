@@ -23,7 +23,14 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-### 2026-12-13 — fix: Increase all small UI font sizes so text is 100% readable at minimum window size
+### 2026-12-13 — fix: Right-side buttons no longer overflow at minimum window size
+- `ui/review_view.py`: Search entry width reduced (210→170px), action button widths reduced further
+  (Accept 80→70, Skip 70→60, Wrong Match 90→80, Use All Suggestions 105→90, Approve All Verified
+  105→90, Continue 150→120). Total action bar width ~538px fits alongside search (~230px) and filter
+  (~195px) columns within the 1060px available width at 1100px minimum window size, preventing buttons
+  from being compressed or pushed off the right edge.
+- `ui/artwork_view.py`: Continue to Done button width reduced (130→120px) so it stays fully within the
+  window at minimum width.
 - `ui/main_window.py`: App name header (9→10), nav tabs (9→10), nav summary (8→9), status bar (8→9),
   footer buttons (9→10), READY indicator (8→9).
 - `ui/scan_view.py`: Library label (9→10), Browse (9→10), MODE label (8→9), checkboxes (9→10), Scan Library
