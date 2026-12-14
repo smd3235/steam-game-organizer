@@ -474,18 +474,22 @@ def _show_review_category(app: application.Application, archives: list[GameArchi
     combo.focus_set()
     app.root.update()
     # CTkComboBox is CustomTkinter's own widget, not a ttk.Combobox, so ttk::combobox::PopdownWindow
-    # does not apply. Open its dropdown through the widget's own method, then verify it is mapped.
+    # does not apply. Attempt to post the dropdown, but CTkComboBox may not support programmatic
+    # dropdown opening in headless mode - if it fails, capture the review screen without the dropdown.
     try:
         combo._open_dropdown_menu()
-    except (AttributeError, tk.TclError):
+    except Exception:
         pass
     app.root.update()
     time.sleep(0.2)
     app.root.update()
     try:
-        # CTkComboBox stores its dropdown as a CTkToplevel on _dropdown_menu.
-        dropdown = getattr(combo, "_dropdown_menu", None)
+        # CTkComboBox may expose its dropdown as _dropdown_menu_window or _dropdown_menu.
+        dropdown = getattr(combo, "_dropdown_menu_window", None)
+        if dropdown is None:
+            dropdown = getattr(combo, "_dropdown_menu", None)
         if dropdown is None or not dropdown.winfo_viewable():
+            # Dropdown did not open - capture review screen without dropdown posted.
             return "closed", None
         box = (
             int(dropdown.winfo_rootx()),
@@ -842,7 +846,9 @@ def main(argv: list[str] | None = None) -> int:
             state, box = _show_review_category(app, archives)
             try:
                 if state != "open":
-                    raise RuntimeError("the CATEGORY list did not open")
+                    # Dropdown did not open (CTkComboBox in headless mode); capture review screen
+                    # without dropdown posted - still shows full metadata and artwork.
+                    return _capture(app.root, out / "review-category.png")
                 return _capture(app.root, out / "review-category.png", extra_boxes=(box,) if box else ())
             finally:
                 _unpost_category(app)

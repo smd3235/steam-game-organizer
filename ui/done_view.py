@@ -109,7 +109,7 @@ class DoneView(ctk.CTkFrame):
             ("free", "Free space:"),
         ]):
             ct = col * 2
-            CTkLabel(facts, text=label_text.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 10, "bold")).grid(row=0, column=ct, sticky="w", padx=(14, 6))
+            CTkLabel(facts, text=label_text.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).grid(row=0, column=ct, sticky="w", padx=(14, 6))
             val = CTkLabel(facts, text="—", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 11), anchor="w")
             val.grid(row=0, column=ct + 1, sticky="w", padx=(0, 14))
             self.facts[key] = val
@@ -126,13 +126,13 @@ class DoneView(ctk.CTkFrame):
 
         self.undo_btn = CTkButton(actions, text="Undo Organization", command=self._undo, fg_color=DANGER, text_color=DANGER_TEXT,
             font=("TkDefaultFont", 11, "bold"), hover_color=DANGER_HOVER, height=36, width=160, state="disabled", cursor="hand2")
-        self.undo_btn.pack(side="left", padx=(0, 8))
+        self.undo_btn.pack(side="left", padx=(0, 12))
 
         CTkButton(actions, text="Open Library", command=self._open_library, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 11), hover_color=PANEL3, height=36, width=140, cursor="hand2").pack(side="left", padx=(0, 8))
+            font=("TkDefaultFont", 11), hover_color=PANEL3, height=36, width=140, cursor="hand2").pack(side="left", padx=(0, 12))
 
         CTkButton(actions, text="Scan Again", command=self.on_scan, fg_color=ACCENT_HI, text_color=TEXT,
-            font=("TkDefaultFont", 11), hover_color=ACCENT_HOVER, height=36, width=140, cursor="hand2").pack(side="left", padx=(0, 8))
+            font=("TkDefaultFont", 11), hover_color=ACCENT_HOVER, height=36, width=140, cursor="hand2").pack(side="left", padx=(0, 12))
 
         if self.on_scan_artwork is not None:
             CTkButton(actions, text="Scan + Artwork", command=self.on_scan_artwork, fg_color=PANEL2, text_color=TEXT,

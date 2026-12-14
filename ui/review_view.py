@@ -1,8 +1,8 @@
 """The review screen: verify Steam matches, pick categories, accept games, and move to organization.
 
 Shows a game list on the left (one GameCard per archive, filterable by status/category), and per-archive
-detail on the right (metadata panel, category evidence panel, accept/skip/wrong-match actions).
-Actions: Accept, Skip, Wrong Match, Approve All Verified, Use All Suggestions, Continue to Organization.
+detail on the right (metadata panel, category evidence panel, artwork panel). Actions: Accept, Skip,
+Wrong Match, Approve All Verified, Use All Suggestions, Continue to Organization.
 """
 
 from __future__ import annotations
@@ -17,13 +17,6 @@ from ui.widgets.game_list import GameList
 from ui.widgets.metadata_panel import MetadataPanel
 from ui.widgets.category_evidence_panel import CategoryEvidencePanel
 from ui.widgets.artwork_panel import ArtworkPanel
-
-
-# 2026-11-24: rebuilt ReviewView on the GameList/GameCard widgets that were built during the CustomTkinter
-# migration but never wired in. The old screen painted its game queue into a CTkTextbox (a text widget is not
-# a list, so cards, hover states, and selection never worked) and every action button was a no-op. This
-# version uses GameList for the left panel, MetadataPanel and CategoryEvidencePanel for the right, and wires
-# Accept / Skip / Wrong Match / Approve All Verified / Use All Suggestions / Continue to Organization.
 
 
 class ReviewView(ctk.CTkFrame):
@@ -42,18 +35,24 @@ class ReviewView(ctk.CTkFrame):
         self.search_var = ctk.StringVar()
         self.filter_var = ctk.StringVar(value="All")
         self.mode_var = ctk.StringVar(value="New Only")
-        # Column widths: left panel (games list) takes ~35%, right panel (details) takes ~65%.
+        # Layout: left panel (games list) takes ~35%, right panel (details) takes ~65%.
         # minsize keeps both panels usable at narrow window sizes.
         self.columnconfigure(0, weight=1)
         self.columnconfigure(1, weight=2)
+        self.rowconfigure(0, weight=0)
+        self.rowconfigure(1, weight=0)
         self.rowconfigure(2, weight=1)
+        self.rowconfigure(3, weight=0)
+        # Header row: title + status
         head = CTkFrame(self, fg_color=BG)
-        head.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 7))
-        CTkLabel(head, text="GAME REVIEW", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(0, 4))
-        self.progress = CTkLabel(head, text="Verification idle", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11, "bold"))
-        self.progress.pack(side="right")
-        self.summary = CTkLabel(head, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 10, "bold"))
-        self.summary.pack(side="right", padx=20)
+        head.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(12, 8))
+        head.columnconfigure(1, weight=1)
+        CTkLabel(head, text="GAME REVIEW", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 14, "bold")).pack(side="left", padx=(18, 8))
+        self.progress = CTkLabel(head, text="Verification idle", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 12, "bold"))
+        self.progress.pack(side="right", padx=(0, 18))
+        self.summary = CTkLabel(head, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 12, "bold"))
+        self.summary.pack(side="right", padx=(0, 18))
+        # Controls row: search + filter only - action buttons moved to bottom footer
         controls = panel(self)
         controls.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 4))
         controls.columnconfigure(0, weight=1)
@@ -61,44 +60,20 @@ class ReviewView(ctk.CTkFrame):
         # Search group
         search_frame = CTkFrame(controls, fg_color=PANEL)
         search_frame.grid(row=0, column=0, sticky="w", padx=(0, 10))
-        CTkLabel(search_frame, text="SEARCH", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 4))
+        CTkLabel(search_frame, text="SEARCH", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(0, 12))
         self.search_entry = CTkEntry(search_frame, textvariable=self.search_var, fg_color=ENTRY_BG, text_color=TEXT,
-                                     border_width=0, corner_radius=6, width=190, height=36)
+                                     border_width=0, corner_radius=6, width=220, height=36)
         self.search_entry.pack(side="left", padx=(5, 0))
         self.search_var.trace_add("write", lambda *_: self._filters_changed())
 
         # Filter group
         filter_frame = CTkFrame(controls, fg_color=PANEL)
         filter_frame.grid(row=0, column=1, sticky="w", padx=(0, 10))
-        CTkLabel(filter_frame, text="FILTER", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 4))
+        CTkLabel(filter_frame, text="FILTER", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(0, 12))
         self.filter_combo = CTkComboBox(filter_frame, values=["All", "Needs Review", "Verified", "Accepted", "Skipped", "Artwork"],
-                                        width=150, height=36, variable=self.filter_var, command=self._filters_changed)
+                                        width=160, height=36, variable=self.filter_var, command=self._filters_changed)
         self.filter_combo.pack(side="left", padx=(5, 0))
         self.filter_combo.set("All")
-
-        # Action group — total ~538px + padding fits within 1100px minimum width alongside
-        # search (~270px) and filter (~195px) columns (available ~1060px after outer padding).
-        action_frame = CTkFrame(controls, fg_color=PANEL)
-        action_frame.grid(row=0, column=2, sticky="e", padx=(0, 10))
-        self.accept_btn = CTkButton(action_frame, text="Accept", command=self.accept_current, fg_color=GREEN, text_color="#071b12",
-            font=("TkDefaultFont", 11, "bold"), hover_color="#3fb878", height=36, width=75)
-        self.accept_btn.pack(side="left", padx=(0, 4))
-        self.skip_btn = CTkButton(action_frame, text="Skip", command=self.skip_current, fg_color=ORANGE, text_color="#211705",
-            font=("TkDefaultFont", 11, "bold"), hover_color="#ffc474", height=36, width=65)
-        self.skip_btn.pack(side="left", padx=(0, 4))
-        self.wrong_match_btn = CTkButton(action_frame, text="Wrong Match", command=self.wrong_match_current, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 11), hover_color=PANEL3, height=36, width=85)
-        self.wrong_match_btn.pack(side="left", padx=(0, 4))
-        self.use_all_btn = CTkButton(action_frame, text="Use All Suggestions", command=self.use_all_suggestions, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 11), hover_color=PANEL3, height=36, width=95)
-        self.use_all_btn.pack(side="left", padx=(0, 4))
-        self.approve_all_button = CTkButton(action_frame, text="Approve All Verified", command=self.approve_all, fg_color=ACCENT_HI, text_color=TEXT,
-            font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=36, width=95)
-        self.approve_all_button.pack(side="left", padx=(4, 0))
-        self.continue_button = CTkButton(action_frame, text="CONTINUE TO ORGANIZATION", command=self.continue_to_organize, fg_color=ACCENT_HI, text_color="white",
-                                         font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=36, width=170)
-        self.continue_button.pack(side="left", padx=(8, 0))
-        tooltip(self.continue_button, "Move accepted games to the Organize screen")
 
         # Body: game list on the left, per-archive detail on the right
         body = CTkFrame(self, fg_color=BG)
@@ -155,11 +130,11 @@ class ReviewView(ctk.CTkFrame):
         detail_canvas.bind("<Leave>", _detail_leave)
 
         self.subtitle = CTkLabel(detail_frame, text="Select a game to review it.", fg_color=BG, text_color=MUTED,
-                                 font=("TkDefaultFont", 13, "bold"), wraplength=900, justify="left")
+                                 font=("TkDefaultFont", 14, "bold"), wraplength=1100, justify="left")
         self.subtitle.pack(anchor="w", padx=14, pady=(12, 4))
 
         self.status_badge = CTkLabel(detail_frame, text="", fg_color=PANEL2, text_color=MUTED,
-                                     font=("TkDefaultFont", 11, "bold"), corner_radius=8, padx=10, pady=4)
+                                     font=("TkDefaultFont", 12, "bold"), corner_radius=8, padx=10, pady=4)
         self.status_badge.pack(anchor="w", padx=14, pady=(0, 8))
 
         # Artwork panel — shows the matched game's Steam artwork (header/library hero/capsule)
@@ -173,18 +148,18 @@ class ReviewView(ctk.CTkFrame):
         self.evidence_panel = CategoryEvidencePanel(detail_frame)
         self.evidence_panel.pack(fill="x", padx=14, pady=(0, 12))
 
-        # Action bar for the current game
+        # Per-archive action bar for the current game (detail panel level)
         actions = CTkFrame(detail_frame, fg_color=BG)
         actions.pack(fill="x", padx=14, pady=(0, 12))
         actions.columnconfigure(0, weight=1)
         self.accept_detail_btn = CTkButton(actions, text="Accept", command=self.accept_current, fg_color=GREEN, text_color="#071b12",
-            font=("TkDefaultFont", 11, "bold"), height=34, width=100)
+            font=("TkDefaultFont", 11, "bold"), hover_color="#3fb878", height=34, width=100)
         self.accept_detail_btn.grid(row=0, column=0, sticky="w", padx=(0, 6))
         self.skip_detail_btn = CTkButton(actions, text="Skip", command=self.skip_current, fg_color=ORANGE, text_color="#211705",
-            font=("TkDefaultFont", 11, "bold"), height=34, width=90)
+            font=("TkDefaultFont", 11, "bold"), hover_color="#ffc474", height=34, width=90)
         self.skip_detail_btn.grid(row=0, column=1, sticky="w", padx=(0, 6))
         self.wrong_match_detail_btn = CTkButton(actions, text="Wrong Match", command=self.wrong_match_current, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 11), height=34, width=110)
+            font=("TkDefaultFont", 11), hover_color=PANEL3, height=34, width=110)
         self.wrong_match_detail_btn.grid(row=0, column=2, sticky="w")
 
         # Edit row: title + category
@@ -200,6 +175,41 @@ class ReviewView(ctk.CTkFrame):
         self._no_selection = CTkLabel(detail_frame, text="No game selected.", fg_color=BG, text_color=MUTED,
                                       font=("TkDefaultFont", 12), justify="center")
         self._no_selection.pack()
+
+        # Bottom footer: action buttons — full width, large font, easy to hit
+        footer = panel(self)
+        footer.grid(row=3, column=0, columnspan=2, sticky="ew", padx=14, pady=(8, 14))
+        footer.columnconfigure(0, weight=1)
+        footer.columnconfigure(1, weight=1)
+        footer.columnconfigure(2, weight=1)
+
+        left_actions = CTkFrame(footer, fg_color=PANEL)
+        left_actions.pack(side="left", padx=(14, 0))
+        self.accept_detail_btn = CTkButton(left_actions, text="Accept", command=self.accept_current, fg_color=GREEN, text_color="#071b12",
+            font=("TkDefaultFont", 12, "bold"), hover_color="#3fb878", height=40, width=110)
+        self.accept_detail_btn.pack(side="left", padx=(0, 6))
+        self.skip_detail_btn = CTkButton(left_actions, text="Skip", command=self.skip_current, fg_color=ORANGE, text_color="#211705",
+            font=("TkDefaultFont", 12, "bold"), hover_color="#ffc474", height=40, width=90)
+        self.skip_detail_btn.pack(side="left", padx=(0, 6))
+        self.wrong_match_detail_btn = CTkButton(left_actions, text="Wrong Match", command=self.wrong_match_current, fg_color=PANEL2, text_color=TEXT,
+            font=("TkDefaultFont", 11), hover_color=PANEL3, height=40, width=100)
+        self.wrong_match_detail_btn.pack(side="left", padx=(0, 6))
+
+        middle_actions = CTkFrame(footer, fg_color=PANEL)
+        middle_actions.pack(side="left", padx=(14, 0))
+        self.use_all_btn = CTkButton(middle_actions, text="Use All Suggestions", command=self.use_all_suggestions, fg_color=PANEL2, text_color=TEXT,
+            font=("TkDefaultFont", 11), hover_color=PANEL3, height=40, width=100)
+        self.use_all_btn.pack(side="left", padx=(0, 6))
+        self.approve_all_button = CTkButton(middle_actions, text="Approve All Verified", command=self.approve_all, fg_color=ACCENT_HI, text_color=TEXT,
+            font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=40, width=100)
+        self.approve_all_button.pack(side="left", padx=(0, 6))
+
+        right_actions = CTkFrame(footer, fg_color=PANEL)
+        right_actions.pack(side="right", padx=(0, 14))
+        self.continue_button = CTkButton(right_actions, text="CONTINUE TO ORGANIZATION", command=self.continue_to_organize, fg_color=ACCENT_HI, text_color="white",
+                                         font=("TkDefaultFont", 12, "bold"), hover_color=ACCENT_HOVER, height=40, width=190)
+        self.continue_button.pack(side="right")
+        tooltip(self.continue_button, "Move accepted games to the Organize screen")
 
     # ------------------------------------------------------------------ loading
 
@@ -233,17 +243,12 @@ class ReviewView(ctk.CTkFrame):
 
     def _refresh_buttons(self):
         have = self.selected is not None
-        self.accept_btn.configure(state="normal" if have else "disabled")
-        self.skip_btn.configure(state="normal" if have else "disabled")
-        self.wrong_match_btn.configure(state="normal" if have else "disabled")
         self.accept_detail_btn.configure(state="normal" if have else "disabled")
         self.skip_detail_btn.configure(state="normal" if have else "disabled")
         self.wrong_match_detail_btn.configure(state="normal" if have else "disabled")
         if have:
             a = self.selected
             if a.decision.accepted or a.decision.skipped:
-                self.accept_btn.configure(state="disabled")
-                self.skip_btn.configure(state="disabled")
                 self.accept_detail_btn.configure(state="disabled")
                 self.skip_detail_btn.configure(state="disabled")
 
@@ -270,7 +275,7 @@ class ReviewView(ctk.CTkFrame):
                 copies += 1
                 total_bytes += getattr(other, "size", 0) or 0
                 copies_list.append(other)
-        size_text = f"{copies} copies, {human_size(total_bytes)} total" if copies > 1 else human_size(size) if size else "size unknown"
+        size_text = f"{copies} copies  •  {human_size(total_bytes)} total" if copies > 1 else human_size(size) if size else "size unknown"
         self.subtitle.configure(text=f"{title}  •  {size_text}")
 
         # Status badge
@@ -346,7 +351,7 @@ class ReviewView(ctk.CTkFrame):
             return
         a = self.selected
         a.steam = type(a.steam)(found=False, appid="", name="", genres=[], categories=[], description="", tags=[], release_date="",
-                                confidence="", source="", reason="", developer="", publisher="", score=0.0, artwork_url="", asset_urls={})
+                               confidence="", source="", reason="", developer="", publisher="", score=0.0, artwork_url="", asset_urls={})
         a.decision.category = "Unsorted"
         a.decision.suggested_category = ""
         a.decision.accepted = False

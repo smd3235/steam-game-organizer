@@ -134,15 +134,15 @@ class SetupWindow(ctk.CTkToplevel):
 
             entry = CTkEntry(input_frame, textvariable=variable, fg_color=ENTRY_BG, text_color=TEXT,
                 font=("TkDefaultFont", 12), border_width=0, corner_radius=6)
-            entry.grid(row=0, column=0, sticky="ew", padx=(0, 8))
+            entry.grid(row=0, column=0, sticky="ew", padx=(0, 12))
 
             browse_btn = CTkButton(input_frame, text="Browse…", command=self._browse_for(variable),
-                width=100, height=36)
+                width=140, height=36)
             browse_btn.grid(row=0, column=1, sticky="e")
 
             # Hint text
             hint_label = CTkLabel(field_container, text=hint, fg_color=BG, text_color=MUTED,
-                font=("TkDefaultFont", 10), anchor="w", justify="left", wraplength=600)
+                font=("TkDefaultFont", 11), anchor="w", justify="left", wraplength=600)
             hint_label.grid(row=2, column=0, sticky="w", pady=(2, 0))
 
             # Visual separator between fields (except after the last one)

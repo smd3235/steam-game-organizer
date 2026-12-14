@@ -83,11 +83,11 @@ class OrganizeView(ctk.CTkFrame):
 
         self.start_btn = CTkButton(btn_row, text="Start Organize", command=self.start_organize, fg_color=ACCENT_HI, text_color="white",
             font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=38, width=150, cursor="hand2")
-        self.start_btn.pack(side="left", padx=(0, 8))
+        self.start_btn.pack(side="left", padx=(0, 12))
 
         self.cancel_btn = CTkButton(btn_row, text="Stop Run", command=self.cancel_run, fg_color=DANGER, text_color=DANGER_TEXT,
-            font=("TkDefaultFont", 11, "bold"), hover_color=DANGER_HOVER, height=38, width=120, cursor="hand2", state="disabled")
-        self.cancel_btn.pack(side="left", padx=(0, 8))
+            font=("TkDefaultFont", 11, "bold"), hover_color=DANGER_HOVER, height=38, width=140, cursor="hand2", state="disabled")
+        self.cancel_btn.pack(side="left", padx=(0, 12))
 
         self.preview_var = ctk.BooleanVar(value=self.preview_only)
         self.preview_cb = CTkCheckBox(btn_row, text="Preview Only (no files moved)", variable=self.preview_var, command=self._toggle_preview,
@@ -134,7 +134,7 @@ class OrganizeView(ctk.CTkFrame):
         feed_frame.grid(row=2, column=0, sticky="nsew", padx=12, pady=(6, 10))
         feed_frame.rowconfigure(0, weight=1)
         feed_frame.columnconfigure(0, weight=1)
-        self.feed = CTkTextbox(feed_frame, fg_color=ENTRY_BG, text_color=TEXT, font=("TkDefaultFont", 10), corner_radius=6, border_width=0, height=105)
+        self.feed = CTkTextbox(feed_frame, fg_color=ENTRY_BG, text_color=TEXT, font=("TkDefaultFont", 11), corner_radius=6, border_width=0, height=105)
         self.feed.grid(row=0, column=0, sticky="nsew")
         self.feed.configure(state="disabled")
         self.feed.clear = self._clear_feed

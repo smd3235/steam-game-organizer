@@ -33,7 +33,7 @@ class MetadataPanel(ctk.CTkFrame):
             ("Suggested", a.decision.suggested_category or a.decision.category)]
         for i, (key, value) in enumerate(vals):
             column = i * 2
-            CTkLabel(identity, text=key.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).grid(row=0, column=column, sticky="w", padx=(0, 4))
+            CTkLabel(identity, text=key.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).grid(row=0, column=column, sticky="w", padx=(0, 12))
             CTkLabel(identity, text=value, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 11), anchor="w").grid(row=0, column=column + 1, sticky="ew", padx=(0, 9))
         own = int(getattr(a, "size", 0) or 0)
         group = list(copies) if copies else [a]
@@ -53,28 +53,28 @@ class MetadataPanel(ctk.CTkFrame):
         detail.pack(fill="x", padx=14, pady=(0, 6))
         detail.columnconfigure(1, weight=1)
         for row, (key, value) in enumerate(rows):
-            CTkLabel(detail, text=key.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 10, "bold")).grid(row=row, column=0, sticky="nw", padx=(0, 8), pady=2)
+            CTkLabel(detail, text=key.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).grid(row=row, column=0, sticky="nw", padx=(0, 12), pady=2)
             CTkLabel(detail, text=value, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 11), anchor="w", wraplength=760, justify="left").grid(row=row, column=1, sticky="ew", pady=2)
         # Full game description — prominent, like Steam's store page
         if s.description:
             desc_frame = CTkFrame(self, fg_color=PANEL)
             desc_frame.pack(fill="x", padx=14, pady=(6, 6))
             desc_frame.columnconfigure(0, weight=1)
-            CTkLabel(desc_frame, text="DESCRIPTION", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 10, "bold")).grid(row=0, column=0, sticky="w", padx=8, pady=(4, 2))
-            CTkLabel(desc_frame, text=s.description, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 10), anchor="w", wraplength=760, justify="left").grid(row=1, column=0, sticky="ew", padx=8, pady=(0, 4))
+            CTkLabel(desc_frame, text="DESCRIPTION", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).grid(row=0, column=0, sticky="w", padx=8, pady=(4, 2))
+            CTkLabel(desc_frame, text=s.description, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 11), anchor="w", wraplength=760, justify="left").grid(row=1, column=0, sticky="ew", padx=8, pady=(0, 4))
         if s.source or s.confidence or s.reason:
             trust = CTkFrame(self, fg_color=PANEL)
             trust.pack(fill="x", padx=14, pady=(0, 6))
-            CTkLabel(trust, text="MATCH TRUST", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 10, "bold")).pack(anchor="w", pady=(0, 4))
+            CTkLabel(trust, text="MATCH TRUST", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 4))
             chips = CTkFrame(trust, fg_color=PANEL)
             chips.pack(fill="x", pady=(0, 4))
             if s.source:
                 conf_kind = {"High": "good", "Medium": "warn", "Low": "bad"}.get(s.confidence, "muted") if s.confidence else "muted"
-                pill(chips, s.source, conf_kind).pack(side="left", padx=(0, 6))
+                pill(chips, s.source, conf_kind).pack(side="left", padx=(0, 10))
             if s.confidence:
                 conf_kind = {"High": "good", "Medium": "warn", "Low": "bad"}.get(s.confidence, "muted") if s.confidence else "muted"
-                pill(chips, s.confidence, conf_kind).pack(side="left", padx=(0, 6))
+                pill(chips, s.confidence, conf_kind).pack(side="left", padx=(0, 10))
             if s.score:
-                CTkLabel(chips, text=f"score {s.score:.0%}", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 10)).pack(side="left", padx=(0, 6))
+                CTkLabel(chips, text=f"score {s.score:.0%}", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 11)).pack(side="left", padx=(0, 10))
             if s.reason:
-                CTkLabel(trust, text=s.reason, fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 10), anchor="w", wraplength=400, justify="left").pack(fill="x", pady=(2, 0))
+                CTkLabel(trust, text=s.reason, fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11), anchor="w", wraplength=400, justify="left").pack(fill="x", pady=(2, 0))

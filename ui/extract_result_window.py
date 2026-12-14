@@ -48,10 +48,10 @@ class ExtractProgressDialog(ctk.CTkToplevel):
         outer = CTkFrame(self, fg_color=BG)
         outer.pack(fill="both", expand=True, padx=0, pady=0)
 
-        CTkLabel(outer, text="Extracting installer" if needs_install else "Extracting", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10, "bold")).pack(anchor="w", padx=24, pady=(18, 8))
+        CTkLabel(outer, text="Extracting installer" if needs_install else "Extracting", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(anchor="w", padx=24, pady=(18, 8))
         CTkLabel(outer, text=str(archive.name), fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 13, "bold")).pack(anchor="w", padx=24)
 
-        self._file_label = CTkLabel(outer, text="Starting...", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10))
+        self._file_label = CTkLabel(outer, text="Starting...", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11))
         self._file_label.pack(anchor="w", padx=24, pady=(10, 4))
 
         self._bar = CTkProgressBar(outer, mode="determinate")
@@ -61,7 +61,7 @@ class ExtractProgressDialog(ctk.CTkToplevel):
         self._bar.pack(fill="x", padx=24, pady=(0, 8))
         self._bar.set(0)
 
-        self._elapsed = CTkLabel(outer, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 9))
+        self._elapsed = CTkLabel(outer, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11))
         self._elapsed.pack(anchor="w", padx=24, pady=(0, 16))
 
         self._footer = CTkFrame(outer, fg_color=BG, height=54)
@@ -69,7 +69,7 @@ class ExtractProgressDialog(ctk.CTkToplevel):
         self._footer.pack_propagate(False)
 
         self._cancel_btn = CTkButton(self._footer, text="Cancel", command=self._cancel, fg_color=PANEL3,
-            text_color=TEXT, font=("TkDefaultFont", 10, "bold"), hover_color=PANEL2, height=34, width=90,
+            text_color=TEXT, font=("TkDefaultFont", 11, "bold"), hover_color=PANEL2, height=38, width=130,
             cursor="hand2")
         self._cancel_btn.pack(side="right")
 
@@ -190,7 +190,7 @@ class ExtractResultWindow(ctk.CTkToplevel):
             if needs_install and ok else
             "The game is ready to play" if ok else
             "The extraction did not complete. Check the log for details.")
-        CTkLabel(header, text=subtitle, fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10)).place(relx=0.5, rely=0.86, anchor="center")
+        CTkLabel(header, text=subtitle, fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11)).place(relx=0.5, rely=0.86, anchor="center")
 
     def _draw_body(self, parent, archive, destination, message, needs_install):
         body = CTkFrame(parent, fg_color=BG)
@@ -204,17 +204,17 @@ class ExtractResultWindow(ctk.CTkToplevel):
             note.columnconfigure(1, weight=1)
             CTkLabel(note, text="\u26a0", fg_color=PANEL2, text_color=ORANGE, font=("TkDefaultFont", 16)).grid(row=0, column=0, padx=(12, 8), pady=10)
             CTkLabel(note, text="Installer archive detected. Run the setup program to install the game.",
-                fg_color=PANEL2, text_color=TEXT, font=("TkDefaultFont", 10, "bold"), wraplength=380,
+                fg_color=PANEL2, text_color=TEXT, font=("TkDefaultFont", 11, "bold"), wraplength=380,
                 justify="left").grid(row=0, column=1, sticky="w")
 
         msg_frame = CTkFrame(body, fg_color=BG, corner_radius=6)
         msg_frame.pack(fill="x", pady=(0, 12), padx=(0, 0))
-        CTkLabel(msg_frame, text=message, fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10), wraplength=420, justify="left").pack(padx=12, pady=8)
+        CTkLabel(msg_frame, text=message, fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11), wraplength=420, justify="left").pack(padx=12, pady=8)
 
         if self.ok:
             dest_frame = CTkFrame(msg_frame, fg_color=BG, corner_radius=6)
             dest_frame.pack(fill="x", pady=(0, 0))
-            CTkLabel(dest_frame, text=str(destination), fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 10), wraplength=420, justify="left").pack(padx=12, pady=8)
+            CTkLabel(dest_frame, text=str(destination), fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 11), wraplength=420, justify="left").pack(padx=12, pady=8)
 
     def _draw_footer(self, parent, ok):
         footer = CTkFrame(parent, fg_color=BG)
@@ -222,15 +222,15 @@ class ExtractResultWindow(ctk.CTkToplevel):
 
         if ok:
             btn_open = CTkButton(footer, text="\u00a0Show in Explorer\u00a0", command=self._open_folder,
-                fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=TEXT, font=("TkDefaultFont", 10, "bold"), height=34)
+                fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=TEXT, font=("TkDefaultFont", 11, "bold"), height=38)
             btn_open.pack(side="left")
 
             btn_copy = CTkButton(footer, text="Copy path", command=self._copy_path, fg_color=PANEL3, hover_color=PANEL2,
-                text_color=TEXT, font=("TkDefaultFont", 10, "bold"), height=34)
+                text_color=TEXT, font=("TkDefaultFont", 11, "bold"), height=38)
             btn_copy.pack(side="left", padx=(12, 0))
 
         btn_done = CTkButton(footer, text="Done", command=self.destroy, fg_color=ACCENT if ok else PANEL3,
-            hover_color=ACCENT_HOVER if ok else PANEL2, text_color=TEXT, font=("TkDefaultFont", 10, "bold"), height=34)
+            hover_color=ACCENT_HOVER if ok else PANEL2, text_color=TEXT, font=("TkDefaultFont", 11, "bold"), height=38)
         btn_done.pack(side="right")
 
     def _center_on_screen(self):

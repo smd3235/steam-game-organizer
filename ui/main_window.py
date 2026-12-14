@@ -124,7 +124,7 @@ class MainWindow:
         outer.rowconfigure(2, weight=1)
         head = CTkFrame(outer, fg_color=BG)
         head.grid(row=0, column=0, sticky="ew")
-        CTkLabel(head, text=APP_NAME.upper(), fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 4))
+        CTkLabel(head, text=APP_NAME.upper(), fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(0, 12))
         nav = panel(outer)
         nav.grid(row=1, column=0, sticky="ew", pady=(4, 6))
         self.nav_buttons = {}
@@ -132,13 +132,13 @@ class MainWindow:
             # Navigation tabs - clickable, keyboard accessible, with clear active state.
             # Numbering removed: workflow is non-linear (users jump back to Scan from Review, etc.)
             b = CTkButton(nav, text=label, fg_color=PANEL2, text_color=MUTED, hover_color=PANEL3,
-                font=("TkDefaultFont", 10, "bold"), height=36, cursor="hand2")
+                font=("TkDefaultFont", 11, "bold"), height=36, cursor="hand2")
             b.pack(side="left", padx=(24, 2), pady=4)
             b.configure(command=lambda k=key: self._nav(k))
             b.bind("<Return>", lambda e, k=key: self._nav(k))
             b.bind("<KP_Enter>", lambda e, k=key: self._nav(k))
             self.nav_buttons[key] = b
-        self.nav_summary = CTkLabel(nav, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 9, "bold"), anchor="e")
+        self.nav_summary = CTkLabel(nav, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold"), anchor="e")
         self.nav_summary.pack(side="right", padx=14)
         self.body = CTkFrame(outer, fg_color=BG)
         self.body.grid(row=2, column=0, sticky="nsew")
@@ -175,24 +175,24 @@ class MainWindow:
         self.status = CTkLabel(foot, text="Ready — configure options and scan your Games directory.", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11), anchor="w")
         self.status.pack(side="left", fill="x", expand=True)
         self.setup_btn = CTkButton(foot, text="Setup", command=self.open_setup, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 10), hover_color=PANEL3, height=34, width=90)
-        self.setup_btn.pack(side="right", padx=(0, 6))
+            font=("TkDefaultFont", 11), hover_color=PANEL3, height=38, width=130)
+        self.setup_btn.pack(side="right", padx=(0, 10))
         tooltip(self.setup_btn, "Set up game library, app folder, and extract folder")
         self._pulse_setup_btn()
         self.regen_btn = CTkButton(foot, text="Regenerate HTML", command=self.regenerate_html, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 10), hover_color=PANEL3, height=34)
+            font=("TkDefaultFont", 11), hover_color=PANEL3, height=38)
         self.regen_btn.pack(side="right", padx=(6, 0))
         tooltip(self.regen_btn, "Rewrite Game Library.html from the current library without scanning")
         health_btn = CTkButton(foot, text="System Health", command=self.health, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 10), hover_color=PANEL3, height=34)
+            font=("TkDefaultFont", 11), hover_color=PANEL3, height=38)
         health_btn.pack(side="right", padx=(6, 0))
         tooltip(health_btn, "Check configuration and environment")
         diag_btn = CTkButton(foot, text="Diagnostics", command=self.diagnostics, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 10), hover_color=PANEL3, height=34)
+            font=("TkDefaultFont", 11), hover_color=PANEL3, height=38)
         diag_btn.pack(side="right", padx=(6, 0))
         tooltip(diag_btn, "Full diagnostic report for troubleshooting")
-        self.runtime = CTkLabel(foot, text="READY", fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 9, "bold"), anchor="w")
-        self.runtime.pack(side="right", padx=(0, 6))
+        self.runtime = CTkLabel(foot, text="READY", fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold"), anchor="w")
+        self.runtime.pack(side="right", padx=(0, 10))
         self.show("scan")
 
     def _pulse_setup_btn(self):
@@ -206,7 +206,7 @@ class MainWindow:
         # Glow is sized exactly to the Setup button (80x32) so it can never extend past the
         # button's right edge at the bottom-right corner of the window. Border animation
         # (0px->8px) draws within the frame's bounds, never outside it.
-        glow = CTkFrame(self.setup_btn.master, fg_color=ACCENT_HI, width=80, height=32)
+        glow = CTkFrame(self.setup_btn.master, fg_color=ACCENT_HI, width=140, height=36)
         glow.place(in_=self.setup_btn, x=0, y=0, relx=0, rely=0, anchor="nw")
         glow.lower(self.setup_btn)
 

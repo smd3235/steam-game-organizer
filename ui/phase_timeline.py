@@ -32,7 +32,7 @@ def pill(parent, text, kind="accent"):
     """
     bg, fg = PILL_COLOURS.get(kind, PILL_COLOURS["accent"])
     return ctk.CTkLabel(parent, text=text, fg_color=bg, text_color=fg, corner_radius=12,
-                        font=("TkDefaultFont", 10, "bold"))
+                        font=("TkDefaultFont", 11, "bold"))
 
 
 class PhaseTimeline(ctk.CTkFrame):
@@ -65,7 +65,7 @@ class PhaseTimeline(ctk.CTkFrame):
         for column, (key, label) in enumerate(phases):
             self.columnconfigure(column, weight=1, uniform="phase")
             cell = CTkFrame(self, fg_color=bg)
-            cell.grid(row=0, column=column, sticky="ew", padx=(0, 8))
+            cell.grid(row=0, column=column, sticky="ew", padx=(0, 12))
             # Column 0 of each cell holds the chip and expands; column 1 (only for
             # columns > 0) holds the thin divider and never expands.
             cell.columnconfigure(0, weight=1)

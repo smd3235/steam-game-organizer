@@ -108,7 +108,7 @@ class BatchExtractWindow(ctk.CTkToplevel):
         CTkLabel(head,
             text="Each archive is extracted once. Accepted games are moved into their category folder; "
                  "skipped games are left untouched. Failed games stay where they are.",
-            fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 10), anchor="w", justify="left",
+            fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11), anchor="w", justify="left",
             wraplength=620).grid(row=1, column=0, columnspan=3, sticky="w", pady=(4, 12))
         if self.plan:
             count = len(self.plan.items)
@@ -119,7 +119,7 @@ class BatchExtractWindow(ctk.CTkToplevel):
                 self.header_count.configure(text=f"Extracting {count} games")
             # Keep long Windows paths inside the header at its 600px minimum width.
             self.header_dest = CTkLabel(head, text=str(self.plan.destination), fg_color=PANEL, text_color=MUTED,
-                font=("TkDefaultFont", 10), anchor="w", justify="left", wraplength=500)
+                font=("TkDefaultFont", 11), anchor="w", justify="left", wraplength=500)
             self.header_dest.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(0, 6))
 
     def _table(self):
@@ -131,8 +131,8 @@ class BatchExtractWindow(ctk.CTkToplevel):
         self.list = ttk.Treeview(table_container, columns=("size", "status", "detail"),
                                 show="tree headings", height=12, selectmode="none")
         self.list.column("#0", width=300, minwidth=200, stretch=True)
-        self.list.column("size", width=90, minwidth=70, stretch=False)
-        self.list.column("status", width=100, minwidth=80, stretch=False)
+        self.list.column("size", width=130, minwidth=70, stretch=False)
+        self.list.column("status", width=140, minwidth=140, stretch=False)
         self.list.column("detail", width=260, minwidth=150, stretch=True)
         self.list.heading("#0", text="Game", anchor="w")
         self.list.heading("size", text="Size", anchor="w")
@@ -153,11 +153,11 @@ class BatchExtractWindow(ctk.CTkToplevel):
         footer_container.columnconfigure(1, weight=0)
 
         self.cancel_btn = CTkButton(footer_container, text="STOP RUN", command=self._stop,
-            fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=TEXT, font=("TkDefaultFont", 10, "bold"), height=34)
+            fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=TEXT, font=("TkDefaultFont", 11, "bold"), height=38)
         self.cancel_btn.grid(row=0, column=0, sticky="w", padx=(12, 0))
 
         self.close_btn = CTkButton(footer_container, text="CLOSE", command=self._on_close,
-            fg_color=PANEL3, hover_color=PANEL2, text_color=TEXT, font=("TkDefaultFont", 10, "bold"), height=34)
+            fg_color=PANEL3, hover_color=PANEL2, text_color=TEXT, font=("TkDefaultFont", 11, "bold"), height=38)
         self.close_btn.grid(row=0, column=1, sticky="e")
 
         self.progress_frame = CTkFrame(footer_container, fg_color=BG)
@@ -168,13 +168,13 @@ class BatchExtractWindow(ctk.CTkToplevel):
         self.bar.pack(fill="x", padx=0, pady=(0, 4))
         self.bar.set(0)
 
-        self.remaining = CTkLabel(self.progress_frame, text="0 of 0 done - 0 remaining", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10))
+        self.remaining = CTkLabel(self.progress_frame, text="0 of 0 done - 0 remaining", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11))
         self.remaining.pack(anchor="w", padx=0, pady=(0, 4))
 
-        self.metrics = CTkLabel(self.progress_frame, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10))
+        self.metrics = CTkLabel(self.progress_frame, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11))
         self.metrics.pack(anchor="w", padx=0, pady=(0, 0))
 
-        self.summary = CTkLabel(self.progress_frame, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 10), justify="left")
+        self.summary = CTkLabel(self.progress_frame, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 11), justify="left")
         self.summary.pack(anchor="w", padx=0, pady=(4, 0))
 
     # ------------------------------------------------------------------ behaviour

@@ -169,7 +169,7 @@ def radio(parent, text, value, variable, command=None, padx=8):
     """Radio button widget with consistent styling."""
     return CTkRadioButton(parent, text=text, value=value, variable=variable, fg_color=PANEL,
         text_color=TEXT, hover_color=ACCENT_HOVER, border_color=BORDER,
-        font=("TkDefaultFont", 10, "bold"), padx=padx, pady=6, command=command)
+        font=("TkDefaultFont", 11, "bold"), padx=padx, pady=6, command=command)
 
 
 def pill(parent, text, kind="accent"):
@@ -181,7 +181,7 @@ def pill(parent, text, kind="accent"):
     """
     bg, fg = PILL_KINDS.get(kind, PILL_KINDS["accent"])
     return CTkLabel(parent, text=text, fg_color=bg, text_color=fg, corner_radius=12,
-                    font=("TkDefaultFont", 10, "bold"))
+                    font=("TkDefaultFont", 11, "bold"))
 
 
 def wheel_step(event):
@@ -224,7 +224,7 @@ class Sparkline(ctk.CTkCanvas):
     Drawn on a Canvas rather than a widget image so it costs nothing to repaint once per tick.
     """
 
-    def __init__(self, parent, bg=PANEL2, height=34, fg=CYAN, fill=None, points=60, **kw):
+    def __init__(self, parent, bg=PANEL2, height=38, fg=CYAN, fill=None, points=60, **kw):
         super().__init__(parent, fg_color=bg, height=height, highlightthickness=0, border_width=0, **kw)
         self.values = []
         self.max_points = points
@@ -262,7 +262,7 @@ class Sparkline(ctk.CTkCanvas):
         if self.fill:
             self.create_polygon(0, h, *points, w, h, fill=self.fill, stipple="gray25", outline="")
         self.create_line(*points, fill=self.fg, width=2, smooth=True)
-        self.create_text(4, 4, anchor="nw", text=f"peak {human_size(peak)}/s", fill=MUTED, font=("TkDefaultFont", 10))
+        self.create_text(4, 4, anchor="nw", text=f"peak {human_size(peak)}/s", fill=MUTED, font=("TkDefaultFont", 11))
 
 
 class ActivityFeed:
@@ -391,7 +391,7 @@ class Tooltip:
             self.tip.overrideredirect(True)
             self.tip.configure(fg_color=ACCENT_HI)
             label = ctk.CTkLabel(self.tip, text=self.text, fg_color=ACCENT_HI, text_color="white",
-                                 font=("TkDefaultFont", 10, "bold"))
+                                 font=("TkDefaultFont", 11, "bold"))
             label.pack(padx=8, pady=4)
         except tk.TclError:
             self.tip = None
