@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-14 — fix: review screen category dropdown, auto-select, re-search button
+- `ui/review_view.py`: Category dropdown now shows every category from `DEFAULT_CATEGORIES` instead of only the few already decided on in this run; populated once in `__init__` rather than rebuilt per-game selection.
+- `ui/review_view.py`: `load()` no longer calls `GameList.select_archive()` (a toggle) before `select()`, which deselected the first game immediately — the first game is now auto-selected and its detail pane shows on open.
+- `ui/review_view.py`: Added a "Re-search" button next to the search box that re-lookups the selected game on Steam using the typed name.
+
 ### 2026-12-14 — fix: review screen showed 0 matched after scan, scan screen did not advance
 - `ui/review_view.py`: `load()` now passes a real progress callback to `verify_all()` so `_update_summary()` runs as each archive is verified, instead of a no-op lambda that left the verified/matched count stuck at 0 after Steam lookups completed in the background. Also wires `on_verified` as `verify_all()`'s done callback so verification completion advances to the Review screen.
 - `app/controller.py`: `_record_scan()` called `len()` on `stale_build_dirs`, which is an `int`, raising `TypeError: object of type 'int' has no len()` and failing to record the scan summary. Changed to `int(...)`.

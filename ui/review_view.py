@@ -17,6 +17,7 @@ from ui.widgets.game_list import GameList
 from ui.widgets.metadata_panel import MetadataPanel
 from ui.widgets.category_evidence_panel import CategoryEvidencePanel
 from ui.widgets.artwork_panel import ArtworkPanel
+from core.constants import DEFAULT_CATEGORIES
 
 
 class ReviewView(ctk.CTkFrame):
@@ -65,6 +66,10 @@ class ReviewView(ctk.CTkFrame):
                                      border_width=0, corner_radius=6, width=220, height=36)
         self.search_entry.pack(side="left", padx=(5, 0))
         self.search_var.trace_add("write", lambda *_: self._filters_changed())
+        self.research_btn = CTkButton(search_frame, text="Re-search", command=self.research_current, fg_color=PANEL2, text_color=TEXT,
+                                      font=("TkDefaultFont", 11), hover_color=PANEL3, height=36, width=90)
+        self.research_btn.pack(side="left", padx=(8, 0))
+        tooltip(self.research_btn, "Re-lookup the selected game on Steam using the typed name")
 
         # Body: game list on the left, per-archive detail on the right
         body = CTkFrame(self, fg_color=BG)
@@ -170,9 +175,11 @@ class ReviewView(ctk.CTkFrame):
             font=("TkDefaultFont", 11), hover_color=PANEL3, height=40, width=100)
         self.wrong_match_detail_btn.pack(side="left", padx=(0, 6))
 
-        # Category dropdown in bottom footer
+        # Category dropdown in bottom footer — populated once with every available
+        # category so the user can re-file any game under any category, not just the
+        # few that happened to be decided on in this run.
         CTkLabel(left_actions, text="CATEGORY", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(12, 4))
-        self.category_combo = CTkComboBox(left_actions, values=[], width=150, height=36)
+        self.category_combo = CTkComboBox(left_actions, values=list(DEFAULT_CATEGORIES), width=150, height=36)
         self.category_combo.pack(side="left", padx=(0, 6))
         self.category_combo.bind("<<ComboboxSelected>>", lambda _e: self._category_changed())
 
@@ -201,7 +208,6 @@ class ReviewView(ctk.CTkFrame):
         self._update_summary()
         self.selected = self.archives[0] if self.archives else None
         if self.selected is not None:
-            self.game_list.select_archive(self.selected)
             self.select(self.selected)
         # 2026-12-14: pass on_verified as verify_all's done callback so verification_done() (which advances
         # to the Review screen) actually runs when verification completes. Previously a no-op lambda was
@@ -295,9 +301,6 @@ class ReviewView(ctk.CTkFrame):
         user_title = getattr(archive, "user_title", "") or ""
         self.title_entry.insert(0, user_title or title)
         self.title_entry.configure(state="normal")
-        cats = sorted({a.decision.category for a in self.archives if a.decision.category})
-        cats = ["Unsorted"] + [c for c in cats if c and c != "Unsorted"]
-        self.category_combo.configure(values=cats)
         if decision:
             self.category_combo.set(decision.category or "Unsorted")
 
@@ -355,6 +358,21 @@ class ReviewView(ctk.CTkFrame):
         controller = getattr(self, "controller", None)
         if controller is not None and hasattr(controller, "verify_one"):
             controller.verify_one(a, a.normalized_title, lambda result: self.select(result))
+        self._refresh_buttons()
+        self.select(a)
+
+    def research_current(self):
+        """Re-lookup the selected game on Steam using the name typed in the search box."""
+        if not self.selected:
+            return
+        a = self.selected
+        term = self.search_var.get().strip()
+        if not term:
+            return
+        self.logger.info("REVIEW", f"RESEARCH identity=[{a.identity_key}] title=[{a.display_name}] term=[{term}]")
+        controller = getattr(self, "controller", None)
+        if controller is not None and hasattr(controller, "verify_one"):
+            controller.verify_one(a, term, lambda result: self.select(result))
         self._refresh_buttons()
         self.select(a)
 
