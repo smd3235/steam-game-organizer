@@ -185,7 +185,7 @@ class ScanView(ctk.CTkFrame):
                                       font=("TkDefaultFont", 10), height=36, width=92)
         self.test_api_btn.pack(side="left", padx=(0, 8))
         self.api_status = CTkLabel(api_row, text="API key not configured", fg_color=PANEL,
-                                   text_color=MUTED, font=("TkDefaultFont", 11), anchor="w")
+                                   text_color=MUTED, font=("TkDefaultFont", 12), anchor="w")
         self.api_status.pack(side="left", fill="x", expand=True)
 
         # The previous summary is useful at idle; live counts take its place while work is running.

@@ -95,7 +95,7 @@ class ReviewView(ctk.CTkFrame):
             font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=36, width=95)
         self.approve_all_button.pack(side="left", padx=(4, 0))
         self.continue_button = CTkButton(action_frame, text="CONTINUE TO ORGANIZATION", command=self.continue_to_organize, fg_color=ACCENT_HI, text_color="white",
-                                         font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=36, width=150)
+                                         font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=36, width=170)
         self.continue_button.pack(side="left", padx=(8, 0))
 
         # Body: game list on the left, per-archive detail on the right
