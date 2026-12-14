@@ -140,16 +140,16 @@ class ScanView(ctk.CTkFrame):
         self.convert_cb = CTkCheckBox(options, text="Convert Archives", variable=self.convert_var,
                                       fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
                                       font=("TkDefaultFont", 11))
-        self.convert_cb.pack(side="left", padx=(0, 10))
+        self.convert_cb.pack(side="left", padx=(0, 16))
         self.art_cb = CTkCheckBox(options, text="Download Artwork", variable=self.art_var,
                                   fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
                                   font=("TkDefaultFont", 11))
-        self.art_cb.pack(side="left", padx=(0, 10))
+        self.art_cb.pack(side="left", padx=(0, 16))
         self.preview_var = ctk.BooleanVar(value=False)
         self.preview_cb = CTkCheckBox(options, text="Preview Only", variable=self.preview_var,
                                       fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
                                       font=("TkDefaultFont", 11))
-        self.preview_cb.pack(side="left")
+        self.preview_cb.pack(side="left", padx=(0, 0))
         for variable in (self.mode_var, self.convert_var, self.art_var, self.preview_var):
             variable.trace_add("write", self._refresh_plan)
 
