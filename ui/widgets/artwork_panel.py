@@ -12,7 +12,7 @@ from ui.theme import PANEL2, BORDER, MUTED, ACCENT, CTkLabel
 
 class ArtworkPanel(ctk.CTkFrame):
     def __init__(self, parent):
-        super().__init__(parent, fg_color=PANEL2, border_color=BORDER, border_width=1)
+        super().__init__(parent, fg_color=PANEL2, border_color=BORDER, border_width=1, height=200)
         self.photo = None
         # Reduced padding and more compact loading text
         self.label = CTkLabel(self, text="ARTWORK\nLoading…", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 10, "bold"), justify="center")

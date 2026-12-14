@@ -171,14 +171,22 @@ def _ocr_check(image_path: Path, screen_name: str) -> tuple[list[str], list[str]
 # Fictional games only. A screenshot shipped in a public repository must not show somebody's real
 # library, so every name, AppID and category here is invented.
 GAMES = [
-    ("Sir Beats Alot", "901001", "Action", ["Action", "Indie"], ["Single-player", "Steam Achievements", "Full controller support"], "A rhythm-brawler about a knight who fights to a beat.", ("#1b2838", "#2a6f97")),
-    ("Nebula Online", "901002", "RPG", ["Massively Multiplayer", "RPG"], ["Multi-player", "PvP", "Steam Cloud"], "A cooperative space opera across a dying cluster of stars.", ("#1a1a2e", "#7b2cbf")),
-    ("Emberfall Tactics", "901003", "Strategy", ["Strategy", "Indie"], ["Single-player", "Steam Workshop"], "Turn-based skirmishes in a kingdom buried under ash.", ("#3d1f0a", "#c1550e")),
-    ("Harbor Lights", "901004", "Simulation", ["Simulation", "Casual"], ["Single-player", "Steam Cloud"], "Run a lighthouse, a ferry and a very small town.", ("#0b2b33", "#2f8f83")),
-    ("Verdant Depths", "901005", "Adventure", ["Adventure", "Indie"], ["Single-player", "Steam Achievements"], "A diving expedition into a forest that grows underwater.", ("#102a18", "#3f8f4a")),
-    ("Iron Meridian", "901006", "Action", ["Action", "Racing"], ["Single-player", "Multi-player", "Full controller support"], "Armoured trains racing across a fractured continent.", ("#241b12", "#9c6b2f")),
-    ("Paper Kingdoms", "901007", "Strategy", ["Strategy", "Casual"], ["Single-player", "Steam Cloud"], "Fold, cut and conquer a world made of card stock.", ("#2c2436", "#a97fb5")),
-    ("Signal Drift", "901008", "Adventure", ["Adventure", "Simulation"], ["Single-player", "Remote Play Together"], "Decode a radio signal that may be your own future.", ("#121c26", "#3b7ea1")),
+    ("Sir Beats Alot", "901001", "Action", ["Action", "Indie"], ["Single-player", "Steam Achievements", "Full controller support"],
+     "A rhythm-brawler about a knight who fights to a beat. Slash, dodge and parry to the rhythm of an original synthwave soundtrack. Master challenging boss fights, unlock new weapons and abilities, and rise through the ranks in this stylish action game. Features hand-drawn animations, procedural level generation, and local co-op for up to 4 players.", ("#1b2838", "#2a6f97")),
+    ("Nebula Online", "901002", "RPG", ["Massively Multiplayer", "RPG"], ["Multi-player", "PvP", "Steam Cloud"],
+     "A cooperative space opera across a dying cluster of stars. Explore procedurally generated star systems, customize your starship, and forge alliances with alien civilizations. Features real-time space combat, deep crafting systems, and a dynamic economy driven by player actions.", ("#1a1a2e", "#7b2cbf")),
+    ("Emberfall Tactics", "901003", "Strategy", ["Strategy", "Indie"], ["Single-player", "Steam Workshop"],
+     "Turn-based skirmishes in a kingdom buried under ash. Command squads of unique units with distinct abilities, manage resources, and reclaim territory from the encroaching darkness. Features a branching campaign, procedural maps, and extensive modding support via Steam Workshop.", ("#3d1f0a", "#c1550e")),
+    ("Harbor Lights", "901004", "Simulation", ["Simulation", "Casual"], ["Single-player", "Steam Cloud"],
+     "Run a lighthouse, a ferry and a very small town. Guide ships safely to port, manage resources, and watch your town grow from a sleepy fishing village to a bustling coastal hub. Features relaxing gameplay, dynamic weather, and charming hand-drawn art.", ("#0b2b33", "#2f8f83")),
+    ("Verdant Depths", "901005", "Adventure", ["Adventure", "Indie"], ["Single-player", "Steam Achievements"],
+     "A diving expedition into a forest that grows underwater. Explore sunken ruins, discover strange aquatic flora, and uncover the mystery of why the forest is underwater. Features atmospheric exploration, environmental puzzles, and a haunting soundtrack.", ("#102a18", "#3f8f4a")),
+    ("Iron Meridian", "901006", "Action", ["Action", "Racing"], ["Single-player", "Multi-player", "Full controller support"],
+     "Armoured trains racing across a fractured continent. Customize your locomotive with weapons and armor, compete in high-speed races, and battle rival train crews in this unique vehicular combat game. Features destructible environments, physics-based combat, and online multiplayer.", ("#241b12", "#9c6b2f")),
+    ("Paper Kingdoms", "901007", "Strategy", ["Strategy", "Casual"], ["Single-player", "Steam Cloud"],
+     "Fold, cut and conquer a world made of card stock. Command paper armies in tactical battles across a tabletop world made entirely of paper and cardboard. Features unique paper-folding mechanics, handcrafted levels, and a charming papercraft art style.", ("#2c2436", "#a97fb5")),
+    ("Signal Drift", "901008", "Adventure", ["Adventure", "Simulation"], ["Single-player", "Remote Play Together"],
+     "Decode a radio signal that may be your own future. Tune into mysterious broadcasts, solve cryptic puzzles, and uncover a time-bending mystery. Features atmospheric sound design, retro-futuristic visuals, and multiple endings based on your choices.", ("#121c26", "#3b7ea1")),
 ]
 
 OUTPUT_NAMES = [
