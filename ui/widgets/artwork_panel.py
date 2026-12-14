@@ -7,16 +7,19 @@ import customtkinter as ctk
 import shutil, subprocess
 from PIL import Image
 from services.artwork_service import image_shape
-from ui.theme import PANEL2, BORDER, MUTED, ACCENT, CTkLabel
+from ui.theme import PANEL2, BORDER, MUTED, ACCENT, ACCENT_HI, CTkLabel
 
 
 class ArtworkPanel(ctk.CTkFrame):
     def __init__(self, parent):
-        super().__init__(parent, fg_color=PANEL2, border_color=BORDER, border_width=1, height=200)
+        super().__init__(parent, fg_color=PANEL2, border_color=BORDER, border_width=2, height=320)
         self.photo = None
-        # Reduced padding and more compact loading text
-        self.label = CTkLabel(self, text="ARTWORK\nLoading…", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 10, "bold"), justify="center")
-        self.label.pack(expand=True, padx=2, pady=2)
+        # Title label above the artwork image
+        self.title_label = CTkLabel(self, text="ARTWORK", fg_color=PANEL2, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold"))
+        self.title_label.pack(anchor="w", padx=10, pady=(8, 2))
+        # Image label below the title
+        self.label = CTkLabel(self, text="Loading…", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 10), justify="center")
+        self.label.pack(expand=True, padx=10, pady=(2, 10))
 
     def show(self, result):
         if not result:

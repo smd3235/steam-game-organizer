@@ -95,8 +95,8 @@ class ReviewView(ctk.CTkFrame):
         self.approve_all_button = CTkButton(action_frame, text="Approve All Verified", command=self.approve_all, fg_color=ACCENT_HI, text_color=TEXT,
             font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=36, width=95)
         self.approve_all_button.pack(side="left", padx=(4, 0))
-        self.continue_button = CTkButton(action_frame, text="CONTINUE", command=self.continue_to_organize, fg_color=ACCENT_HI, text_color="white",
-                                         font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=36, width=100)
+        self.continue_button = CTkButton(action_frame, text="CONTINUE TO ORGANIZATION", command=self.continue_to_organize, fg_color=ACCENT_HI, text_color="white",
+                                         font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=36, width=170)
         self.continue_button.pack(side="left", padx=(8, 0))
         tooltip(self.continue_button, "Move accepted games to the Organize screen")
 
