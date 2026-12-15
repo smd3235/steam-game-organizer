@@ -130,6 +130,12 @@ class DesignModeManager:
             self._switch_to_place(widget)
             self._add_design_styling(widget, name)
 
+        # One layout pass so all placed widgets realize their sizes.
+        try:
+            root.update_idletasks()
+        except tk.TclError:
+            pass
+
     def exit_design_mode(self) -> None:
         """Exit design mode: remove styling/bindings. Placed widgets stay where
         they are; save_layout() persists their positions."""
@@ -202,6 +208,10 @@ class DesignModeManager:
         """Record current winfo_x/y/w/h for every registered widget before
         any of them are switched to place(). Used to place them at the same
         screen position after the batch switch."""
+        try:
+            self._root.update_idletasks()
+        except tk.TclError:
+            pass
         for _name, info in self._widgets.items():
             widget = info["widget"]
             try:
@@ -216,10 +226,26 @@ class DesignModeManager:
                 info["_saved_h"] = 0
 
     def _switch_to_place(self, widget) -> None:
-        """Move a widget from grid()/pack() to place() at its current screen
-        position. Only done once per widget."""
+        """Move a widget from grid()/pack() to place() at its captured screen
+        position with its captured size. Only done once per widget."""
         if widget in self._placed:
             return
+        # Find the name for this widget to get saved geometry.
+        name = None
+        for n, info in self._widgets.items():
+            if info["widget"] is widget:
+                name = n
+                break
+        x = 0
+        y = 0
+        w = 0
+        h = 0
+        if name:
+            info = self._widgets[name]
+            x = info.get("_saved_x", 0)
+            y = info.get("_saved_y", 0)
+            w = info.get("_saved_w", 0)
+            h = info.get("_saved_h", 0)
         try:
             widget.grid_forget()
         except tk.TclError:
@@ -232,18 +258,13 @@ class DesignModeManager:
             widget.place_forget()
         except tk.TclError:
             pass
-        # Find the name for this widget to get saved geometry.
-        name = None
-        for n, info in self._widgets.items():
-            if info["widget"] is widget:
-                name = n
-                break
-        x = 0
-        y = 0
-        if name:
-            info = self._widgets[name]
-            x = info.get("_saved_x", 0)
-            y = info.get("_saved_y", 0)
+        # CustomTkinter needs explicit width/height in place() - set them
+        # before placing so the widget doesn't collapse to 1x1.
+        if w > 0 and h > 0:
+            try:
+                widget.configure(width=w, height=h)
+            except tk.TclError:
+                pass
         try:
             widget.place(x=x, y=y)
         except tk.TclError:
