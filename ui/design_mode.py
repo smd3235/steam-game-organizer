@@ -178,6 +178,7 @@ class DesignModeManager:
 
         # Start mouse polling - doesn't rely on event propagation, works even
         # when CustomTkinter swallows mouse events internally.
+        log.info("DESIGN_POLL_START")
         self._poll_mouse()
 
     def exit_design_mode(self) -> None:
@@ -462,9 +463,16 @@ class DesignModeManager:
         try:
             x = self._root.winfo_pointerx()
             y = self._root.winfo_pointery()
+        except Exception as e:
+            log.error("DESIGN_POLL_POINTER_ERROR error=[%s]", e)
+            return
+        log.info("DESIGN_POLL_COORDS x=[%s] y=[%s]", x, y)
+        try:
             widget = self._root.winfo_containing(x, y)
-        except tk.TclError:
+        except Exception as e:
+            log.error("DESIGN_POLL_CONTAINING_ERROR error=[%s]", e)
             widget = None
+        log.info("DESIGN_POLL_WIDGET widget=[%s]", str(widget))
         # Walk up to find a registered widget.
         hover_widget = None
         hover_name = None
@@ -481,8 +489,6 @@ class DesignModeManager:
             except tk.TclError:
                 break
         # Update hover state.
-        # Skip hover styling if the widget under the cursor is the currently
-        # selected widget (it already has a green selection border).
         if hover_widget and self._selected:
             selected_info = self._widgets.get(self._selected)
             if selected_info and selected_info["widget"] is hover_widget:
