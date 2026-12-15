@@ -129,7 +129,12 @@ class DesignModeManager:
             if not pos:
                 continue
             try:
-                widget.place(x=pos["x"], y=pos["y"], width=pos["w"], height=pos["h"])
+                widget.place(x=pos["x"], y=pos["y"])
+                if "w" in pos and "h" in pos:
+                    try:
+                        widget.configure(width=pos["w"], height=pos["h"])
+                    except tk.TclError:
+                        pass
                 applied.append(name)
                 log.info(
                     "DESIGN_LAYOUT_APPLY screen=[%s] name=[%s] x=[%s] y=[%s] w=[%s] h=[%s]",
@@ -157,14 +162,12 @@ class DesignModeManager:
         except tk.TclError:
             pass
 
-        # Place at current screen position.
+        # Place at current screen position. CustomTkinter widgets do not accept width/height
+        # in place() - size is set via configure(). Keep the widget's existing size.
         try:
             x = widget.winfo_x()
             y = widget.winfo_y()
-            w = widget.winfo_width()
-            h = widget.winfo_height()
-            if w > 0 and h > 0:
-                widget.place(x=x, y=y, width=w, height=h)
+            widget.place(x=x, y=y)
         except tk.TclError:
             pass
 
@@ -269,7 +272,8 @@ class DesignModeManager:
         new_w = max(40, data["widget_w"] + dx)
         new_h = max(30, data["widget_h"] + dy)
         try:
-            widget.place(width=new_w, height=new_h)
+            # CustomTkinter: size via configure(), not place().
+            widget.configure(width=new_w, height=new_h)
         except tk.TclError:
             pass
 
