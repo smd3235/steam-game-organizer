@@ -7,12 +7,12 @@ from __future__ import annotations
 import customtkinter as ctk
 import tkinter as tk
 from ui.theme import PANEL, PANEL3, TEXT, MUTED, ACCENT, ACCENT_HI, GREEN, ORANGE, CYAN, BORDER, CHART_COLORS, CTkFrame, CTkLabel  # CTkFrame/CTkLabel were used but never imported, which raised NameError at widget build time
-from core.constants import DEFAULT_CATEGORIES
+from core.constants import DEFAULT_CATEGORIES, SUPPLEMENTAL_CATEGORIES
 
 # Category-to-color mapping for the left accent strip. Cycles through CHART_COLORS
 # so every category gets a distinct, palette-approved hue.
 _CATEGORY_COLORS = {}
-for _i, _cat in enumerate(DEFAULT_CATEGORIES):
+for _i, _cat in enumerate(list(DEFAULT_CATEGORIES) + list(SUPPLEMENTAL_CATEGORIES)):
     _hue = CHART_COLORS[_i % len(CHART_COLORS)]
     _CATEGORY_COLORS[_cat] = _hue
 _CATEGORY_COLORS["Unsorted"] = MUTED
@@ -148,6 +148,7 @@ class GameCard(ctk.CTkFrame):
         self.configure(fg_color=bg, border_color=border, border_width=2 if value else 1)
         self._stop_badge_pulse()
         self._set_bg_recursive(self, bg)
+        self.update_status()
 
     def update_status(self):
         s = self.archive.steam

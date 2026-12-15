@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-15 — fix: review game cards show live Steam match status after verification
+- `ui/widgets/game_card.py`: `select()` now calls `update_status()` so the card's status text ("Steam match not found" → "✓ Name • AppID") updates when a card is selected after verification, instead of staying stuck at the pre-verification value.
+- `ui/widgets/game_card.py`: `_CATEGORY_COLORS` now includes `SUPPLEMENTAL_CATEGORIES` so cards filed under supplemental categories (Roguelike, Cozy, Horror, etc.) get a colored strip instead of grey.
+- `ui/review_view.py`: `wrong_match_current()` now calls `game_list.refresh()` so the cleared card's strip colour updates to grey (Unsorted) instead of keeping the old category colour.
+
 ### 2026-12-15 — fix: category dropdown shows DEFAULT + SUPPLEMENTAL categories
 - `ui/review_view.py`: category combo now lists both `DEFAULT_CATEGORIES` (11) and `SUPPLEMENTAL_CATEGORIES` (36) — 47 total — instead of only the 11 defaults. Imported `SUPPLEMENTAL_CATEGORIES` from `core.constants` and concatenated the two lists in `configure(values=...)`.
 

@@ -369,6 +369,7 @@ class ReviewView(ctk.CTkFrame):
             controller.verify_one(a, a.normalized_title, lambda result: self.select(result))
         self._refresh_buttons()
         self.select(a)
+        self.game_list.refresh()
 
     def research_current(self):
         """Re-lookup the selected game on Steam using the title typed in the title box."""
