@@ -6,7 +6,6 @@
 """
 
 import subprocess
-import threading
 from core.constants import APP_NAME
 from steam_game_organizer import _cancel_planning
 from steam_game_organizer import build_name_map
@@ -68,47 +67,43 @@ def _handle_multi_uri(uri, config, logger):
             pass
         return 1
 
+    # Build the plan synchronously so extraction can start immediately. The plan is built
+    # directly rather than by scanning a category, so the multi-select can span categories
+    # or pick individual games.
+    plan = BatchPlan(destination=request.destination, category=f"{len(request.archives)} selected games")
+
+    used = set()
+    for archive, pre_dest in request.archives:
+        # Use the clean Steam name + release date from catalog metadata when available,
+        # falling back to the archive stem.
+        entry = build_name_map(logger, config.library_root).get(archive)
+        if entry:
+            steam_name, release_date = entry
+            clean = f"{steam_name or archive.stem}"
+            if release_date:
+                clean = f"{clean} - {release_date.replace(',', '')}"
+            leaf = safe_folder_name(clean)
+        else:
+            leaf = pre_dest.name
+        if leaf in used:
+            suffix = 2
+            while f"{leaf} ({suffix})" in used:
+                suffix += 1
+            leaf = f"{leaf} ({suffix})"
+        used.add(leaf)
+        target = request.destination / leaf
+        try:
+            size = archive.stat().st_size
+        except OSError:
+            size = 0
+        plan.items.append(BatchItem(archive=archive, destination=target, name=archive.stem, size=size))
+    plan.total_bytes = sum(item.size for item in plan.items)
+
+    # Open the window and start extraction immediately.
     plan_holder = {}
-    window = run_batch_window(root, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=True)
+    window = run_batch_window(root, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan)
     window.cancel_btn.configure(state="disabled", text="CANCEL")
     window.cancel_btn.configure(command=lambda: _cancel_planning(window, plan_holder, root, outcome))
-
-    def _plan():
-        # Build a name_map from catalog metadata so extraction folders use the clean
-        # Steam name + release date instead of the messy archive filename stem.
-        name_map = build_name_map(logger, config.library_root)
-
-        plan = BatchPlan(destination=request.destination, category=f"{len(request.archives)} selected games")
-
-        used = set()
-        for archive, pre_dest in request.archives:
-            # Use the clean Steam name + release date from catalog metadata when available,
-            # falling back to the archive stem.
-            entry = name_map.get(archive)
-            if entry:
-                steam_name, release_date = entry
-                clean = f"{steam_name or archive.stem}"
-                if release_date:
-                    clean = f"{clean} - {release_date.replace(',', '')}"
-                leaf = safe_folder_name(clean)
-            else:
-                leaf = pre_dest.name
-            if leaf in used:
-                suffix = 2
-                while f"{leaf} ({suffix})" in used:
-                    suffix += 1
-                leaf = f"{leaf} ({suffix})"
-            used.add(leaf)
-            target = request.destination / leaf
-            try:
-                size = archive.stat().st_size
-            except OSError:
-                size = 0
-            plan.items.append(BatchItem(archive=archive, destination=target, name=archive.stem, size=size))
-        plan.total_bytes = sum(item.size for item in plan.items)
-        root.after(0, lambda: window.set_plan(plan) if not window._closed else None)
-
-    threading.Thread(target=_plan, name="plan-multi", daemon=True).start()
 
     def finished(job):
         outcome["code"] = 0 if job.succeeded else 1

@@ -5,7 +5,6 @@
     inline.
 """
 
-import threading
 from steam_game_organizer import _cancel_planning
 from steam_game_organizer import build_name_map
 from core.constants import APP_NAME
@@ -42,17 +41,16 @@ def _handle_batch_uri(uri, config, logger):
     root.withdraw()
     outcome = {"code": 0}
 
-    # Build a name_map from catalog metadata so extraction folders use the clean
-    # Steam name + release date ("Game Name - 2024-01-01") instead of the messy
-    # archive filename stem. Archives not in the catalog fall back to the stem.
+    # Build the plan synchronously so extraction can start immediately. plan_batch sniffs each archive for an
+    # installer signature before the first game is unpacked - minutes on a real library - but doing it up front
+    # keeps the window's rows and the extraction job starting at the same time instead of dangling a missing
+    # set_plan() call off a background thread (BatchExtractWindow has no set_plan).
     name_map = build_name_map(logger, config.library_root)
+    plan = plan_batch(config.library_root, request.destination, request.category, logger, name_map=name_map)
 
-    # plan_batch scans every archive and sniffs each for an installer signature before the first game is
-    # unpacked - minutes on a real library. The window opens first showing "Scanning library" so the reader
-    # gets feedback immediately, and planning runs on a worker thread; set_plan() swaps in the real rows
-    # and starts extraction when planning is done.
+    # Open the window and start extraction immediately.
     plan_holder = {}
-    window = run_batch_window(root, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=True)
+    window = run_batch_window(root, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan)
     window.cancel_btn.configure(state="disabled", text="CANCEL")
     window.cancel_btn.configure(command=lambda: _cancel_planning(window, plan_holder, root, outcome))
 
@@ -69,14 +67,6 @@ def _handle_batch_uri(uri, config, logger):
             root.quit()
 
     window.on_finished = finished
-
-    def _plan():
-        plan_holder["plan"] = plan_batch(config.library_root, request.destination, request.category, logger, name_map=name_map)
-        # set_plan also swaps in the real destination if the empty-folder check changed it.
-        root.after(0, lambda: window.set_plan(plan_holder["plan"]) if not window._closed else None)
-
-    threading.Thread(target=_plan, name="plan-batch", daemon=True).start()
-
     root.mainloop()
     # A closed window mid-run leaves the job cancelling itself; the code reflects what was actually unpacked.
     return outcome["code"]

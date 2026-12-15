@@ -25,7 +25,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
-from ui.custom_theme import ACCENT, ACCENT_HOVER, BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, Theme, human_duration, human_size, pin_bottom, CTkFrame, CTkLabel, CTkButton, CTkProgressBar, CTkScrollbar
+from ui.custom_theme import ACCENT, ACCENT_HOVER, BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, Theme, human_duration, human_size, CTkFrame, CTkLabel, CTkButton, CTkProgressBar, CTkScrollbar
 from services.batch_extract_service import CANCELLED, DONE, EXTRACTING, FAILED, QUEUED, SKIPPED, BatchExtractJob
 
 # The word shown for each state. The colour is not here: each state is a tag on the Treeview row,
@@ -226,7 +226,6 @@ class BatchExtractWindow(ctk.CTkToplevel):
         for item in self.plan.items:
             iid = self.list.insert("", "end", values=self._row_text(item), tags=(item.state, "detail"))
             self.rows[id(item)] = iid
-        pin_bottom(self.list)
 
     def _update_row(self, item):
         iid = self.rows.get(id(item))

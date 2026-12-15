@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-15 — fix: Extract All / Extract Selected batch windows crash on open
+- `core/handle_batch_uri.py`: `steamgameorganizer://extract-all` and `://extract-remaining` links crashed because `run_batch_window()` was called with `scanning=True` (which never calls `start()`, so no rows/job) and `window.set_plan()` was called from a background thread (method does not exist on `BatchExtractWindow`). Builds the plan synchronously and passes `scanning=False` with `plan=` so `start()` renders rows and starts extraction immediately. Removed unused `threading` import.
+- `core/handle_multi_uri.py`: same `set_plan()` / `scanning=True` crash for multi-select extract. Plan built synchronously, `scanning=False`, `plan=` passed.
+- `ui/batch_extract_window.py`: removed `pin_bottom(self.list)` — `pin_bottom()` is for Canvas/Text widgets, not ttk.Treeview, and scrolling a queue to the bottom hides the rows you want to see.
+
 ### 2026-12-15 — fix: review game cards show live Steam match status after verification
 - `ui/widgets/game_card.py`: `select()` now calls `update_status()` so the card's status text ("Steam match not found" → "✓ Name • AppID") updates when a card is selected after verification, instead of staying stuck at the pre-verification value.
 - `ui/widgets/game_card.py`: `_CATEGORY_COLORS` now includes `SUPPLEMENTAL_CATEGORIES` so cards filed under supplemental categories (Roguelike, Cozy, Horror, etc.) get a colored strip instead of grey.
