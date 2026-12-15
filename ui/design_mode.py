@@ -24,6 +24,7 @@ import logging
 import tkinter as tk
 
 from core.config import AppConfig
+from ui.theme import CTkFrame
 
 log = logging.getLogger(__name__)
 
@@ -259,10 +260,21 @@ class DesignModeManager:
         except tk.TclError:
             pass
         # CustomTkinter needs explicit width/height in place() - set them
-        # before placing so the widget doesn't collapse to 1x1.
+        # before placing so the widget doesn't collapse to 1x1 and vanish.
         if w > 0 and h > 0:
             try:
                 widget.configure(width=w, height=h)
+            except tk.TclError:
+                pass
+        else:
+            # Fallback: try current size, then minimums.
+            try:
+                cw = widget.winfo_width()
+                ch = widget.winfo_height()
+                if cw > 0 and ch > 0:
+                    widget.configure(width=cw, height=ch)
+                else:
+                    widget.configure(width=max(40, w), height=max(30, h))
             except tk.TclError:
                 pass
         try:
@@ -284,13 +296,11 @@ class DesignModeManager:
 
         widget.bind("<Button-1>", lambda e, w=widget, n=name: self._drag_start(e, w, n), add="+")
 
-        # Resize handle (frames only) - placed as a separate overlay window,
-        # not a child of the widget, to avoid event conflicts.
+        # Resize handle (frames only) - child frame placed at bottom-right corner
+        # of the widget, so it moves with the widget and stays clipped inside it.
         if self._widgets[name].get("resizable"):
-            handle = tk.Toplevel(widget)
-            handle.overrideredirect(True)
-            handle.configure(bg=_DESIGN_BORDER)
-            handle.geometry(f"{_HANDLE_SIZE}x{_HANDLE_SIZE}")
+            handle = CTkFrame(widget, fg_color=_DESIGN_BORDER, width=_HANDLE_SIZE, height=_HANDLE_SIZE, corner_radius=2)
+            handle.place(relx=1.0, rely=1.0, anchor="se")
             self._handles[widget] = handle
             handle.bind("<Button-1>", lambda e, w=widget, n=name: self._resize_start(e, w, n), add="+")
             handle.bind("<B1-Motion>", lambda e, w=widget: self._resize_motion(e, w), add="+")
@@ -309,19 +319,6 @@ class DesignModeManager:
             except tk.TclError:
                 pass
 
-    def _update_handle_position(self, widget) -> None:
-        """Position the resize handle overlay at the widget's bottom-right."""
-        handle = self._handles.get(widget)
-        if handle is None:
-            return
-        try:
-            x = widget.winfo_rootx() + widget.winfo_width() - _HANDLE_SIZE
-            y = widget.winfo_rooty() + widget.winfo_height() - _HANDLE_SIZE
-            handle.geometry(f"+{x}+{y}")
-            handle.deiconify()
-        except tk.TclError:
-            pass
-
     # ------------------------------------------------------------ drag handlers
 
     def _drag_start(self, event, widget, name: str) -> None:
@@ -333,8 +330,6 @@ class DesignModeManager:
             "widget_x": widget.winfo_x(),
             "widget_y": widget.winfo_y(),
         }
-        # Bring widget's handle to front if it has one.
-        self._update_handle_position(widget)
 
     def _drag_motion(self, event, widget) -> None:
         if not self._active:
@@ -350,11 +345,9 @@ class DesignModeManager:
             widget.place(x=data["widget_x"] + dx, y=data["widget_y"] + dy)
         except tk.TclError:
             pass
-        self._update_handle_position(widget)
 
     def _drag_end(self, event, widget, name: str) -> None:
         self._drag_data.pop(widget, None)
-        self._update_handle_position(widget)
         try:
             log.info(
                 "DESIGN_DRAG screen=[%s] name=[%s] final_x=[%s] final_y=[%s]",
@@ -389,11 +382,9 @@ class DesignModeManager:
             widget.configure(width=new_w, height=new_h)
         except tk.TclError:
             pass
-        self._update_handle_position(widget)
 
     def _resize_end(self, event, widget, name: str) -> None:
         self._resize_data.pop(widget, None)
-        self._update_handle_position(widget)
         try:
             log.info(
                 "DESIGN_RESIZE screen=[%s] name=[%s] final_w=[%s] final_h=[%s]",
