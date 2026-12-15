@@ -122,6 +122,32 @@ class DesignModeManager:
         _walk(parent)
         return count
 
+    def set_command_state(self, enabled: bool) -> None:
+        """Enable or disable commands for all registered CTkButtons.
+
+        While in design mode, button commands are replaced with a no-op so
+        clicking only selects the widget instead of triggering its action.
+        On exit, original commands are restored."""
+        for _name, info in self._widgets.items():
+            widget = info["widget"]
+            try:
+                cls = type(widget).__name__
+            except tk.TclError:
+                continue
+            if cls != "CTkButton":
+                continue
+            try:
+                if enabled:
+                    cmd = getattr(widget, "_design_orig_command", None)
+                    if cmd is not None:
+                        widget.configure(command=cmd)
+                        widget._design_orig_command = None
+                else:
+                    widget._design_orig_command = widget.cget("command")
+                    widget.configure(command=lambda: None)
+            except tk.TclError:
+                pass
+
     def enter_design_mode(self, root, config=None) -> None:
         """Enter design mode: add click bindings to all registered widgets.
         Nothing moves until the user clicks a widget to select it."""

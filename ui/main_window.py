@@ -284,34 +284,14 @@ class MainWindow:
         """Enter design mode: add click bindings to all registered widgets.
         Nothing moves until the user clicks a widget to select it."""
         design_mode.enter_design_mode(self.root, self.config)
-        self._set_design_command_state(enabled=False)
+        design_mode.set_command_state(enabled=False)
         self._update_design_btn()
 
     def _exit_design_mode(self):
         """Exit design mode: save positions and lock the layout."""
         design_mode.exit_design_mode()
-        self._set_design_command_state(enabled=True)
+        design_mode.set_command_state(enabled=True)
         self._update_design_btn()
-
-    def _set_design_command_state(self, enabled: bool) -> None:
-        """Disable button commands while in design mode so clicking only
-        selects the widget instead of triggering its normal action."""
-        buttons = [
-            self.setup_btn, self.regen_btn, self.health_btn, self.diag_btn,
-        ]
-        buttons.extend(self.nav_buttons.values())
-        for b in buttons:
-            try:
-                if enabled:
-                    # Restore original command (stored in _orig_command attr).
-                    cmd = getattr(b, "_orig_command", None)
-                    if cmd is not None:
-                        b.configure(command=cmd)
-                else:
-                    b._orig_command = b.cget("command")
-                    b.configure(command=lambda: None)
-            except tk.TclError:
-                pass
 
     def _update_design_btn(self):
         """Reflect design-mode state on the DESIGN button."""
