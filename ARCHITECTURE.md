@@ -195,6 +195,20 @@ The exe is moved into the bundle folder (not beside it) to restore the source-ch
 
 Theme colours reach a view only through an explicit import. They were star-imports until 9.8, which meant every view silently depended on every colour anyone had ever added.
 
+### Design mode purpose and flow
+
+Design mode is an opt-in visual layout editor for the fixed main-window shell and registered view leaf widgets. It is entered with the **DESIGN** button or F12.
+
+The flow is:
+
+1. `MainWindow.build()` registers top-level chrome and the CTk leaf widgets in each view.
+2. `MainWindow._enter_design_mode()` calls `DesignModeManager.enter_design_mode()`; saved `ui_layout` coordinates are applied only when design mode starts, never during normal launch.
+3. Selecting a widget captures its geometry, switches it to `place()` geometry, adds the green selection border, and enables drag/resize behavior.
+4. Moving or resizing updates the widget in memory. CTkFrame containers are not registered, so nested view layouts are not detached.
+5. **DESIGN ON** or F12 exits design mode, restores button commands and borders, saves the registered widget geometry under `config/settings.json` at `ui_layout`, and logs the result.
+
+Malformed `ui_layout` entries are ignored, and normal application launch continues to use the original pack/grid layout.
+
 ---
 
 ## 🛠️ utils

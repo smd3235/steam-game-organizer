@@ -90,9 +90,9 @@ class DesignModeManager:
     def register_tree(self, parent, screen: str = "main", resizable: bool = False) -> int:
         """Recursively register all widgets under *parent* for design mode.
 
-        Registers all CTk widget classes including frames/containers. With
-        single-selection only one widget is switched to place() at a time, so
-        nested grid/pack layouts are never broken. Returns the number registered.
+        Registers CTk leaf widgets while deliberately skipping CTkFrame containers.
+        Moving a container to place() would detach a nested pack/grid layout and
+        blank or rearrange the rest of that screen. Returns the number registered.
         """
         count = 0
 
@@ -107,11 +107,12 @@ class DesignModeManager:
                     cls = type(child).__name__
                 except tk.TclError:
                     continue
-                if cls in _DRAGGABLE_CLASSES:
+                # 2026-12-15: Skip CTkFrame containers while recursively registering
+                # leaf widgets; moving a container would destroy its nested layout.
+                if cls in _DRAGGABLE_CLASSES and cls != "CTkFrame":
                     name = f"{screen}:{cls}:{count}"
                     try:
-                        # Frames and containers are resizable; leaves are not.
-                        self.register(child, name, screen=screen, resizable=(cls == "CTkFrame"))
+                        self.register(child, name, screen=screen, resizable=False)
                         count += 1
                     except tk.TclError:
                         pass
@@ -122,7 +123,7 @@ class DesignModeManager:
 
     def enter_design_mode(self, root, config=None) -> None:
         """Enter design mode: add click bindings to all registered widgets.
-        Nothing moves until the user clicks a widget to select it."""
+        Saved positions are applied first; no unselected widget moves."""
         if self._active:
             return
         self._active = True
@@ -132,6 +133,10 @@ class DesignModeManager:
         self._placed = set()
 
         log.info("DESIGN_MODE_ENTER widgets=[%s]", ", ".join(sorted(self._widgets.keys())))
+        # 2026-12-15: Saved coordinates are opt-in and only loaded when design
+        # mode starts, so malformed or stale layouts cannot affect normal launch.
+        if config is not None:
+            self.load_layout(config)
         for name, info in self._widgets.items():
             widget = info["widget"]
             self._add_design_styling(widget, name)
@@ -143,7 +148,6 @@ class DesignModeManager:
             return
         self._active = False
         log.info("DESIGN_MODE_EXIT")
-        self._root = None
         # Restore all button commands first.
         self.set_command_state(enabled=True)
         # Save the current layout before clearing.
@@ -153,6 +157,7 @@ class DesignModeManager:
         if self._selected:
             self._deselect(self._selected)
             self._selected = None
+        self._root = None
 
     def set_command_state(self, enabled: bool) -> None:
         """Enable or disable commands for all registered CTkButtons.
@@ -214,8 +219,8 @@ class DesignModeManager:
     def load_layout(self, config: AppConfig) -> None:
         """Apply saved positions to registered widgets (place geometry).
 
-        Only called explicitly when selecting a widget - never on normal
-        launch, so a bad saved layout cannot break the app."""
+        Called only when design mode is entered - never during normal launch,
+        so a bad saved layout cannot break the app."""
         layout = config.ui_layout or {}
         applied = []
         for name, info in self._widgets.items():
@@ -225,18 +230,32 @@ class DesignModeManager:
             if not pos:
                 continue
             try:
+                # 2026-12-15: Ignore hand-edited layout values that are not an
+                # integer coordinate or a positive size instead of crashing enter.
+                if not isinstance(pos, dict):
+                    continue
+                x = pos.get("x")
+                y = pos.get("y")
+                w = pos.get("w")
+                h = pos.get("h")
+                if not all(isinstance(value, int) and not isinstance(value, bool) for value in (x, y)):
+                    continue
+                if w is not None and (not isinstance(w, int) or isinstance(w, bool) or w <= 0):
+                    continue
+                if h is not None and (not isinstance(h, int) or isinstance(h, bool) or h <= 0):
+                    continue
                 self._switch_to_place(widget)
-                widget.place(x=pos["x"], y=pos["y"])
-                if "w" in pos and "h" in pos:
+                widget.place(x=x, y=y)
+                if w is not None and h is not None:
                     try:
-                        widget.configure(width=pos["w"], height=pos["h"])
+                        widget.configure(width=w, height=h)
                     except tk.TclError:
                         pass
                 self._placed.add(widget)
                 applied.append(name)
                 log.info(
                     "DESIGN_LAYOUT_APPLY screen=[%s] name=[%s] x=[%s] y=[%s] w=[%s] h=[%s]",
-                    screen, name, pos["x"], pos["y"], pos["w"], pos["h"],
+                    screen, name, x, y, w, h,
                 )
             except tk.TclError:
                 continue
@@ -332,8 +351,11 @@ class DesignModeManager:
 
         # Drag bindings on the root window - widget-level grab breaks after
         # grid_forget(), so root always receives motion events.
-        self._root.bind("<B1-Motion>", lambda e: self._drag_motion(e), add="+")
-        self._root.bind("<ButtonRelease-1>", lambda e: self._drag_end(e), add="+")
+        # 2026-12-15: Replace the root binding instead of accumulating it with
+        # add="+", and leave deselection to only clear the widget styling.
+        if self._root is not None:
+            self._root.bind("<B1-Motion>", lambda e: self._drag_motion(e))
+            self._root.bind("<ButtonRelease-1>", lambda e: self._drag_end(e))
 
     def _deselect(self, name: str) -> None:
         """Remove green border and drag/resize bindings from a widget."""
@@ -343,15 +365,6 @@ class DesignModeManager:
         widget = info["widget"]
         try:
             widget.configure(border_width=self._orig_borders.get(widget, 0), border_color="")
-        except tk.TclError:
-            pass
-        # Remove drag bindings from root.
-        try:
-            self._root.unbind("<B1-Motion>")
-        except tk.TclError:
-            pass
-        try:
-            self._root.unbind("<ButtonRelease-1>")
         except tk.TclError:
             pass
         handle = self._handles.pop(widget, None)
@@ -423,6 +436,12 @@ class DesignModeManager:
     def _drag_motion(self, event) -> None:
         if not self._active or self._selected is None:
             return
+        # 2026-12-15: Resize and drag use the same root motion event; ignore
+        # drag movement while the selected frame is being resized.
+        if self._selected:
+            selected = self._widgets.get(self._selected)
+            if selected and selected["widget"] in self._resize_data:
+                return
         # Look up the selected widget.
         info = self._widgets.get(self._selected)
         if not info:
@@ -446,14 +465,15 @@ class DesignModeManager:
         if info:
             widget = info["widget"]
             name = self._selected
-            self._drag_data.pop(widget, None)
-            try:
-                log.info(
-                    "DESIGN_DRAG screen=[%s] name=[%s] final_x=[%s] final_y=[%s]",
-                    self._widgets[name]["screen"], name, widget.winfo_x(), widget.winfo_y(),
-                )
-            except tk.TclError:
-                pass
+            if name is not None:
+                self._drag_data.pop(widget, None)
+                try:
+                    log.info(
+                        "DESIGN_DRAG screen=[%s] name=[%s] final_x=[%s] final_y=[%s]",
+                        self._widgets[name]["screen"], name, widget.winfo_x(), widget.winfo_y(),
+                    )
+                except tk.TclError:
+                    pass
         self._drag_data.clear()
 
     # ---------------------------------------------------------- resize handlers

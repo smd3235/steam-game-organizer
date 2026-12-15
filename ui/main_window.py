@@ -219,7 +219,8 @@ class MainWindow:
         design_mode.register(self.runtime, "runtime", screen="main")
         # Register leaf widgets inside each view so buttons, labels, entries
         # etc. can be individually selected and dragged in design mode.
-        # Frames/containers are intentionally NOT registered.
+        # Frames/containers are intentionally NOT registered because moving
+        # a container would detach and destroy the view's nested layout.
         for key, view in self.views.items():
             design_mode.register_tree(view, screen=key)
         self.show("scan")

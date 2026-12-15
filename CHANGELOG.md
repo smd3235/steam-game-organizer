@@ -23,10 +23,15 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-15 — fix: design mode layout loading and edit safety
+- `ui/design_mode.py`: saved `ui_layout` coordinates now load when entering design mode instead of remaining inert; malformed coordinate entries are ignored; exit no longer dereferences a cleared root and crashes; root drag bindings are replaced rather than accumulated; resize motion no longer competes with drag; recursive view registration skips CTkFrame containers so nested layouts remain intact.
+- `ui/main_window.py`: updated design-mode registration comments to document that only leaf widgets are individually editable.
+- `ARCHITECTURE.md`: added the design-mode purpose and flow for registration, selection, editing, and saving.
+
 ### 2026-12-15 — feat: drag-and-drop design mode for UI layout editing
-- `ui/design_mode.py` (new): DesignModeManager with drag-and-drop and resize for registered widgets. Positions saved to `config/settings.json` under `ui_layout` and reapplied on launch. Every move/resize logged (DESIGN_DRAG, DESIGN_RESIZE, DESIGN_LAYOUT_SAVED/APPLIED) so you can fine-tune alignment after testing.
+- `ui/design_mode.py` (new): DesignModeManager with drag-and-drop and resize for registered widgets. Positions saved to `config/settings.json` under `ui_layout` and reapplied only when design mode is entered. Every move/resize logged (DESIGN_DRAG, DESIGN_RESIZE, DESIGN_LAYOUT_SAVED/APPLIED) so you can fine-tune alignment after testing.
 - `core/config.py`: Added `ui_layout` property/setter on AppConfig for persisting widget positions.
-- `ui/main_window.py`: DESIGN button + F12 shortcut toggles design mode. Main-window widgets registered (head, nav, body, foot, status bar, Setup/Regenerate/Health/Diagnostics/Runtime buttons). Saved layout applied on launch.
+- `ui/main_window.py`: DESIGN button + F12 shortcut toggles design mode. Main-window widgets registered (head, nav, body, foot, status bar, Setup/Regenerate/Health/Diagnostics/Runtime buttons). Saved layout is applied only when entering design mode.
 
 ### 2026-12-15 — fix: protocol handler and setup wizard no longer wedge on cancel/failure
 - `core/handle_uri.py`, `core/handle_batch_uri.py`, `core/handle_multi_uri.py`: `root.quit()` now runs on every extract outcome (success, failure, cancel) instead of only on success. Previously `root.mainloop()` never returned when a single or batch extract failed or was cancelled, wedging the protocol-handler process forever — visible as a dead Extract button with no result dialog.

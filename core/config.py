@@ -213,23 +213,23 @@ class AppConfig:
         """
         return bool(self.settings.get("convert_archives", True))
 
+    @convert_archives.setter
+    def convert_archives(self, value):
+        self.settings["convert_archives"] = bool(value)
+        self.save()
+
     @property
     def ui_layout(self) -> dict:
         """Saved widget positions from design mode, keyed by screen then widget name.
 
         Each value is {"x": int, "y": int, "w": int, "h": int} in place() coordinates.
-        Populated by ui.design_mode.DesignModeManager on exit and reapplied on launch.
+        Populated on exit and applied only when entering design mode, never on normal launch.
         """
         return self.settings.get("ui_layout", {})
 
     @ui_layout.setter
     def ui_layout(self, value: dict):
         self.settings["ui_layout"] = value
-        self.save()
-
-    @convert_archives.setter
-    def convert_archives(self, value):
-        self.settings["convert_archives"] = bool(value)
         self.save()
 
     @property
