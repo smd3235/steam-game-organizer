@@ -40,7 +40,6 @@ alongside capture results; missing required text or forbidden error text is a fa
 
 from __future__ import annotations
 
-import argparse
 import ctypes
 import os
 import shutil
@@ -50,7 +49,6 @@ import threading
 import time
 import tkinter as tk
 import zipfile
-from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import patch
 
@@ -649,10 +647,9 @@ def _capture_extract_progress(app: application.Application, archive: GameArchive
         w = dialog.winfo_width()
         h = dialog.winfo_height()
         img = ImageGrab.grab(bbox=(x, y, x + w, y + h), all_screens=True)
-        fname = target.name
         if img is None or img.size[0] < 100 or img.size[1] < 80:
             raise RuntimeError(f"{target.name}: capture is blank or too small ({w}x{h})")
-        spread = max(ImageStat.Stat(image.convert("RGB")).stddev)
+        spread = max(ImageStat.Stat(img.convert("RGB")).stddev)
         if spread < _FLAT_STDDEV:
             raise RuntimeError(
                 f"{target.name}: capture is a single flat colour (stddev {spread:.2f}); "

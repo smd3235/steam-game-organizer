@@ -11,10 +11,11 @@ from __future__ import annotations
 import customtkinter as ctk
 import tkinter as tk
 import time
+import ctypes
 from pathlib import Path
 from .custom_theme import CTkFrame, CTkLabel, CTkTextbox, CTkButton, CTkCheckBox, panel, pill
 from .phase_timeline import PhaseTimeline
-from .theme import ACCENT_HI, ACCENT_HOVER, BG, BORDER, CYAN, DANGER, DANGER_HOVER, DANGER_TEXT, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, RED, TEXT
+from .theme import ACCENT_HI, ACCENT_HOVER, BG, BORDER, CYAN, DANGER, DANGER_HOVER, DANGER_TEXT, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, RED, TEXT, human_size
 
 # Visual treatment per processing stage. 'failed' is deliberately the loudest color so a conversion that
 # did not happen is impossible to miss while scrolling past.
@@ -139,6 +140,16 @@ class OrganizeView(ctk.CTkFrame):
         self.feed.configure(state="disabled")
         self.feed.clear = self._clear_feed
 
+        # Footer: live metrics (stage progress) and pressure (level + current entry + RAM/swap).
+        footer = CTkFrame(self.work, fg_color=PANEL2)
+        footer.grid(row=3, column=0, sticky="ew", padx=12, pady=(0, 10))
+        footer.columnconfigure(0, weight=1)
+        footer.columnconfigure(1, weight=1)
+        self.pressure = CTkLabel(footer, text="", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 10), anchor="w")
+        self.pressure.grid(row=0, column=0, sticky="w", padx=(0, 10))
+        self.metrics = CTkLabel(footer, text="", fg_color=PANEL2, text_color=TEXT, font=("TkDefaultFont", 10, "bold"), anchor="e")
+        self.metrics.grid(row=0, column=1, sticky="e")
+
     def _clear_feed(self):
         self.feed.configure(state="normal")
         self.feed.delete("1.0", "end")
@@ -156,15 +167,75 @@ class OrganizeView(ctk.CTkFrame):
         file = event.get("file", "")
         message = event.get("message", "")
         key = STAGE_TO_PHASE.get(stage)
+        # When a new stage starts, the previous stage is genuinely finished.
         if key and key in self.timeline.states:
+            if self.timeline.states.get(key) != "active":
+                # Mark any previously active phase as done before starting the new one.
+                for k, v in self.timeline.states.items():
+                    if v == "active":
+                        self.timeline.done(k)
             self.timeline.start(key)
         if stage == "converted":
             if key and key in self.timeline.states:
                 self.timeline.done(key)
+        if stage == "failed":
+            # The stage that died is marked failed; earlier stages are done, later ones pending.
+            # Find the currently active phase and fail it.
+            for k, v in self.timeline.states.items():
+                if v == "active":
+                    self.timeline.fail(k)
+                    break
         if message:
             self._feed(message)
         elif file:
-            self._feed(f"{stage}: {file}")
+            parts = [f"{stage}: {file}"]
+            tool_file = event.get("tool_file")
+            if tool_file:
+                parts.append(Path(str(tool_file)).name)
+            tool_percent = event.get("tool_percent")
+            if tool_percent is not None:
+                parts.append(f"{tool_percent}%")
+            self._feed(" • ".join(parts))
+        # Update the stage pill so the left edge of the panel always names the current phase.
+        stage_label = STAGE_TO_PHASE.get(stage, stage)
+        if stage_label:
+            self.stage_pill.configure(text=stage_label.upper())
+        # Live pressure line: level + current entry + RAM/swap.
+        level = event.get("level")
+        tool_file = event.get("tool_file")
+        if level is not None or tool_file:
+            parts = []
+            if level is not None:
+                parts.append(f"7z level {level}")
+            if tool_file:
+                parts.append(tool_file)
+            ram, swap = self._read_ram_swap()
+            if ram is not None and swap is not None:
+                parts.append(f"RAM {human_size(ram)} free / swap {human_size(swap)}")
+            self.pressure.configure(text=" • ".join(parts))
+        # Live metrics: stage progress percent.
+        tool_percent = event.get("tool_percent")
+        if tool_percent is not None:
+            self.metrics.configure(text=f"{tool_percent}%")
+
+    def _read_ram_swap(self):
+        """Read available RAM and swap/page-file bytes from the Windows kernel, or (None, None)."""
+        try:
+
+            class _Status(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_uint64), ("ullAvailPhys", ctypes.c_uint64),
+                            ("ullTotalPageFile", ctypes.c_uint64), ("ullAvailPageFile", ctypes.c_uint64),
+                            ("ullTotalVirtual", ctypes.c_uint64), ("ullAvailVirtual", ctypes.c_uint64),
+                            ("ullAvailExtendedVirtual", ctypes.c_uint64)]
+
+            status = _Status()
+            status.dwLength = ctypes.sizeof(status)
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return None, None
+            return int(status.ullAvailPhys), int(status.ullAvailPageFile)
+        except (AttributeError, OSError, TypeError, ValueError):
+            return None, None
 
     def _reset_live_state(self):
         """Reset the live per-run telemetry so a new run never inherits the last run's numbers."""

@@ -73,11 +73,12 @@ def _open_setup(config, logger, prefill=None):
     # The window is the point of the call; the root's mainloop is
     # what keeps it open until the reader closes it.
     window = SetupWindow(root, config, logger, prefill=prefill)
+    # Closing the wizard (X button, Escape) must quit the Tk loop so
+    # root.mainloop() below returns and this handler process exits.
+    # Without it the process wedges forever on a hidden root with no visible window.
+    window.protocol("WM_DELETE_WINDOW", lambda: (window.destroy(), root.quit()))
     root.mainloop()
     root.destroy()
-    # If the wizard was closed without saving (or was cancelled), return an
-    # error so the app stays in setup mode on the next launch. If the save
-    # succeeded, propagate None so the caller launches the main window.
     return None if window.saved else 0
 
 def _handle_open_extracted_uri(uri, config, logger):

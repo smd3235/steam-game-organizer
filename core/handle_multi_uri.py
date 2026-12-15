@@ -110,8 +110,9 @@ def _handle_multi_uri(uri, config, logger):
         from services.catalog_status import status_from_run, write_status
 
         write_status(config.library_root, status_from_run(job.plan, job), logger)
-        if job.succeeded:
-            root.quit()
+        # Quit the Tk loop on every outcome - success, failure and cancel - so
+        # root.mainloop() below returns and this protocol-handler process exits.
+        root.quit()
 
     window.on_finished = finished
     root.mainloop()

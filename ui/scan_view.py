@@ -474,7 +474,8 @@ class ScanView(ctk.CTkFrame):
     def _render_metrics(self):
         repair = ""
         if self.repair_total:
-            repair = f"  •  Converted: {self.repair_done}/{self.repair_total}  •  Space: {human_size(self.repair_free)}"
+            grown = f"  •  Grown: {self.repair_grown}" if self.repair_grown else ""
+            repair = f"  •  Converted: {self.repair_done}/{self.repair_total}  •  Space: {human_size(self.repair_free)}{grown}"
         self.metrics_label.configure(
             text=(
                 f"Archives: {self.discovered_count:,}  •  Total size: {human_size(self.discovered_size)}"
@@ -531,20 +532,38 @@ class ScanView(ctk.CTkFrame):
         if total:
             self.repair_total = total
             self.repair_index = index or self.repair_index
+            self._render_metrics()
         if stage == "converted":
             self.repair_done += 1
             self.repair_free += source_bytes - target_bytes
+            if target_bytes > source_bytes:
+                self.repair_grown += 1
             self._render_metrics()
         elif stage in ("failed", "skipped"):
             self._render_metrics()
         if message:
             prefix = f"[{index} of {total}] " if total else ""
             self._feed(f"Repair {stage}: {prefix}{message}")
+        elif file:
+            parts = [f"{stage}: {file}"]
+            if source_bytes:
+                parts.append(human_size(source_bytes))
+            if extracted_bytes:
+                parts.append(f"extracted {human_size(extracted_bytes)}")
+            if target_bytes:
+                parts.append(human_size(target_bytes))
+                saved = source_bytes - target_bytes
+                if saved > 0:
+                    parts.append(f"{human_size(saved)} saved")
+            self._feed(" • ".join(parts))
         details = [f"{stage.replace('_', ' ').title()}"]
         if total:
             details.append(f"{index} of {total}")
         if percent is not None:
             details.append(f"{percent}%")
+        level = event.get("level")
+        if level is not None:
+            details.append(f"level {level}")
         if file or game:
             details.append(str(file or game))
         if event.get("tool_file"):

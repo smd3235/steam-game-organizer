@@ -166,7 +166,14 @@ class DoneView(ctk.CTkFrame):
             label, color = badge_for(status)
             name = getattr(game, "display_name", None) or str(game.path.name)
             saved = _saved_label(note) if note else ""
-            line = f"{name}  •  {label}" + (f"  —  {saved}" if saved else "")
+            message = getattr(note, "message", "") if note else ""
+            free = getattr(note, "free_bytes_at_failure", 0) if note else 0
+            extra = ""
+            if message:
+                extra += f"  —  {message}"
+            if status == "failed" and free:
+                extra += f"  —  {human_size(free)} free at failure"
+            line = f"{name}  •  {label}{saved}{extra}"
             lines.append(line)
         self.result_list.configure(state="normal")
         self.result_list.delete("1.0", "end")

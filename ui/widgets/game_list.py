@@ -79,13 +79,16 @@ class GameList(ctk.CTkFrame):
     def apply_filter(self, reset=False):
         q = getattr(self, "query_text", "").casefold()
         mode = getattr(self, "filter_mode", "All")
-        items = [a for a in self.all_items if not q or q in a.display_name.casefold() or q in a.normalized_title.casefold() or q in a.path.name.casefold()]
+        # Accepted and skipped games are decided - they clear out of the queue so the
+        # left list only ever shows games that still need a decision. Once a game is
+        # accepted or skipped it vanishes from the list instead of lingering behind.
+        items = [a for a in self.all_items if not a.decision.accepted and not a.decision.skipped]
+        if q:
+            items = [a for a in items if q in a.display_name.casefold() or q in a.normalized_title.casefold() or q in a.path.name.casefold()]
         if mode == "Verified":
             items = [a for a in items if a.steam.found]
         elif mode == "Needs Review":
-            items = [a for a in items if not a.steam.found and not a.decision.skipped]
-        elif mode == "New Only":
-            items = [a for a in items if not a.decision.accepted and not a.decision.skipped]
+            items = [a for a in items if not a.steam.found]
         elif mode == "Artwork":
             items = [a for a in items if a.artwork.present()]
         self.visible_items = items

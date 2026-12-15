@@ -164,8 +164,11 @@ def _handle_uri(uri, config, logger):
         from services.catalog_status import status_from_run, write_status
 
         write_status(config.library_root, status_from_run(job.plan, job), logger)
-        if job.succeeded:
-            root.quit()
+        # Quit the Tk loop on every outcome - success, failure and cancel - so
+        # root.mainloop() below returns and this protocol-handler process exits.
+        # Only quitting on success left the handler wedged forever when a single
+        # extract failed, which looked exactly like a dead Extract button.
+        root.quit()
 
     window.on_finished = finished
     root.mainloop()

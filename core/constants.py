@@ -60,6 +60,11 @@ SUPPLEMENTAL_CATEGORIES = [
     "Rhythm",
     "Visual Novel",
 ]
+# Every category the picker can offer, merged default + supplemental and sorted
+# alphabetically (case-insensitive) so the dropdown is easy to scan. The raw
+# DEFAULT_CATEGORIES / SUPPLEMENTAL_CATEGORIES lists stay untouched for tests that
+# assert membership on them directly.
+ALL_CATEGORIES = sorted(list(DEFAULT_CATEGORIES) + list(SUPPLEMENTAL_CATEGORIES), key=str.casefold)
 
 CATEGORY_ALIASES = {
     "factory": "Automation",

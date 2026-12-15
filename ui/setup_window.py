@@ -40,6 +40,7 @@ class SetupWindow(ctk.CTkToplevel):
         self.logger = logger
         self.prefill = prefill or SetupRequest()
         self.service = service or SetupService(logger)
+        self.saved = False
         # A box the link did not fill starts on the app's own answer, not empty:
         # an empty box is an error row on open, and the common case - the app's
         # first run on this PC, or --setup from the command line - has no link
@@ -229,6 +230,7 @@ class SetupWindow(ctk.CTkToplevel):
         if errors:
             self.status.configure(text="Not saved: " + errors[0], text_color=RED)
         elif saved:
+            self.saved = True
             self.status.configure(text="Saved. The catalog's Extract buttons now work from this PC.", text_color=GREEN)
             self._show_launch_button()
         else:

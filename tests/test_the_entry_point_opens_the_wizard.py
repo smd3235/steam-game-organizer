@@ -7,10 +7,13 @@
 
 import contextlib
 import sys
+import threading
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import quote
 import steam_game_organizer
 from core.config import AppConfig
 from core.handle_uri import _handle_uri
@@ -67,6 +70,70 @@ class TheEntryPointOpensTheWizard(unittest.TestCase):
             code = _handle_uri("steamgameorganizer://extract?src=F%3A%2FFunZone%2Fgame.7z", self.config, self.logger)
         wizard.assert_not_called()
         self.assertEqual(code, 2)
+
+    def test_a_failed_extract_quits_the_tk_loop(self):
+        # A failed single extract must still let root.mainloop() return so the
+        # protocol-handler process exits instead of wedging on a dead Extract button.
+        # root.quit() must run on every outcome, not only when the job succeeded.
+        require_tk(self)
+        self.config.library_root = self.sandbox / "Games"
+        self.config.library_root.mkdir(parents=True, exist_ok=True)
+        self.config.extract_folders = [str(self.sandbox / "Extracted")]
+        archive = self.config.library_root / "game.7z"
+        archive.write_bytes(b"x")
+        uri = f"steamgameorganizer://extract?src={quote(str(archive))}"
+
+        class SpyRoot:
+            def __init__(self):
+                self.quit_called = False
+                self._released = threading.Event()
+
+            def withdraw(self):
+                pass
+
+            def mainloop(self):
+                # Block until finished() calls quit(), mirroring a real Tk loop.
+                self._released.wait()
+
+            def quit(self):
+                self.quit_called = True
+                self._released.set()
+
+        root = SpyRoot()
+        fake_window = unittest.mock.MagicMock()
+        job = unittest.mock.MagicMock()
+        # A failed extract: succeeded is a count of 0, so the old code skipped root.quit().
+        job.succeeded = 0
+        job.plan = unittest.mock.MagicMock(items=[], category="game",
+                                           destination=str(self.sandbox / "Extracted" / "game"),
+                                           already_done=0)
+
+        def complete():
+            time.sleep(0.2)
+            fake_window.on_finished(job)
+
+        result = {}
+
+        def run():
+            result["code"] = _handle_uri(uri, self.config, self.logger)
+
+        with unittest.mock.patch("ui.batch_extract_window.run_batch_window", return_value=fake_window), \
+             unittest.mock.patch("tkinter.Tk", return_value=root), \
+             unittest.mock.patch("core.handle_uri.build_name_map", return_value={}), \
+             unittest.mock.patch("services.extract_service.ExtractService.find_tool",
+                                 return_value=("C:/fake/7z.exe", None)), \
+             unittest.mock.patch("subprocess.run") as mock_run, \
+             unittest.mock.patch("services.catalog_status.write_status"), \
+             unittest.mock.patch("services.catalog_status.status_from_run", return_value={}):
+            mock_run.return_value.returncode = 0
+            main = threading.Thread(target=run, daemon=True)
+            main.start()
+            complete()
+            main.join(timeout=20)
+
+        self.assertFalse(main.is_alive(), "the extract handler wedged on root.mainloop() instead of exiting")
+        self.assertEqual(result.get("code"), 1)
+        self.assertTrue(root.quit_called, "root.quit() must run on a failed extract too")
 
     def test_the_setup_flag_opens_the_wizard(self):
         opened = []

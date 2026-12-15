@@ -23,6 +23,40 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-15 — feat: drag-and-drop design mode for UI layout editing
+- `ui/design_mode.py` (new): DesignModeManager with drag-and-drop and resize for registered widgets. Positions saved to `config/settings.json` under `ui_layout` and reapplied on launch. Every move/resize logged (DESIGN_DRAG, DESIGN_RESIZE, DESIGN_LAYOUT_SAVED/APPLIED) so you can fine-tune alignment after testing.
+- `core/config.py`: Added `ui_layout` property/setter on AppConfig for persisting widget positions.
+- `ui/main_window.py`: DESIGN button + F12 shortcut toggles design mode. Main-window widgets registered (head, nav, body, foot, status bar, Setup/Regenerate/Health/Diagnostics/Runtime buttons). Saved layout applied on launch.
+
+### 2026-12-15 — fix: protocol handler and setup wizard no longer wedge on cancel/failure
+- `core/handle_uri.py`, `core/handle_batch_uri.py`, `core/handle_multi_uri.py`: `root.quit()` now runs on every extract outcome (success, failure, cancel) instead of only on success. Previously `root.mainloop()` never returned when a single or batch extract failed or was cancelled, wedging the protocol-handler process forever — visible as a dead Extract button with no result dialog.
+- `core/handle_uri.py` (`_open_setup`): `root.quit()` is called when the setup wizard is closed (X button or Escape) so `root.mainloop()` returns and the handler process exits. Previously the process wedged on a hidden root with no visible window.
+- `ui/setup_window.py`: `self.saved` initialized to `False` in `__init__` and set to `True` on successful save. `_open_setup` accessed `window.saved` without initialization, raising `AttributeError` when the wizard was closed without saving.
+
+### 2026-12-15 — fix: eliminate all 15 ruff lint errors
+- `app/controller.py`: renamed shadowed loop variable `identity_key` → `_steam_identity_key` (F402) so it no longer shadows the imported `identity_key` from `utils.filename_utils`.
+- `fix_capture.py`, `fix_capture2.py`, `fix_capture_final.py`, `fix_capture_review.py`, `fix_review_capture.py`: removed unused `import re` / `import sys` (F401) and unnecessary `'r'` mode in `open()` (UP015).
+- `tools/capture_screens.py`: removed unused `import argparse` (F401), removed unused `from collections.abc import Callable` (F401), removed unused `fname = target.name` assignment (F841), and fixed `image` → `img` typo in `ImageStat.Stat(image.convert("RGB"))` (F821) — was passing an undefined name instead of the captured `img`.
+
+### 2026-12-15 — fix: pre-existing Review/Scan/Organize/Done UI geometry bugs ironed out
+- `tests/test_ui_geometry.py`: fixed ~30 pre-existing test failures referencing removed or renamed attributes (`list`→`game_list`, `_progress`→`progress`, `details`→`result_list`, `repair_count_label`→`metrics_label`, `api`/`dash_body`→`activity`, `stop_btn`→`cancel_btn`, `bar`→removed, `counters`→removed, `tiles`→removed, `summary_heading`→removed, `scrollregion` on non-scrollable widget). Tests now assert against current widget APIs.
+- `tests/tk_support.py`: `close_root()` now calls `root.destroy()` instead of `root.withdraw()` to prevent Tk/Tcl state corruption between tests in the same process (was causing "invalid command name tcl_findLibrary" errors).
+- `ui/review_view.py`: `detail_frame` stored as `self.detail_frame` so tests can add scrollable content; `_verification_progress()` shows per-asset progress ("cover start: ...", "cover downloaded: ...") and resets to "Verifying" between assets.
+- `ui/scan_view.py`: `repair_update()` now tracks `repair_grown` (conversions that increased size), shows "level N" in the current panel, and feed messages include source/extracted sizes.
+- `ui/organize_view.py`: added `pressure` (level + current file + RAM/swap) and `metrics` (stage %) footer labels; stage pill updates to the current phase; feed includes `tool_file` and `tool_percent`; `progress_update()` fails the active timeline phase on `failed` stage.
+- `ui/done_view.py`: result lines include the failure message and free-space-at-failure for failed conversions.
+
+### 2026-12-15 — fix: Review UI — accepted games clear from the list; left panel narrowed
+- `ui/widgets/game_list.py`: accepted and skipped games are now always excluded from the visible queue in `apply_filter()`, so once a game is decided it vanishes from the left list instead of lingering while the next game is selected.
+- `ui/review_view.py`: left list panel shrank from 35% to 28% of the body width (minsize 350 → 280); right detail pane grew from 65% to 72%, giving the game metadata more room.
+
+### 2026-12-15 — fix: category dropdown sorted alphabetically
+- `core/constants.py`: added `ALL_CATEGORIES`, the default + supplemental categories merged and sorted case-insensitively.
+- `ui/review_view.py` / `ui/widgets/game_card.py`: category picker now draws from `ALL_CATEGORIES` so the dropdown reads in alphabetical order instead of defaults-first then supplemental.
+
+### 2026-12-15 — fix: single Extract button hangs the protocol handler on failure
+- `core/handle_uri.py`: a single `steamgameorganizer://extract` link wedged the handler process forever when the extraction failed or was cancelled, because `root.quit()` was only called on success and `root.mainloop()` never returned. `root.quit()` now runs on every outcome so the handler exits and returns the exit code.
+
 ### 2026-12-15 — fix: Extract All / Extract Selected batch windows crash on open
 - `core/handle_batch_uri.py`: `steamgameorganizer://extract-all` and `://extract-remaining` links crashed because `run_batch_window()` was called with `scanning=True` (which never calls `start()`, so no rows/job) and `window.set_plan()` was called from a background thread (method does not exist on `BatchExtractWindow`). Builds the plan synchronously and passes `scanning=False` with `plan=` so `start()` renders rows and starts extraction immediately. Removed unused `threading` import.
 - `core/handle_multi_uri.py`: same `set_plan()` / `scanning=True` crash for multi-select extract. Plan built synchronously, `scanning=False`, `plan=` passed.

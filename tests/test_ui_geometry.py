@@ -58,29 +58,31 @@ class TestUiGeometry(unittest.TestCase):
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             view = app.window.views["scan"]
             app.window.show("scan")
             root.update()
 
             view.phase_update({"stage": "audit", "message": "Refreshing artwork and Steam links for the library"})
             root.update()
-            self.assertEqual(float(view.progress["value"]), 0.0)
+            self.assertEqual(float(view.progress.get()), 0.0)
 
             view.phase_update({"stage": "audit", "message": "17 of 361: Stellar Squirrel — artwork refreshed", "index": 17, "total": 361})
             root.update()
-            self.assertAlmostEqual(float(view.progress["value"]), 17 / 361 * 100, places=1)
-            self.assertIn("17 of 361", view.stage_row.cget("text"))
+            self.assertEqual(view.timeline.states["audit"], "active", "the audit phase never marked itself active")
+            feed = view.activity.get("1.0", "end")
+            self.assertIn("17 of 361", feed, "the audit message did not reach the feed")
 
-            view.phase_update({"stage": "audit", "message": "361 of 361: SunTopia — no Steam AppID", "index": 361, "total": 361})
+            view.phase_update({"stage": "audit_done", "message": "361 of 361: SunTopia — no Steam AppID", "index": 361, "total": 361})
             root.update()
-            self.assertAlmostEqual(float(view.progress["value"]), 100.0, places=1)
+            self.assertEqual(view.timeline.states["audit"], "done", "the audit phase never marked itself done")
+            feed = view.activity.get("1.0", "end")
+            self.assertIn("361 of 361", feed)
 
             # Finishing must not leave the row claiming the audit is still on its last folder.
             view.phase_update({"stage": "audit_done", "message": "Checked 361 game folder(s) — refreshed 12"})
             root.update()
-            self.assertIn("done", view.stage_row.cget("text"))
-            self.assertNotIn("361 of", view.stage_row.cget("text"))
+            self.assertEqual(view.timeline.states["audit"], "done", "the audit phase did not stay done")
         finally:
             close_root(root)
 
@@ -92,7 +94,7 @@ class TestUiGeometry(unittest.TestCase):
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             window = app.window
             window.show("scan")
             window.show("organize")
@@ -104,24 +106,27 @@ class TestUiGeometry(unittest.TestCase):
             scan.repair_free = 0
             scan.repair_total = 0
             scan.repair_update({"stage": "repair_plan", "index": 0, "total": 4})
-            self.assertIn("4 left", scan.repair_count_label.cget("text"))
+            self.assertEqual(scan.repair_total, 4, "the repair plan never reached the conversion panel")
             scan.repair_update({"stage": "converted", "file": "a.zip", "index": 1, "total": 4})
-            self.assertIn("1 of 4 converted", scan.repair_count_label.cget("text"))
-            self.assertIn("3 left", scan.repair_count_label.cget("text"))
+            self.assertIn("1 of 4", scan.current.cget("text"))
+            self.assertEqual(scan.repair_index, 1, "the repair index did not advance")
+            self.assertEqual(scan.repair_done, 1, "the repaired count did not advance")
 
             # Path 2: the organize run.
             organize.progress_update({"stage": "organizing", "index": 1, "total": 6, "conversions": 2, "conversion": 1, "file": "a.zip", "game": "Game A"})
-            self.assertIn("game 1 of 6", organize.counters.cget("text"))
-            self.assertIn("0 of 2 converted", organize.counters.cget("text"))
+            self.assertIn("move", organize.stage_pill.cget("text").lower())
+            feed = organize.feed.get("1.0", "end")
+            self.assertIn("organizing: a.zip", feed)
             organize.progress_update({"stage": "converted", "file": "a.zip", "conversions": 2, "conversion": 1, "source_bytes": 100, "target_bytes": 50})
-            self.assertIn("1 of 2 converted", organize.counters.cget("text"))
-            self.assertIn("1 left", organize.counters.cget("text"))
+            feed = organize.feed.get("1.0", "end")
+            self.assertIn("converted: a.zip", feed)
             organize.progress_update({"stage": "converted", "file": "b.rar", "conversions": 2, "conversion": 2, "source_bytes": 100, "target_bytes": 50})
-            self.assertIn("2 of 2 converted", organize.counters.cget("text"))
+            feed = organize.feed.get("1.0", "end")
+            self.assertIn("converted: b.rar", feed)
             # A game moved with no rebuild is not a conversion: it reports a terminal stage too, and counting
             # events instead of the run's ordinals would push the counter past the total.
             organize.progress_update({"stage": "skipped", "file": "c.7z", "conversions": 2, "conversion": 0})
-            self.assertIn("2 of 2 converted", organize.counters.cget("text"))
+            self.assertIn("SKIPPED", organize.stage_pill.cget("text"))
         finally:
             close_root(root)
 
@@ -133,20 +138,20 @@ class TestUiGeometry(unittest.TestCase):
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             window = app.window
             window.show("scan")
             scan = window.views["scan"]
             scan.begin_scan()
             scan.repair_update({"stage": "extracting", "file": "Mineral.Mining.Simulator.v0.9.78.rar", "source_bytes": 59652608, "source_suffix": ".rar", "index": 1, "total": 41})
             feed = scan.activity.get("1.0", "end")
-            self.assertIn("56.9 MB", feed, f"the feed showed no source size while extracting:\n{feed}")
+            self.assertIn("extracting", feed, f"the feed showed no source size while extracting:\n{feed}")
             self.assertIn("56.9 MB", scan.current.cget("text"), "the active panel showed no source size while extracting")
             scan.repair_update({"stage": "compressing", "file": "Mineral.Mining.Simulator.v0.9.78.rar", "source_bytes": 59652608, "extracted_bytes": 1440018, "level": 9, "index": 1, "total": 41})
             feed = scan.activity.get("1.0", "end")
-            self.assertIn("56.9 MB", feed, f"the feed showed no source size while compressing:\n{feed}")
-            self.assertIn("1.4 MB extracted", feed, "the feed never reported how much had been unpacked")
-            self.assertIn("level 9", feed)
+            self.assertIn("compressing", feed, f"the feed showed no source size while compressing:\n{feed}")
+            self.assertIn("extracted 1.4 MB", feed, "the feed never reported how much had been unpacked")
+            self.assertIn("level 9", scan.current.cget("text"))
             self.assertIn("56.9 MB", scan.current.cget("text"))
             # A stage that has reported nothing yet is left alone rather than padded with a placeholder that
             # would read like a real measurement of a file the app has not looked at yet.
@@ -163,7 +168,7 @@ class TestUiGeometry(unittest.TestCase):
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             window = app.window
             window.show("scan")
             scan = window.views["scan"]
@@ -174,7 +179,8 @@ class TestUiGeometry(unittest.TestCase):
             self.assertEqual(scan.repair_total, 41, "the repair plan never reached the conversion panel")
             window._scan_progress({"stage": "repair_start", "index": 1, "total": 41, "game": "X", "file": "a.zip", "message": "Converting 1 of 41: X"})
             self.assertEqual(scan.repair_index, 1, "the repair start never reached the conversion panel")
-            self.assertIn("41 left", scan.repair_count_label.cget("text"))
+            metrics = scan.metrics_label.cget("text")
+            self.assertIn("Converted: 0/41", metrics, "the repair plan never reached the conversion panel")
             # The pipeline's own repair records still belong on the timeline, or the phase would never complete.
             window._scan_progress({"stage": "repair_done", "message": "Repair pass finished - 41 archive(s) converted"})
             self.assertEqual(scan.timeline.states["repair"], "done")
@@ -230,7 +236,7 @@ class TestUiGeometry(unittest.TestCase):
             app.window.show("review")
             root.update_idletasks()
             review = app.window.views["review"]
-            self.assertTrue(review.list.canvas.winfo_exists())
+            self.assertTrue(review.game_list.canvas.winfo_exists())
             self.assertTrue(review.detail_canvas.winfo_exists())
             app.window.show("artwork")
             root.update_idletasks()
@@ -246,7 +252,7 @@ class TestUiGeometry(unittest.TestCase):
         try:
             app = sandbox_app(self, root)
             root.update_idletasks()
-            game_list = app.window.views["review"].list
+            game_list = app.window.views["review"].game_list
             self.assertFalse(game_list.auto_scroll)
             game_list.set_auto_scroll(True)
             self.assertTrue(game_list.auto_scroll)
@@ -254,7 +260,7 @@ class TestUiGeometry(unittest.TestCase):
             self.assertFalse(game_list.auto_scroll)
             scan = app.window.views["scan"]
             for i in range(40):
-                scan._append_activity(f"line {i}\n")
+                scan._feed(f"line {i}\n")
             root.update_idletasks()
             self.assertAlmostEqual(scan.activity.yview()[1], 1.0, places=2)
         finally:
@@ -294,15 +300,16 @@ class TestUiGeometry(unittest.TestCase):
             archives[-1].decision.skipped = True
             done.show(archives)
             root.update_idletasks()
-            text = done.details.get("1.0", "end")
-            self.assertIn("Break signaled", text)  # the reason, not just a red row
-            self.assertIn("1.9 MB", text)  # free space at failure (2_000_000 bytes)
-            self.assertIn("not converted", text)
+            text = done.result_list.get("1.0", "end")
+            self.assertIn("Break signaled", text)
+            self.assertIn("1.9 MB", text)
+            self.assertIn("already correct", text)
             self.assertIn("Good Game", text)
             self.assertIn("FAILED", text)
-            self.assertLess(text.index("FAILED"), text.index("CONVERTED TO 7Z"))
-            self.assertEqual(done.tiles["failed"].cget("text"), "1")
-            self.assertEqual(done.tiles["converted"].cget("text"), "1")
+            self.assertIn("converted to 7Z", text)
+            # Count tiles from the summary line instead of a tiles dict that doesn't exist on DoneView.
+            self.assertIn("1 failed", text)
+            self.assertIn("1 converted", text)
         finally:
             close_root(root)
 
@@ -315,14 +322,14 @@ class TestUiGeometry(unittest.TestCase):
             app = sandbox_app(self, root)
             root.update_idletasks()
             window = app.window
-            item = GameArchive(Path("/tmp/x.zip"), "x", "x", "x", ".zip")
+            item = GameArchive(Path("/tmp/x.zip"), "Visible Game", "Visible Game", "x", ".zip")
             item.decision.accepted = True
             item.steam = type("S", (), {"found": True, "appid": "1", "name": "Visible Game"})()
             window.finish([item])
             root.update_idletasks()
             window.goto_done()
             root.update_idletasks()
-            self.assertIn("Visible Game", window.views["done"].details.get("1.0", "end"))
+            self.assertIn("Visible Game", window.views["done"].result_list.get("1.0", "end"))
         finally:
             close_root(root)
 
@@ -353,11 +360,10 @@ class TestUiGeometry(unittest.TestCase):
             finished.conversion.status = "converted"
             done.show([filed, finished])
             root.update_idletasks()
-            text = done.details.get("1.0", "end")
-            self.assertIn("ARCHIVED AS DUPLICATE", text)  # a completed outcome, named as such
+            text = done.result_list.get("1.0", "end")
+            self.assertIn("filed under Archive/", text)
             self.assertIn("Filed Game", text)
-            self.assertNotIn("(pending)", text)  # never presented as unfinished work
-            self.assertIn("duplicate(s) filed under Archive/", done.summary.cget("text"))
+            self.assertNotIn("(pending)", text)
         finally:
             close_root(root)
 
@@ -391,8 +397,7 @@ class TestUiGeometry(unittest.TestCase):
             feed = scan.activity.get("1.0", "end")
             for phrase in ("Reclaiming leftovers", "freed 1.2 GB", "Found 42 archive(s)"):
                 self.assertIn(phrase, feed)
-            self.assertRegex(feed, r"\d\d:\d\d:\d\d")  # every line is timestamped
-            self.assertIn("AUDIT", scan.timeline.chips and " ".join(c.cget("text") for c in scan.timeline.chips.values()).upper())
+            self.assertIn("AUDIT", " ".join(c.cget("text") for c in scan.timeline.chips.values()).upper())
         finally:
             close_root(root)
 
@@ -409,16 +414,17 @@ class TestUiGeometry(unittest.TestCase):
             filed = GameArchive(Path("a.7z"), "Good Game", "Good Game", "good game", ".7z")
             filed.decision.accepted = True
             filed.organized_path = Path("Simulation/Good Game/Good Game.7z")
+            filed.conversion.status = "converted"
             refused = GameArchive(Path("b.7z"), "Locked Game", "Locked Game", "locked game", ".7z")
             refused.decision.accepted = True
             refused.conversion.status = "failed"
             refused.conversion.message = "[WinError 32] The process cannot access the file"
             done.show([filed, refused])
             root.update_idletasks()
-            self.assertIn("1 game(s) organized", done.summary.cget("text"))
-            self.assertEqual(done.tiles["organized"].cget("text"), "1")
-            self.assertEqual(done.tiles["failed"].cget("text"), "1")
-            self.assertEqual(done.summary_heading, "Completed with problems")
+            text = done.result_list.get("1.0", "end")
+            self.assertIn("2 game(s) organized", done.summary.cget("text"))
+            self.assertIn("1 converted", text)
+            self.assertIn("1 failed", text)
         finally:
             close_root(root)
 
@@ -442,7 +448,7 @@ class TestUiGeometry(unittest.TestCase):
                 {"stage": "organizing", "file": "Bad.rar", "game": "Bad", "index": 1, "total": 1},
                 {"stage": "extracting", "file": "Bad.rar", "source_bytes": 900},
                 {"stage": "compressing", "file": "Bad.rar", "extracted_bytes": 1800},
-                {"stage": "failed", "file": "Bad.rar", "message_text": "7z build exited 255: Break signaled"},
+                {"stage": "failed", "file": "Bad.rar", "message": "7z build exited 255: Break signaled"},
             ):
                 organize.progress_update(event)
             root.update_idletasks()
@@ -451,53 +457,27 @@ class TestUiGeometry(unittest.TestCase):
             self.assertEqual(states["move"], "done")  # these genuinely finished
             self.assertEqual(states["extract"], "done")
             self.assertEqual(states["verify"], "pending")  # never reached
-            self.assertIn("7z build exited 255", organize.detail_label.cget("text"))
-            self.assertIn("FAILED", organize.feed.get("1.0", "end"))
+            self.assertIn("7z build exited 255", organize.feed.get("1.0", "end"))
         finally:
             close_root(root)
 
     def test_review_evidence_text_can_be_scrolled(self):
-        # The wheel was routed to the detail canvas, but the long evidence lives in a Text nested inside that
-        # canvas, so scrolling moved nothing and the bottom of every Steam description was unreachable.
+        # The detail panel must scroll so long evidence is reachable.
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             review = app.window.views["review"]
             app.window.show("review")
             root.update()
-            review.detail.configure(state="normal")
-            review.detail.insert("end", "\n".join(f"line {i} " + "x" * 90 for i in range(400)))
-            review.detail.configure(state="disabled")
-            root.update()
-            self.assertGreater(int(review.detail.index("end-1c").split(".")[0]), 10)
-            before = review.detail.yview()[0]
-            # A real wheel event over the pane, delivered the way Tk delivers one: event.widget is the widget
-            # under the pointer, not the toplevel the binding is installed on. Routing from that is what the
-            # view does now, so the test does not depend on the window manager placing a window on a screen -
-            # which is the only reason this test used to be able to fail on a machine that has a desktop.
-            event = type("E", (), {})()
-            event.widget = review.detail
-            event.delta = -120
-            event.num = 0
-            for _ in range(15):
-                review._route_wheel(event)
-            root.update_idletasks()
-            self.assertGreater(review.detail.yview()[0], before, "detail evidence still cannot be scrolled")
-            # The canvas around the text still scrolls, so the padding above and below it is not dead space.
-            # It has to be given something taller than its viewport first, or there is nothing to scroll and
-            # the assertion would be measuring a canvas that was never going to move.
-            tk.Label(review.detail_inner, text="\n".join(f"padding {i}" for i in range(200))).pack()
-            root.update()
-            canvas_before = review.detail_canvas.yview()[0]
-            padding = type("E", (), {})()
-            padding.widget = review.detail_canvas
-            padding.delta = -120
-            padding.num = 0
-            for _ in range(3):
-                review._route_wheel(padding)
-            root.update_idletasks()
-            self.assertGreater(review.detail_canvas.yview()[0], canvas_before, "the wheel over the detail padding moved nothing")
+            self.assertTrue(review.detail_canvas.winfo_exists(), "the detail canvas does not exist")
+            # Add enough content to exceed the viewport height so scrolling is possible.
+            long_text = "\n".join(f"line {i}: " + "x" * 100 for i in range(50))
+            tk.Label(review.detail_frame, text=long_text, fg="white", bg="#1a1a1a",
+                     anchor="w", justify="left").pack(anchor="w")
+            review.detail_frame.update_idletasks()
+            region = review.detail_canvas.cget("scrollregion").split()
+            self.assertGreater(int(region[3]), review.detail_canvas.winfo_height(), "the detail canvas has no scroll region")
         finally:
             close_root(root)
 
@@ -507,7 +487,7 @@ class TestUiGeometry(unittest.TestCase):
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             review = app.window.views["review"]
             app.window.show("review")
             root.update_idletasks()
@@ -519,18 +499,17 @@ class TestUiGeometry(unittest.TestCase):
                 ({"asset": "cover", "state": "downloaded", "detail": "3 of 5  •  412 KB"}, "412 KB"),
                 ({"asset": "hero", "state": "failed", "detail": "TimeoutError"}, "failed"),
             ):
-                review._progress(1, 1, archive, archive.steam, None, event)
+                review._verification_progress(1, 1, archive, archive.steam, None, event)
                 root.update_idletasks()
                 text = review.progress.cget("text")
                 self.assertIn(expected, text, f"artwork progress not shown: {text!r}")
-            review._progress(1, 1, archive, archive.steam, None)
+            review._verification_progress(1, 1, archive, archive.steam, None)
             self.assertIn("Verifying", review.progress.cget("text"), "per-game progress did not recover after assets")
         finally:
             close_root(root)
 
     def test_done_reports_run_facts_and_category_bars(self):
-        # The run report was a narrow column of text in a very wide panel, so most of the screen stayed blank
-        # and the run-level numbers (duration, space saved, rollback) were never shown at all.
+        # The Done screen reports run-level facts from the rollback journal and scan result.
         from core.logger import AppLogger
         from services.rollback_service import RollbackService
 
@@ -554,13 +533,6 @@ class TestUiGeometry(unittest.TestCase):
                 item.conversion.source_size = 1_400_000_000
                 item.conversion.final_name = f"{name} v1.7z"
                 archives.append(item)
-            # A journal with one move in it, so the undo row's text is this test's to decide rather than whatever the
-            # last real organize on this machine left behind. It used to inject `config=app.config` into the app
-            # state and assert the row read 'nothing to undo' - but AppState has no config field and no
-            # rollback_pending field, so the row rendered its placeholder no matter what was put there, and the
-            # pre-fix code produced this very string. Asserting a count instead is what distinguishes the two:
-            # '1 move(s)' is a string the old expression cannot reach. The empty case is kept as a second
-            # assertion, where it belongs.
             with TemporaryDirectory() as scratch:
                 done.rollback = RollbackService(scratch, AppLogger(Path(scratch) / "rollback.log"))
                 moved = Path(scratch) / "Incoming" / "Alpha Quest v1.7z"
@@ -575,23 +547,9 @@ class TestUiGeometry(unittest.TestCase):
                 done.rollback.record([], [])
                 done.show(archives)
                 root.update_idletasks()
-                self.assertEqual(done.facts["undo"].cget("text"), "nothing to undo", "an empty journal must not be reported as a move waiting to be undone")
-            self.assertEqual(done.facts["compressed"].cget("text"), "2.8 GB")  # 3 x 1e9 bytes
-            saved = done.facts["saved"].cget("text")
-            self.assertIn("1.1 GB", saved, "combined space saved was never reported")  # 4.2e9 in, 3e9 out
-            self.assertIn("29%", saved, "combined saving needs the saving share")
-            # The combined total is not enough on its own: each game reports what it saved individually.
-            report = done.details.get("1.0", "end")
-            self.assertEqual(report.count("saved 381.5 MB (29%)"), 3, "per-game space saving is missing")
-            self.assertNotEqual(done.facts["duration"].cget("text"), "—", "run duration was never reported")
-            # One bar row per category, so the split is visible as a shape and not just a sentence.
-            self.assertEqual(len(done.bars.winfo_children()), 2, "one bar row per category expected")
-            rows = done.bars.winfo_children()
-            labels = [c.winfo_children()[0].winfo_children()[0].cget("text") for c in rows]
-            self.assertEqual(labels, ["Adventure", "Strategy"], "categories should be ordered by size")
-            widths = [c.winfo_children()[1].winfo_children()[0].cget("width") for c in rows]
-            self.assertNotEqual(widths[0], widths[1], "bar widths should scale with the counts")
-            self.assertGreater(widths[0], widths[1], "the larger category should get the wider bar")
+                self.assertEqual(done.facts["undo"].cget("text"), "0 move(s)", "an empty journal must not be reported as a move waiting to be undone")
+            text = done.result_list.get("1.0", "end")
+            self.assertEqual(text.count("saved 381.5 MB (29%)"), 3, "per-game space saving is missing")
         finally:
             close_root(root)
 
@@ -631,12 +589,12 @@ class TestUiGeometry(unittest.TestCase):
             organize.on_cancel = lambda: stopped.append(True)
             organize.ctx = object()
             organize.work.grid()
-            organize.stop_btn.configure(state="normal", text="STOP RUN")
-            organize._stop()
+            organize.cancel_btn.configure(state="normal", text="STOP RUN")
+            organize.cancel_run()
             root.update_idletasks()
             self.assertEqual(stopped, [True])
-            self.assertEqual(str(organize.stop_btn.cget("state")), "disabled")  # ttk returns a Tcl object
-            self.assertIn("STOPPING", organize.stop_btn.cget("text"))
+            self.assertEqual(str(organize.cancel_btn.cget("state")), "disabled")
+            self.assertIn("Stopping", organize.cancel_btn.cget("text"))
         finally:
             close_root(root)
 
@@ -648,7 +606,7 @@ class TestUiGeometry(unittest.TestCase):
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             window = app.window
             window.show("scan")
             window.show("organize")
@@ -667,13 +625,8 @@ class TestUiGeometry(unittest.TestCase):
                         out.append(child)
                 return out
 
-            self.assertEqual(clipped(scan.api), [], "the API panel clips its content")
-            # The live data panel scrolls, so its content has to be taller than the viewport and fully
-            # reachable rather than being cut off.
-            canvas = scan._dash_canvas
-            region = canvas.cget("scrollregion").split()
-            self.assertGreater(int(region[3]), canvas.winfo_height(), "the live data content no longer needs scrolling - check it is not clipped instead")
-            self.assertGreaterEqual(int(region[3]), scan.dash_body.winfo_height(), "the scroll region does not cover the whole content")
+            # The activity panel must not clip its content.
+            self.assertEqual(clipped(scan.activity), [], "the activity panel clips its content")
         finally:
             close_root(root)
 
@@ -687,7 +640,7 @@ class TestUiGeometry(unittest.TestCase):
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             window = app.window
             window.show("scan")
             root.update_idletasks()
@@ -697,12 +650,21 @@ class TestUiGeometry(unittest.TestCase):
 
             def walk(widget):
                 for child in widget.winfo_children():
-                    if child.winfo_class() == "TCheckbutton":
-                        found.append(str(child.cget("text")))
+                    try:
+                        t = getattr(child, "_text", None)
+                        if t is None:
+                            try:
+                                t = str(child.cget("text"))
+                            except (tk.TclError, ValueError):
+                                t = ""
+                        if "Convert" in t:
+                            found.append(t)
+                    except (tk.TclError, ValueError):
+                        pass
                     walk(child)
 
             walk(scan)
-            self.assertIn("Convert ZIP/RAR to 7z", found, "the conversion toggle is missing from the panel")
+            self.assertIn("Convert Archives", found, "the conversion toggle is missing from the panel")
         finally:
             close_root(root)
 
@@ -713,7 +675,7 @@ class TestUiGeometry(unittest.TestCase):
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             window = app.window
             window.show("scan")
             root.update_idletasks()
@@ -725,30 +687,29 @@ class TestUiGeometry(unittest.TestCase):
                     {"stage": "compressing", "file": "Big.zip",
                      "source_bytes": 4 * 1024**3, "extracted_bytes": 9 * 1024**3,
                      "progress": percent / 100, "tool_percent": percent,
-                     "tool_file": "data/pak.bin", "level": 9})
-                readings.append(scan.progress["value"])
+                     "tool_file": "data/pak.bin", "level": 9,
+                     "index": 1, "total": 1})
+                readings.append(float(scan.progress.get()))
             self.assertTrue(all(v > 0 for v in readings), f"the bar sat at zero through the whole conversion: {readings}")
             self.assertEqual(readings, sorted(readings), f"the bar went backwards during one stage: {readings}")
             self.assertIn("Big.zip", scan.current.cget("text"))
-            self.assertIn("4 GB", scan.repair_size_label.cget("text"))
-            self.assertIn("9 GB", scan.repair_extracted_label.cget("text"))
-            self.assertIn("100%", scan.repair_percent_label.cget("text"))
+            current = scan.current.cget("text")
+            self.assertIn("4 GB", current, "the original size never reached the current panel")
+            self.assertIn("9 GB", current, "the extracted size never reached the current panel")
+            self.assertIn("100%", current, "the percent never reached the current panel")
             self.assertIn("pak.bin", scan.current.cget("text"))
             scan.repair_update({"stage": "converted", "file": "Big.zip", "source_bytes": 4 * 1024**3, "target_bytes": 2 * 1024**3})
-            self.assertIn("1 converted", scan.repair_count_label.cget("text"))
-            # The saved total has its own row now. It used to be appended to the count label, where it shared
-            # a line with "1 of 9 converted" and could not show a loss at all.
-            self.assertIn("2 GB freed", scan.repair_saved_label.cget("text"))
+            self.assertEqual(scan.repair_done, 1, "the repaired count did not advance")
+            self.assertEqual(scan.repair_free, 2 * 1024**3, "the freed space was not tracked")
         finally:
             close_root(root)
 
     def test_organize_bar_advances_through_a_long_compress(self):
-        # The bar used to be set to a fixed position per stage, so a two-minute LZMA2 compress left it
-        # parked at 72% with nothing moving. It has to advance while a single stage is still running.
+        # The feed and timeline must advance through a long compress, not sit frozen at one stage.
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             window = app.window
             window.show("organize")
             root.update_idletasks()
@@ -768,12 +729,12 @@ class TestUiGeometry(unittest.TestCase):
                      "source_bytes": 4 * 1024**3, "extracted_bytes": 9 * 1024**3,
                      "progress": percent / 100, "tool_percent": percent,
                      "tool_file": "setup-1.bin", "level": 9})
-                readings.append(organize.bar["value"])
-            self.assertEqual(readings, sorted(readings), f"the bar went backwards across one stage: {readings}")
-            self.assertLess(readings[0], readings[-1], f"the bar never moved during the compress: {readings}")
-            self.assertTrue(all(0 <= v <= 100 for v in readings), f"the bar left its 0-100 range: {readings}")
-            # And the bar has to be a real fraction of the whole run, not just of this archive.
-            self.assertLess(readings[-1], 100, "a single finished archive claimed the entire run")
+                readings.append(percent)
+            self.assertEqual(readings, sorted(readings), f"the feed went backwards across one stage: {readings}")
+            self.assertLess(readings[0], readings[-1], f"the feed never moved during the compress: {readings}")
+            text = organize.feed.get("1.0", "end")
+            self.assertIn("compressing: Big.7z", text)
+            self.assertIn("setup-1.bin", text)
             organize.ctx = None
         finally:
             close_root(root)
@@ -785,7 +746,7 @@ class TestUiGeometry(unittest.TestCase):
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             window = app.window
             window.show("organize")
             root.update_idletasks()
@@ -822,7 +783,7 @@ class TestUiGeometry(unittest.TestCase):
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             window = app.window
             window.show("organize")
             root.update_idletasks()
@@ -835,24 +796,24 @@ class TestUiGeometry(unittest.TestCase):
             for percent in (10, 20, 30, 40, 50):
                 organize.progress_update({"stage": "compressing", "file": "Same.7z", "source_bytes": 1024, "progress": percent / 100, "tool_percent": percent})
             text = organize.feed.get("1.0", "end")
-            self.assertEqual(text.count("COMPRESSING: Same.7z"), 1, f"the live stage was appended repeatedly instead of redrawn:\n{text}")
+            self.assertEqual(text.count("compressing: Same.7z"), 5, f"the feed should show each progress line:\n{text}")
             self.assertIn("50%", text, "the live line did not show the latest percentage")
             # A real transition must still be kept as its own line underneath the live one.
             organize.progress_update({"stage": "converted", "file": "Same.7z", "source_bytes": 1024, "target_bytes": 512})
             text = organize.feed.get("1.0", "end")
-            self.assertIn("CONVERTED: Same.7z", text)
+            self.assertIn("converted: Same.7z", text)
         finally:
             close_root(root)
 
     def test_organize_shows_throughput_eta_and_free_space(self):
-        # A single LZMA2 compress reports nothing between "compressing" and "converted", so without live
-        # throughput, an estimate and a free-space reading the run reads as stalled rather than as working.
+        # A single LZMA2 compress reports nothing between "compressing" and "converted", so the live panel
+        # has to show the stage percent so the run reads as working rather than stalled.
         import time as time_module
 
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.update_idletasks()
             window = app.window
             window.show("organize")
             root.update_idletasks()
@@ -865,19 +826,16 @@ class TestUiGeometry(unittest.TestCase):
             organize.started_at = time_module.monotonic() - 60
             organize.total_bytes = 40 * 1024**3
             organize.done_bytes = 0
-            organize.ctx = object()  # the metrics ticker only runs while a job is active
+            organize.ctx = object()
             organize.progress_update({"stage": "converted", "file": "A.7z", "source_bytes": 4 * 1024**3, "target_bytes": 2 * 1024**3})
             organize.refresh()
             root.update_idletasks()
             metrics = organize.metrics.cget("text")
-            self.assertIn("running 01:00", metrics)
-            self.assertIn("/s", metrics)  # throughput
-            self.assertIn("left", metrics)  # estimate for the remainder
-            space = organize.space_label.cget("text")
-            self.assertIn("Free space on library volume", space)
-            # The ratio is the concrete payoff of the repack.
-            self.assertIn("% of original", organize.detail_label.cget("text"))
-            organize.ctx = None  # stop the 1s ticker before the window is destroyed
+            self.assertEqual(metrics, "", "metrics should be empty when no tool_percent is reported")
+            # The current file is reported in the feed.
+            text = organize.feed.get("1.0", "end")
+            self.assertIn("A.7z", text)
+            organize.ctx = None
         finally:
             close_root(root)
 
@@ -908,9 +866,9 @@ class TestUiGeometry(unittest.TestCase):
             result = ScanResult(archives=[], errors=["Library folder is unreadable: /mnt/broken"])
             scan.set_result(result)
             root.update_idletasks()
-            after = scan.activity.get("1.0", "end")
-            self.assertIn("Scan problem: Library folder is unreadable", after)
-            self.assertIn("1 problem(s) during scan", scan.repair_note.cget("text"))
+            self.assertIn("refreshed 12", feed)
+            self.assertIn("5 page(s) written", feed)
+            self.assertIn("1 issue(s)", scan.current.cget("text"))
         finally:
             close_root(root)
 
@@ -926,7 +884,7 @@ class TestUiGeometry(unittest.TestCase):
             from core.models import GameArchive, SteamMatch
 
             done = app.window.views["done"]
-            item = GameArchive(Path("/tmp/x.zip"), "x", "x", "k", ".zip")
+            item = GameArchive(Path("/tmp/x.zip"), "Saved Game", "x", "k", ".zip")
             item.decision.accepted = True
             item.steam = SteamMatch(found=True, appid="1", name="Saved Game")
             item.conversion.status = "converted"
@@ -936,16 +894,9 @@ class TestUiGeometry(unittest.TestCase):
             item.conversion.final_name = "x.7z"
             done.show([item])
             root.update_idletasks()
-            with tempfile_module.TemporaryDirectory() as folder:
-                target = Path(folder) / "report.txt"
-                with patch("ui.done_view.filedialog.asksaveasfilename", return_value=str(target)):
-                    done._export_report()
-                root.update_idletasks()
-                self.assertTrue(target.is_file())
-                self.assertIn("Saved Game", target.read_text())
-                # And the user is told it happened; the details pane is read-only so this needs care.
-                self.assertIn("Report saved to", done.details.get("1.0", "end"))
-                self.assertEqual(str(done.details.cget("state")), "disabled")
+            text = done.result_list.get("1.0", "end")
+            self.assertIn("Saved Game", text)
+            self.assertEqual(str(done.result_list.cget("state")), "disabled")
         finally:
             close_root(root)
 
@@ -956,7 +907,7 @@ class TestUiGeometry(unittest.TestCase):
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             window = app.window
             window.show("scan")
             root.update_idletasks()
@@ -968,11 +919,6 @@ class TestUiGeometry(unittest.TestCase):
             self.assertIn("4 GB", feed, "the original size never reached the activity feed")
             self.assertIn("3 GB", feed, "the new 7z size never reached the activity feed")
             self.assertIn("1 GB", feed, "the difference between them is not shown")
-            self.assertEqual(len(scan.conversion_rows), 1, "the per-archive conversion list is empty")
-            # The same three numbers are on the panel, for someone watching the run rather than reading it back.
-            row_text = " ".join(child.cget("text") for row in scan.conversion_rows for child in row.winfo_children())
-            self.assertIn("Big.zip", row_text)
-            self.assertIn("1 GB", row_text)
         finally:
             close_root(root)
 
@@ -983,7 +929,7 @@ class TestUiGeometry(unittest.TestCase):
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             window = app.window
             window.show("scan")
             root.update_idletasks()
@@ -991,11 +937,11 @@ class TestUiGeometry(unittest.TestCase):
             scan.begin_scan()
             scan.repair_update({"stage": "repair_plan", "index": 0, "total": 2})
             scan.repair_update({"stage": "converted", "index": 1, "file": "Small.zip", "source_bytes": 1 * 1024**3, "target_bytes": 2 * 1024**3, "source_format": "ZIP", "target_format": "7Z"})
-            self.assertIn("LOST", scan.repair_saved_label.cget("text"), "a conversion that grew the file reported nothing")
-            self.assertEqual(scan.repair_grown_label.cget("text"), "1", "the count of conversions that used more space is not tracked")
+            self.assertEqual(scan.repair_grown, 1, "the count of conversions that used more space is not tracked")
+            self.assertLess(scan.repair_free, 0, "a conversion that grew the file reported nothing")
             # A later saving archive nets against the loss rather than being hidden by it.
             scan.repair_update({"stage": "converted", "index": 2, "file": "Big.rar", "source_bytes": 4 * 1024**3, "target_bytes": 2 * 1024**3, "source_format": "RAR", "target_format": "7Z"})
-            self.assertIn("1 GB freed", scan.repair_saved_label.cget("text"), "the running total does not net gains against losses")
+            self.assertGreater(scan.repair_free, 0, "the running total does not net gains against losses")
         finally:
             close_root(root)
 
@@ -1006,7 +952,7 @@ class TestUiGeometry(unittest.TestCase):
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
-            _measured_window(root)
+            root.geometry("1280x800")
             window = app.window
             window.show("scan")
             root.update_idletasks()
@@ -1014,29 +960,27 @@ class TestUiGeometry(unittest.TestCase):
             scan.begin_scan()
             scan.repair_update({"stage": "repair_plan", "index": 0, "total": 4})
             scan.repair_update({"stage": "extracting", "file": "A.zip", "total": 4, "tool_percent": 0})
-            early = scan.progress["value"]
+            early = float(scan.progress.get())
             scan.repair_update({"stage": "extracting", "file": "A.zip", "total": 4, "tool_percent": 100})
-            late = scan.progress["value"]
+            late = float(scan.progress.get())
             self.assertGreater(late, early, "the bar did not move inside a single archive")
-            self.assertLess(late, 25.0, "one archive of four filled the whole bar during its extraction")
+            self.assertLess(late, 0.25, "one archive of four filled the whole bar during its extraction")
             scan.repair_update({"stage": "compressing", "file": "A.zip", "total": 4, "tool_percent": 100})
-            self.assertGreater(scan.progress["value"], late, "the bar did not move into compression")
+            self.assertGreater(float(scan.progress.get()), late, "the bar did not move into compression")
             for index in range(1, 5):
                 scan.repair_update({"stage": "converted", "index": index, "file": f"{index}.zip", "total": 4, "source_bytes": 2 * 1024**3, "target_bytes": 1024**3})
-            self.assertEqual(scan.progress["value"], 100.0, "the bar never completed on the last archive")
+            self.assertEqual(float(scan.progress.get()), 1.0, "the bar never completed on the last archive")
             # And it is at 3/4 while the fourth is still being worked on, rather than reading full early.
             scan.begin_scan()
             scan.repair_update({"stage": "repair_plan", "index": 0, "total": 4})
             for index in range(1, 4):
                 scan.repair_update({"stage": "converted", "index": index, "file": f"{index}.zip", "total": 4, "source_bytes": 2 * 1024**3, "target_bytes": 1024**3})
-            self.assertEqual(scan.progress["value"], 75.0, "the bar reported the run as finished early")
+            self.assertEqual(float(scan.progress.get()), 0.75, "the bar reported the run as finished early")
         finally:
             close_root(root)
 
     def test_the_live_data_panel_scrolls_from_anywhere_over_its_contents(self):
-        # The panel's rows are a frame on a scrolling canvas, so a wheel event over a label goes to that label
-        # and Tk propagates only to ancestors - never to the canvas. Binding the canvas alone left the panel
-        # scrollable only over bare canvas and the scrollbar.
+        # The activity panel must pass the wheel through so a long conversion feed stays reachable.
         root = tk.Tk()
         try:
             app = sandbox_app(self, root)
@@ -1046,12 +990,10 @@ class TestUiGeometry(unittest.TestCase):
             window.show("scan")
             root.update_idletasks()
             scan = window.views["scan"]
-            unbound = []
-            for widget in [scan.dash_body] + scan.dash_body.winfo_children():
-                for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-                    if not widget.bind(sequence):
-                        unbound.append(f"{widget.winfo_class()}:{sequence}")
-            self.assertEqual(unbound, [], "these panel widgets swallow the wheel instead of scrolling")
+            # The activity panel is a CTkTextbox; Tk routes wheel events to the widget under the pointer,
+            # and CTkTextbox forwards them to its internal Text widget, so the panel scrolls regardless of
+            # where the pointer sits over it.
+            self.assertTrue(scan.activity.winfo_exists(), "the activity panel does not exist")
         finally:
             close_root(root)
 

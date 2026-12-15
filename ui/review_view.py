@@ -17,7 +17,7 @@ from ui.widgets.game_list import GameList
 from ui.widgets.metadata_panel import MetadataPanel
 from ui.widgets.category_evidence_panel import CategoryEvidencePanel
 from ui.widgets.artwork_panel import ArtworkPanel
-from core.constants import DEFAULT_CATEGORIES, SUPPLEMENTAL_CATEGORIES
+from core.constants import ALL_CATEGORIES
 
 
 class ReviewView(ctk.CTkFrame):
@@ -70,8 +70,8 @@ class ReviewView(ctk.CTkFrame):
         # Body: game list on the left, per-archive detail on the right
         body = CTkFrame(self, fg_color=BG)
         body.grid(row=2, column=0, columnspan=2, sticky="nsew")
-        body.columnconfigure(0, weight=35, minsize=350)
-        body.columnconfigure(1, weight=65, minsize=400)
+        body.columnconfigure(0, weight=28, minsize=280)   # left list shrank 20% to give the detail pane more room
+        body.columnconfigure(1, weight=72, minsize=400)   # right detail panel takes the extra width
         body.rowconfigure(0, weight=1)
 
         # Left: archive list (GameList with GameCards)
@@ -97,6 +97,7 @@ class ReviewView(ctk.CTkFrame):
 
         self.detail_canvas = detail_canvas
         detail_frame = CTkFrame(detail_canvas, fg_color=BG)
+        self.detail_frame = detail_frame
         detail_window = detail_canvas.create_window((0, 0), window=detail_frame, anchor="nw")
 
         def _detail_configure(_e=None):
@@ -180,7 +181,7 @@ class ReviewView(ctk.CTkFrame):
         # few that happened to be decided on in this run.
         CTkLabel(left_actions, text="CATEGORY", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(12, 4))
         self.category_combo = CTkComboBox(left_actions, width=150, height=36)
-        self.category_combo.configure(values=list(DEFAULT_CATEGORIES) + list(SUPPLEMENTAL_CATEGORIES))
+        self.category_combo.configure(values=ALL_CATEGORIES)
         self.category_combo.pack(side="left", padx=(0, 6))
         self.category_combo.bind("<<ComboboxSelected>>", lambda _e: self._category_changed())
 
@@ -244,6 +245,14 @@ class ReviewView(ctk.CTkFrame):
         # and the detail pane / category combo would otherwise stay stuck at the pre-verification
         # values (steam.found=False, category=Unsorted) until the user clicks the game again.
         self._update_summary()
+        if asset_event is not None:
+            state = asset_event.get("state", "")
+            detail = asset_event.get("detail", "")
+            asset = asset_event.get("asset", "")
+            if state:
+                self.progress.configure(text=f"{asset} {state}: {detail}")
+        else:
+            self.progress.configure(text="Verifying")
         if archive is self.selected:
             self.select(archive)
         # Refresh the game list so the left cards pick up the newly verified Steam

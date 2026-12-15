@@ -1,6 +1,4 @@
-import sys
-
-with open('tools/capture_screens.py', 'r') as f:
+with open('tools/capture_screens.py') as f:
     content = f.read()
 
 # Find and replace the broken _capture_extract_progress function

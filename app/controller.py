@@ -63,7 +63,7 @@ class AppController:
             return self._appid_to_identity_keys
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            for identity_key, match in data.items():
+            for _steam_identity_key, match in data.items():
                 if isinstance(match, dict) and match.get("found") and match.get("appid"):
                     appid = str(match["appid"])
                     self._appid_to_identity_keys.setdefault(appid, []).append(identity_key)

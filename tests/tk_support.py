@@ -112,7 +112,6 @@ def close_root(root):
         try:
             pending = root.tk.call("after", "info")
             if pending:
-                # after info can return a tuple/list of pending ids
                 for p in list(pending):
                     try:
                         root.after_cancel(p)
@@ -120,7 +119,6 @@ def close_root(root):
                         pass
         except Exception:
             pass
-        # Also try to cancel common widget-level jobs if they exist
         try:
             for attr in ("_after_jobs", "_jobs"):
                 jobs = getattr(root, attr, None)
@@ -137,14 +135,11 @@ def close_root(root):
         except Exception:
             pass
     except Exception:
-        # A root that is already gone has nothing pending to cancel.
         pass
     try:
-        root.withdraw()
+        root.destroy()
     except Exception:
         pass
-    # Release any active grab so a later test's Toplevel can grab_set() without
-    # "another application has grab". Grabs live on Toplevel windows, not just the root.
     try:
         root.grab_release()
     except Exception:

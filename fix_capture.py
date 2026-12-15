@@ -1,6 +1,4 @@
-import re
-
-with open('tools/capture_screens.py', 'r') as f:
+with open('tools/capture_screens.py') as f:
     content = f.read()
 
 old_pattern = '''        dialog.grab_release()

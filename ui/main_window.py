@@ -13,6 +13,7 @@ import time
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from .custom_theme import CTk, CTkToplevel, CTkFrame, CTkLabel, CTkButton, CTkTextbox, CTkScrollbar, Theme, panel, tooltip
+from .design_mode import design_mode
 from .theme import ACCENT, ACCENT_HI, ACCENT_HOVER, BG, MUTED, PANEL, PANEL2, PANEL3, TEXT
 from core.constants import APP_NAME
 from debug.diagnostics import Diagnostics
@@ -54,6 +55,7 @@ class MainWindow:
         root.title(APP_NAME)
         root.minsize(1100, 680)
         root.report_callback_exception = self._callback_error
+        root.bind("<F12>", lambda e: self._toggle_design_mode())
         Theme(root)
         self._maximize()
         self.bus.subscribe("operation_failed", self._operation_failed)
@@ -122,23 +124,23 @@ class MainWindow:
         outer.pack(fill="both", expand=True, padx=14, pady=8)
         outer.columnconfigure(0, weight=1)
         outer.rowconfigure(2, weight=1)
-        head = CTkFrame(outer, fg_color=BG)
-        head.grid(row=0, column=0, sticky="ew")
-        CTkLabel(head, text=APP_NAME.upper(), fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(0, 12))
-        nav = panel(outer)
-        nav.grid(row=1, column=0, sticky="ew", pady=(4, 6))
+        self.head = CTkFrame(outer, fg_color=BG)
+        self.head.grid(row=0, column=0, sticky="ew")
+        CTkLabel(self.head, text=APP_NAME.upper(), fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(0, 12))
+        self.nav = panel(outer)
+        self.nav.grid(row=1, column=0, sticky="ew", pady=(4, 6))
         self.nav_buttons = {}
         for key, label in [("scan", "SCAN"), ("review", "REVIEW"), ("organize", "ORGANIZE"), ("artwork", "ARTWORK"), ("done", "DONE")]:
             # Navigation tabs - clickable, keyboard accessible, with clear active state.
             # Numbering removed: workflow is non-linear (users jump back to Scan from Review, etc.)
-            b = CTkButton(nav, text=label, fg_color=PANEL2, text_color=MUTED, hover_color=PANEL3,
+            b = CTkButton(self.nav, text=label, fg_color=PANEL2, text_color=MUTED, hover_color=PANEL3,
                 font=("TkDefaultFont", 11, "bold"), height=36, cursor="hand2")
             b.pack(side="left", padx=(24, 2), pady=4)
             b.configure(command=lambda k=key: self._nav(k))
             b.bind("<Return>", lambda e, k=key: self._nav(k))
             b.bind("<KP_Enter>", lambda e, k=key: self._nav(k))
             self.nav_buttons[key] = b
-        self.nav_summary = CTkLabel(nav, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold"), anchor="e")
+        self.nav_summary = CTkLabel(self.nav, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold"), anchor="e")
         self.nav_summary.pack(side="right", padx=14)
         self.body = CTkFrame(outer, fg_color=BG)
         self.body.grid(row=2, column=0, sticky="nsew")
@@ -170,29 +172,48 @@ class MainWindow:
         self.views["done"] = DoneView(self.body, lambda: self.show("scan"), self.undo_last,
             self.open_library, self.state, rollback=self.controller.services.rollback,
             config=self.config, on_scan_artwork=self.scan_new_artwork)
-        foot = CTkFrame(outer, fg_color=BG)
-        foot.grid(row=3, column=0, sticky="ew", pady=(4, 0))
-        self.status = CTkLabel(foot, text="Ready — configure options and scan your Games directory.", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11), anchor="w")
+        self.foot = CTkFrame(outer, fg_color=BG)
+        self.foot.grid(row=3, column=0, sticky="ew", pady=(4, 0))
+        self.status = CTkLabel(self.foot, text="Ready — configure options and scan your Games directory.", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11), anchor="w")
         self.status.pack(side="left", fill="x", expand=True)
-        self.setup_btn = CTkButton(foot, text="Setup", command=self.open_setup, fg_color=PANEL2, text_color=TEXT,
+        self.setup_btn = CTkButton(self.foot, text="Setup", command=self.open_setup, fg_color=PANEL2, text_color=TEXT,
             font=("TkDefaultFont", 11), hover_color=PANEL3, height=38, width=130)
         self.setup_btn.pack(side="right", padx=(0, 10))
         tooltip(self.setup_btn, "Set up game library, app folder, and extract folder")
         self._pulse_setup_btn()
-        self.regen_btn = CTkButton(foot, text="Regenerate HTML", command=self.regenerate_html, fg_color=PANEL2, text_color=TEXT,
+        self.regen_btn = CTkButton(self.foot, text="Regenerate HTML", command=self.regenerate_html, fg_color=PANEL2, text_color=TEXT,
             font=("TkDefaultFont", 11), hover_color=PANEL3, height=38)
         self.regen_btn.pack(side="right", padx=(6, 0))
         tooltip(self.regen_btn, "Rewrite Game Library.html from the current library without scanning")
-        health_btn = CTkButton(foot, text="System Health", command=self.health, fg_color=PANEL2, text_color=TEXT,
+        self.health_btn = CTkButton(self.foot, text="System Health", command=self.health, fg_color=PANEL2, text_color=TEXT,
             font=("TkDefaultFont", 11), hover_color=PANEL3, height=38)
-        health_btn.pack(side="right", padx=(6, 0))
-        tooltip(health_btn, "Check configuration and environment")
-        diag_btn = CTkButton(foot, text="Diagnostics", command=self.diagnostics, fg_color=PANEL2, text_color=TEXT,
+        self.health_btn.pack(side="right", padx=(6, 0))
+        tooltip(self.health_btn, "Check configuration and environment")
+        self.diag_btn = CTkButton(self.foot, text="Diagnostics", command=self.diagnostics, fg_color=PANEL2, text_color=TEXT,
             font=("TkDefaultFont", 11), hover_color=PANEL3, height=38)
-        diag_btn.pack(side="right", padx=(6, 0))
-        tooltip(diag_btn, "Full diagnostic report for troubleshooting")
-        self.runtime = CTkLabel(foot, text="READY", fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold"), anchor="w")
+        self.diag_btn.pack(side="right", padx=(6, 0))
+        tooltip(self.diag_btn, "Full diagnostic report for troubleshooting")
+        self.design_btn = CTkButton(self.foot, text="DESIGN", command=self._toggle_design_mode, fg_color=PANEL2, text_color=TEXT,
+            font=("TkDefaultFont", 11, "bold"), hover_color=PANEL3, height=38, width=110)
+        self.design_btn.pack(side="right", padx=(6, 0))
+        tooltip(self.design_btn, "Drag-and-drop design mode (F12 to toggle). Move and resize widgets, then exit to save.")
+        self.runtime = CTkLabel(self.foot, text="READY", fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold"), anchor="w")
         self.runtime.pack(side="right", padx=(0, 10))
+        # Register main-window widgets for design mode and apply any saved layout.
+        design_mode.register(self.head, "head", screen="main")
+        design_mode.register(self.nav, "nav", screen="main")
+        for key, b in self.nav_buttons.items():
+            design_mode.register(b, f"nav_{key}", screen="main")
+        design_mode.register(self.nav_summary, "nav_summary", screen="main")
+        design_mode.register(self.body, "body", screen="main", resizable=True)
+        design_mode.register(self.foot, "foot", screen="main")
+        design_mode.register(self.status, "status", screen="main")
+        design_mode.register(self.setup_btn, "setup_btn", screen="main")
+        design_mode.register(self.regen_btn, "regen_btn", screen="main")
+        design_mode.register(self.health_btn, "health_btn", screen="main")
+        design_mode.register(self.diag_btn, "diag_btn", screen="main")
+        design_mode.register(self.runtime, "runtime", screen="main")
+        design_mode.load_layout(self.config)
         self.show("scan")
 
     def _pulse_setup_btn(self):
@@ -243,6 +264,31 @@ class MainWindow:
             except tk.TclError:
                 pass
             self._pulse_id = None
+
+    def _toggle_design_mode(self):
+        """Toggle design mode on/off. F12 is also bound to this."""
+        if design_mode._active:
+            self._exit_design_mode()
+        else:
+            self._enter_design_mode()
+
+    def _enter_design_mode(self):
+        """Enter design mode: widgets become draggable/resizable."""
+        design_mode.enter_design_mode(self.root)
+        self._update_design_btn()
+
+    def _exit_design_mode(self):
+        """Exit design mode: save positions and lock the layout."""
+        design_mode.save_layout(self.config)
+        design_mode.exit_design_mode()
+        self._update_design_btn()
+
+    def _update_design_btn(self):
+        """Reflect design-mode state on the DESIGN button."""
+        if design_mode._active:
+            self.design_btn.configure(text="DESIGN ON", fg_color="#00ff00", text_color="black")
+        else:
+            self.design_btn.configure(text="DESIGN", fg_color=PANEL2, text_color=TEXT)
 
     def open_setup(self):
         """Open the three-folder wizard from the app's own toolbar.
