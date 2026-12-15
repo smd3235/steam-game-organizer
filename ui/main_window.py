@@ -221,8 +221,10 @@ class MainWindow:
         # etc. can be individually selected and dragged in design mode.
         # Frames/containers are intentionally NOT registered because moving
         # a container would detach and destroy the view's nested layout.
+        reg_count = 0
         for key, view in self.views.items():
-            design_mode.register_tree(view, screen=key)
+            reg_count += design_mode.register_tree(view, screen=key)
+        self.logger.info("UI", f"DESIGN_REGISTERED_COUNT count=[{reg_count}] screens=[{', '.join(self.views.keys())}]")
         self.show("scan")
 
     def _pulse_setup_btn(self):

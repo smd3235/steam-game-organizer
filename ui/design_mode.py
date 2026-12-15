@@ -183,9 +183,10 @@ class DesignModeManager:
         self._root = None
 
     def set_command_state(self, enabled: bool) -> None:
-        """Enable or disable commands for all registered CTkButtons.
+        """Enable or disable commands for all registered command widgets
+        (CTkButton, CTkRadioButton, CTkCheckBox).
 
-        While in design mode, button commands are replaced with a no-op so
+        While in design mode, widget commands are replaced with a no-op so
         clicking only selects the widget instead of triggering its action.
         On exit, original commands are restored."""
         log.info("DESIGN_COMMANDS enabled=[%s]", enabled)
@@ -196,7 +197,7 @@ class DesignModeManager:
                 cls = type(widget).__name__
             except tk.TclError:
                 continue
-            if cls != "CTkButton":
+            if cls not in ("CTkButton", "CTkRadioButton", "CTkCheckBox"):
                 continue
             count += 1
             try:
@@ -205,7 +206,7 @@ class DesignModeManager:
                     if cmd is not None:
                         try:
                             widget.configure(command=cmd)
-                            log.info("DESIGN_COMMAND_RESTORE name=[%s]", _name)
+                            log.info("DESIGN_COMMAND_RESTORE name=[%s] cls=[%s]", _name, cls)
                         except (tk.TclError, ValueError):
                             pass
                 else:
@@ -215,12 +216,12 @@ class DesignModeManager:
                         self._orig_commands[widget] = None
                     try:
                         widget.configure(command=lambda: None)
-                        log.info("DESIGN_COMMAND_SUPPRESS name=[%s]", _name)
+                        log.info("DESIGN_COMMAND_SUPPRESS name=[%s] cls=[%s]", _name, cls)
                     except (tk.TclError, ValueError):
                         pass
             except (tk.TclError, ValueError):
                 pass
-        log.info("DESIGN_COMMANDS buttons=[%s] enabled=[%s]", count, enabled)
+        log.info("DESIGN_COMMANDS widgets=[%s] enabled=[%s]", count, enabled)
 
     def save_layout(self, config: AppConfig) -> None:
         """Save current widget positions to config.settings["ui_layout"]."""
@@ -338,7 +339,10 @@ class DesignModeManager:
                         widget.focus_set()
                     except tk.TclError:
                         pass
-                    self.select_widget(widget, name)
+                    try:
+                        self.select_widget(widget, name)
+                    except Exception as e:
+                        log.error("DESIGN_SELECT_FAILED name=[%s] error=[%s]", name, e)
                     # Initialize drag data with current mouse position.
                     try:
                         self._drag_data[widget] = {
@@ -380,12 +384,18 @@ class DesignModeManager:
             self._deselect(self._selected)
         # Select the new widget.
         self._selected = name
-        self._select_widget(widget, name)
+        try:
+            self._select_widget(widget, name)
+        except Exception as e:
+            log.error("DESIGN_SELECT_FAILED name=[%s] error=[%s]", name, e)
+            self._selected = None
+            return
         log.info("DESIGN_SELECT screen=[%s] name=[%s]", self._widgets[name]["screen"], name)
 
     def _select_widget(self, widget, name: str) -> None:
-        """Highlight widget in green, switch to place(), enable drag/resize."""
-        # Capture geometry before switching.
+        """Highlight widget in green, capture geometry for later place() switch.
+        Does NOT switch to place() yet - that happens on first drag motion,
+        so clicking alone never disturbs the layout."""
         try:
             info = self._widgets[name]
             info["_saved_x"] = widget.winfo_x()
@@ -394,8 +404,8 @@ class DesignModeManager:
             info["_saved_h"] = widget.winfo_height()
         except tk.TclError:
             pass
-
-        self._switch_to_place(widget)
+        # Mark as not-yet-placed; _drag_motion will switch to place() on first drag.
+        self._placed.discard(widget)
 
         # Add green border. Some widgets (e.g. CTkScrollbar) don't support it.
         try:
@@ -510,6 +520,11 @@ class DesignModeManager:
         dy = event.y_root - data["start_y"]
         if abs(dx) < _DRAG_THRESHOLD and abs(dy) < _DRAG_THRESHOLD:
             return
+        # Switch to place() on first drag motion - clicking alone never
+        # disturbs the layout, only dragging does.
+        if widget not in self._placed:
+            self._switch_to_place(widget)
+            log.info("DESIGN_PLACE_ON_DRAG name=[%s] switched to place()", self._selected)
         log.info("DESIGN_DRAG_MOTION name=[%s] dx=[%s] dy=[%s]", self._selected, dx, dy)
         try:
             widget.place(x=data["widget_x"] + dx, y=data["widget_y"] + dy)
