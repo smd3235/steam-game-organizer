@@ -133,13 +133,14 @@ class DesignModeManager:
         self._selected = None
         self._placed = set()
 
-        # Root-level click binding - more reliable than per-widget bindings
-        # on CustomTkinter widgets, which swallow their own events.
-        root.bind("<Button-1>", self._on_root_click, add="+")
-        # Root-level drag/resize motion bindings - set up once on enter,
+        # Root-level click binding via bind_all - catches clicks on ALL widgets,
+        # including CustomTkinter widgets that swallow their own events.
+        root.bind_all("<Button-1>", self._on_root_click, add="+")
+        log.info("DESIGN_BINDINGS_SETUP root=[%s]", str(root))
+        # Root-level drag/resize motion bindings via bind_all - set up once on enter,
         # removed on exit. We dispatch to the selected widget inside handlers.
-        root.bind("<B1-Motion>", self._drag_motion, add="+")
-        root.bind("<ButtonRelease-1>", self._drag_end, add="+")
+        root.bind_all("<B1-Motion>", self._drag_motion, add="+")
+        root.bind_all("<ButtonRelease-1>", self._drag_end, add="+")
 
         log.info("DESIGN_MODE_ENTER widgets=[%s]", ", ".join(sorted(self._widgets.keys())))
         for name, info in self._widgets.items():
@@ -159,16 +160,16 @@ class DesignModeManager:
         log.info("DESIGN_MODE_EXIT registered=[%s] placed=[%s] selected=[%s]", len(self._widgets), len(self._placed), self._selected or "none")
         # Remove root-level click binding.
         try:
-            self._root.unbind("<Button-1>")
+            self._root.unbind_all("<Button-1>")
         except tk.TclError:
             pass
         # Remove root-level drag/resize bindings.
         try:
-            self._root.unbind("<B1-Motion>")
+            self._root.unbind_all("<B1-Motion>")
         except tk.TclError:
             pass
         try:
-            self._root.unbind("<ButtonRelease-1>")
+            self._root.unbind_all("<ButtonRelease-1>")
         except tk.TclError:
             pass
         # Restore all button commands first.
@@ -311,6 +312,7 @@ class DesignModeManager:
         their own events."""
         if not self._active:
             return None
+        log.info("DESIGN_CLICK_ROOT x=[%s] y=[%s]", event.x_root, event.y_root)
         try:
             widget = self._root.winfo_containing(event.x_root, event.y_root)
         except tk.TclError:
