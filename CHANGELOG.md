@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-15 — fix: category dropdown shows DEFAULT + SUPPLEMENTAL categories
+- `ui/review_view.py`: category combo now lists both `DEFAULT_CATEGORIES` (11) and `SUPPLEMENTAL_CATEGORIES` (36) — 47 total — instead of only the 11 defaults. Imported `SUPPLEMENTAL_CATEGORIES` from `core.constants` and concatenated the two lists in `configure(values=...)`.
+
+### 2026-12-15 — fix: category dropdown shows all DEFAULT_CATEGORIES
+- `ui/review_view.py`: category combo now explicitly calls `configure(values=list(DEFAULT_CATEGORIES))` so all 11 categories appear in the dropdown, not just the few already decided on in the current run.
+
 ### 2026-12-14 — fix: Extract button on catalog HTML does nothing
 - `core/handle_uri.py`: handling a `steamgameorganizer://extract` link crashed with `AttributeError: 'BatchExtractWindow' object has no attribute '_show_scanning'` because `run_batch_window()` was called with `scanning=True` (which calls the missing method) and the plan was built on a background thread with `window.set_plan()` (also missing). Builds the plan synchronously and passes `scanning=False` so `start()` renders the row and starts extraction immediately. Removed the now-unused `threading` import.
 

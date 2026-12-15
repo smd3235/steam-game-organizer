@@ -17,7 +17,7 @@ from ui.widgets.game_list import GameList
 from ui.widgets.metadata_panel import MetadataPanel
 from ui.widgets.category_evidence_panel import CategoryEvidencePanel
 from ui.widgets.artwork_panel import ArtworkPanel
-from core.constants import DEFAULT_CATEGORIES
+from core.constants import DEFAULT_CATEGORIES, SUPPLEMENTAL_CATEGORIES
 
 
 class ReviewView(ctk.CTkFrame):
@@ -180,7 +180,7 @@ class ReviewView(ctk.CTkFrame):
         # few that happened to be decided on in this run.
         CTkLabel(left_actions, text="CATEGORY", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(12, 4))
         self.category_combo = CTkComboBox(left_actions, width=150, height=36)
-        self.category_combo.configure(values=list(DEFAULT_CATEGORIES))
+        self.category_combo.configure(values=list(DEFAULT_CATEGORIES) + list(SUPPLEMENTAL_CATEGORIES))
         self.category_combo.pack(side="left", padx=(0, 6))
         self.category_combo.bind("<<ComboboxSelected>>", lambda _e: self._category_changed())
 
