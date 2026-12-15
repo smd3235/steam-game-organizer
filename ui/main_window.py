@@ -297,7 +297,7 @@ class MainWindow:
     def _update_design_btn(self):
         """Reflect design-mode state on the DESIGN button."""
         if design_mode._active:
-            self.design_btn.configure(text="DESIGN ON", fg_color="#00ff00", text_color="black")
+            self.design_btn.configure(text="DESIGN ON", fg_color="#ff8800", text_color="black")
         else:
             self.design_btn.configure(text="DESIGN", fg_color=PANEL2, text_color=TEXT)
 

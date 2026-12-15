@@ -135,7 +135,11 @@ class DesignModeManager:
         log.info("DESIGN_MODE_ENTER widgets=[%s]", ", ".join(sorted(self._widgets.keys())))
         for name, info in self._widgets.items():
             widget = info["widget"]
-            self._add_design_styling(widget, name)
+            try:
+                self._add_design_styling(widget, name)
+            except Exception as e:
+                log.warning("DESIGN_STYLE_FAILED name=[%s] error=[%s]", name, e)
+                continue
 
     def exit_design_mode(self) -> None:
         """Exit design mode: clear selection, remove styling/bindings.
@@ -161,6 +165,8 @@ class DesignModeManager:
         While in design mode, button commands are replaced with a no-op so
         clicking only selects the widget instead of triggering its action.
         On exit, original commands are restored."""
+        log.info("DESIGN_COMMANDS enabled=[%s]", enabled)
+        count = 0
         for _name, info in self._widgets.items():
             widget = info["widget"]
             try:
@@ -169,25 +175,27 @@ class DesignModeManager:
                 continue
             if cls != "CTkButton":
                 continue
+            count += 1
             try:
                 if enabled:
                     cmd = self._orig_commands.pop(widget, None)
                     if cmd is not None:
                         try:
                             widget.configure(command=cmd)
-                        except tk.TclError:
+                        except (tk.TclError, ValueError):
                             pass
                 else:
                     try:
                         self._orig_commands[widget] = widget.cget("command")
-                    except tk.TclError:
+                    except (tk.TclError, ValueError):
                         self._orig_commands[widget] = None
                     try:
                         widget.configure(command=lambda: None)
-                    except tk.TclError:
+                    except (tk.TclError, ValueError):
                         pass
-            except tk.TclError:
+            except (tk.TclError, ValueError):
                 pass
+        log.info("DESIGN_COMMANDS buttons=[%s] enabled=[%s]", count, enabled)
 
     def save_layout(self, config: AppConfig) -> None:
         """Save current widget positions to config.settings["ui_layout"]."""
