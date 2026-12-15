@@ -276,6 +276,7 @@ class MainWindow:
 
     def _toggle_design_mode(self):
         """Toggle design mode on/off. F12 is also bound to this."""
+        self.logger.debug("UI", f"TOGGLE_DESIGN_MODE active=[{design_mode._active}]")
         if design_mode._active:
             self._exit_design_mode()
         else:
@@ -284,12 +285,14 @@ class MainWindow:
     def _enter_design_mode(self):
         """Enter design mode: add click bindings to all registered widgets.
         Nothing moves until the user clicks a widget to select it."""
+        self.logger.debug("UI", "ENTER_DESIGN_MODE")
         design_mode.enter_design_mode(self.root, self.config)
         design_mode.set_command_state(enabled=False)
         self._update_design_btn()
 
     def _exit_design_mode(self):
         """Exit design mode: save positions and lock the layout."""
+        self.logger.debug("UI", "EXIT_DESIGN_MODE")
         design_mode.exit_design_mode()
         design_mode.set_command_state(enabled=True)
         self._update_design_btn()

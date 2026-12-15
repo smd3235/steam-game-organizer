@@ -287,7 +287,9 @@ class DesignModeManager:
     def _on_press(self, event, widget, name: str) -> str | None:
         """Handle press on a registered widget in design mode: select it."""
         if not self._active:
+            log.warning("DESIGN_CLICK_IGNORED name=[%s] active=False", name)
             return None
+        log.info("DESIGN_CLICK screen=[%s] name=[%s]", self._widgets[name]["screen"], name)
         # Select the widget (highlights, switches to place(), enables drag).
         event.widget.focus_set()
         self.select_widget(widget, name)
@@ -431,21 +433,20 @@ class DesignModeManager:
                 pass
         try:
             widget.place(x=x, y=y)
-        except tk.TclError:
+        except tk.TclError as e:
+            log.warning("DESIGN_PLACE_FAILED name=[%s] error=[%s]", name, e)
             pass
         self._placed.add(widget)
+        log.info(
+            "DESIGN_PLACE name=[%s] screen=[%s] x=[%s] y=[%s] w=[%s] h=[%s]",
+            name, self._widgets[name]["screen"], x, y, w, h,
+        )
 
     # ------------------------------------------------------------ drag handlers
 
     def _drag_motion(self, event) -> None:
         if not self._active or self._selected is None:
             return
-        # 2026-12-15: Resize and drag use the same root motion event; ignore
-        # drag movement while the selected frame is being resized.
-        if self._selected:
-            selected = self._widgets.get(self._selected)
-            if selected and selected["widget"] in self._resize_data:
-                return
         # Look up the selected widget.
         info = self._widgets.get(self._selected)
         if not info:
@@ -453,11 +454,13 @@ class DesignModeManager:
         widget = info["widget"]
         data = self._drag_data.get(widget)
         if not data:
+            log.warning("DESIGN_DRAG_NO_DATA name=[%s]", self._selected)
             return
         dx = event.x_root - data["start_x"]
         dy = event.y_root - data["start_y"]
         if abs(dx) < _DRAG_THRESHOLD and abs(dy) < _DRAG_THRESHOLD:
             return
+        log.info("DESIGN_DRAG_MOTION name=[%s] dx=[%s] dy=[%s]", self._selected, dx, dy)
         try:
             widget.place(x=data["widget_x"] + dx, y=data["widget_y"] + dy)
         except tk.TclError:
@@ -485,6 +488,7 @@ class DesignModeManager:
     def _resize_start(self, event, widget, name: str) -> None:
         if not self._active or self._selected != name:
             return
+        log.info("DESIGN_RESIZE_START name=[%s]", name)
         self._resize_data[widget] = {
             "start_x": event.x_root,
             "start_y": event.y_root,
@@ -504,11 +508,13 @@ class DesignModeManager:
             return
         data = self._resize_data.get(widget)
         if not data:
+            log.warning("DESIGN_RESIZE_NO_DATA name=[%s]", selected_name)
             return
         dx = event.x_root - data["start_x"]
         dy = event.y_root - data["start_y"]
         new_w = max(40, data["widget_w"] + dx)
         new_h = max(30, data["widget_h"] + dy)
+        log.info("DESIGN_RESIZE_MOTION name=[%s] dx=[%s] dy=[%s] w=[%s] h=[%s]", selected_name, dx, dy, new_w, new_h)
         try:
             widget.configure(width=new_w, height=new_h)
         except tk.TclError:
