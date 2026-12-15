@@ -283,7 +283,7 @@ class MainWindow:
     def _enter_design_mode(self):
         """Enter design mode: add click bindings to all registered widgets.
         Nothing moves until the user clicks a widget to select it."""
-        design_mode.enter_design_mode(self.root)
+        design_mode.enter_design_mode(self.root, self.config)
         self._set_design_command_state(enabled=False)
         self._update_design_btn()
 

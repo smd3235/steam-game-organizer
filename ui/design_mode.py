@@ -122,13 +122,14 @@ class DesignModeManager:
         _walk(parent)
         return count
 
-    def enter_design_mode(self, root) -> None:
+    def enter_design_mode(self, root, config=None) -> None:
         """Enter design mode: add click bindings to all registered widgets.
         Nothing moves until the user clicks a widget to select it."""
         if self._active:
             return
         self._active = True
         self._root = root
+        self._config = config
         self._selected = None
         self._placed = set()
 
@@ -146,7 +147,8 @@ class DesignModeManager:
         log.info("DESIGN_MODE_EXIT")
         self._root = None
         # Save the current layout before clearing.
-        self.save_layout()
+        if self._config is not None:
+            self.save_layout(self._config)
         # Deselect the currently selected widget.
         if self._selected:
             self._deselect(self._selected)
@@ -230,6 +232,7 @@ class DesignModeManager:
     def _add_design_styling(self, widget, name: str) -> None:
         """Add click bindings without moving the widget or adding a border.
         Border is only added when the widget is selected."""
+        # Some widgets (e.g. CTkScrollbar) don't support border_width.
         try:
             self._orig_borders[widget] = int(widget.cget("border_width") or 0)
         except tk.TclError:
@@ -257,7 +260,7 @@ class DesignModeManager:
 
         self._switch_to_place(widget)
 
-        # Add green border.
+        # Add green border. Some widgets (e.g. CTkScrollbar) don't support it.
         try:
             widget.configure(border_width=2, border_color=_DESIGN_BORDER)
         except tk.TclError:
