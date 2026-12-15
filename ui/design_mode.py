@@ -132,6 +132,14 @@ class DesignModeManager:
         self._selected = None
         self._placed = set()
 
+        # Root-level click binding - more reliable than per-widget bindings
+        # on CustomTkinter widgets, which swallow their own events.
+        root.bind("<Button-1>", self._on_root_click, add="+")
+        # Root-level drag/resize motion bindings - set up once on enter,
+        # removed on exit. We dispatch to the selected widget inside handlers.
+        root.bind("<B1-Motion>", self._drag_motion, add="+")
+        root.bind("<ButtonRelease-1>", self._drag_end, add="+")
+
         log.info("DESIGN_MODE_ENTER widgets=[%s]", ", ".join(sorted(self._widgets.keys())))
         for name, info in self._widgets.items():
             widget = info["widget"]
@@ -148,6 +156,20 @@ class DesignModeManager:
             return
         self._active = False
         log.info("DESIGN_MODE_EXIT")
+        # Remove root-level click binding.
+        try:
+            self._root.unbind("<Button-1>")
+        except tk.TclError:
+            pass
+        # Remove root-level drag/resize bindings.
+        try:
+            self._root.unbind("<B1-Motion>")
+        except tk.TclError:
+            pass
+        try:
+            self._root.unbind("<ButtonRelease-1>")
+        except tk.TclError:
+            pass
         # Restore all button commands first.
         self.set_command_state(enabled=True)
         # Save the current layout before clearing.
@@ -268,7 +290,7 @@ class DesignModeManager:
     # ------------------------------------------------------------ design mode
 
     def _add_design_styling(self, widget, name: str) -> None:
-        """Add click bindings without moving the widget or adding a border.
+        """Record original border width for a widget.
         Border is only added when the widget is selected."""
         # Some widgets (e.g. CTkScrollbar) don't support border_width.
         try:
@@ -276,34 +298,61 @@ class DesignModeManager:
         except (tk.TclError, ValueError):
             self._orig_borders[widget] = 0
 
-        # Use ButtonPress-1 so we fire before CTkButton's internal release handler.
-        # Call break to stop event propagation - prevents button commands from firing.
-        widget.bind(
-            "<ButtonPress-1>",
-            lambda e, w=widget, n=name: self._on_press(e, w, n),
-            add="+",
-        )
+    def _on_root_click(self, event) -> str | None:
+        """Root-level click handler in design mode.
 
-    def _on_press(self, event, widget, name: str) -> str | None:
-        """Handle press on a registered widget in design mode: select it."""
+        Uses winfo_containing() to find the actual widget under the cursor,
+        then matches it against registered widgets. This is more reliable
+        than per-widget bindings on CustomTkinter widgets, which swallow
+        their own events."""
         if not self._active:
-            log.warning("DESIGN_CLICK_IGNORED name=[%s] active=False", name)
             return None
-        log.info("DESIGN_CLICK screen=[%s] name=[%s]", self._widgets[name]["screen"], name)
-        # Select the widget (highlights, switches to place(), enables drag).
-        event.widget.focus_set()
-        self.select_widget(widget, name)
-        # Initialize drag data with current mouse position.
         try:
-            self._drag_data[widget] = {
-                "start_x": event.x_root,
-                "start_y": event.y_root,
-                "widget_x": widget.winfo_x(),
-                "widget_y": widget.winfo_y(),
-            }
+            widget = self._root.winfo_containing(event.x_root, event.y_root)
         except tk.TclError:
-            pass
-        # Button commands are suppressed via set_command_state() on enter.
+            return None
+        if widget is None:
+            return None
+        # Walk up the widget hierarchy to find a registered widget.
+        while widget is not None and widget is not self._root:
+            cls = type(widget).__name__
+            try:
+                w = widget.winfo_width()
+                h = widget.winfo_height()
+                wx = widget.winfo_x()
+                wy = widget.winfo_y()
+            except tk.TclError:
+                cls = "?"
+                w = h = wx = wy = 0
+            log.info("DESIGN_HIT screen=[unknown] widget=[%s] name=[%s] x=[%s] y=[%s] w=[%s] h=[%s]", cls, str(widget), wx, wy, w, h)
+            for name, info in self._widgets.items():
+                if info["widget"] is widget:
+                    log.info("DESIGN_CLICK screen=[%s] name=[%s]", info["screen"], name)
+                    # Select the widget (highlights, switches to place(), enables drag).
+                    try:
+                        widget.focus_set()
+                    except tk.TclError:
+                        pass
+                    self.select_widget(widget, name)
+                    # Initialize drag data with current mouse position.
+                    try:
+                        self._drag_data[widget] = {
+                            "start_x": event.x_root,
+                            "start_y": event.y_root,
+                            "widget_x": widget.winfo_x(),
+                            "widget_y": widget.winfo_y(),
+                        }
+                    except tk.TclError:
+                        pass
+                    return None
+            try:
+                widget = widget.master
+            except tk.TclError:
+                break
+        # Clicked something not registered - deselect any current selection.
+        if self._selected:
+            self._deselect(self._selected)
+            self._selected = None
         return None
 
     def select_widget(self, widget, name: str) -> None:
@@ -354,14 +403,6 @@ class DesignModeManager:
             handle.bind("<ButtonPress-1>", lambda e, w=widget, n=name: self._resize_start(e, w, n), add="+")
             handle.bind("<B1-Motion>", lambda e, w=widget: self._resize_motion(e, w), add="+")
             handle.bind("<ButtonRelease-1>", lambda e, w=widget, n=name: self._resize_end(e, w, n), add="+")
-
-        # Drag bindings on the root window - widget-level grab breaks after
-        # grid_forget(), so root always receives motion events.
-        # 2026-12-15: Replace the root binding instead of accumulating it with
-        # add="+", and leave deselection to only clear the widget styling.
-        if self._root is not None:
-            self._root.bind("<B1-Motion>", lambda e: self._drag_motion(e))
-            self._root.bind("<ButtonRelease-1>", lambda e: self._drag_end(e))
 
     def _deselect(self, name: str) -> None:
         """Remove green border and drag/resize bindings from a widget."""
