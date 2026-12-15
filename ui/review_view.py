@@ -179,7 +179,8 @@ class ReviewView(ctk.CTkFrame):
         # category so the user can re-file any game under any category, not just the
         # few that happened to be decided on in this run.
         CTkLabel(left_actions, text="CATEGORY", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(12, 4))
-        self.category_combo = CTkComboBox(left_actions, values=list(DEFAULT_CATEGORIES), width=150, height=36)
+        self.category_combo = CTkComboBox(left_actions, width=150, height=36)
+        self.category_combo.configure(values=list(DEFAULT_CATEGORIES))
         self.category_combo.pack(side="left", padx=(0, 6))
         self.category_combo.bind("<<ComboboxSelected>>", lambda _e: self._category_changed())
 
