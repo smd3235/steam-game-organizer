@@ -133,10 +133,6 @@ class DesignModeManager:
         self._placed = set()
 
         log.info("DESIGN_MODE_ENTER widgets=[%s]", ", ".join(sorted(self._widgets.keys())))
-        # 2026-12-15: Saved coordinates are opt-in and only loaded when design
-        # mode starts, so malformed or stale layouts cannot affect normal launch.
-        if config is not None:
-            self.load_layout(config)
         for name, info in self._widgets.items():
             widget = info["widget"]
             self._add_design_styling(widget, name)
@@ -269,7 +265,7 @@ class DesignModeManager:
         # Some widgets (e.g. CTkScrollbar) don't support border_width.
         try:
             self._orig_borders[widget] = int(widget.cget("border_width") or 0)
-        except tk.TclError:
+        except (tk.TclError, ValueError):
             self._orig_borders[widget] = 0
 
         # Use ButtonPress-1 so we fire before CTkButton's internal release handler.
@@ -336,7 +332,7 @@ class DesignModeManager:
         # Add green border. Some widgets (e.g. CTkScrollbar) don't support it.
         try:
             widget.configure(border_width=2, border_color=_DESIGN_BORDER)
-        except tk.TclError:
+        except (tk.TclError, ValueError):
             pass
 
         # Resize handle (frames only).
@@ -365,7 +361,7 @@ class DesignModeManager:
         widget = info["widget"]
         try:
             widget.configure(border_width=self._orig_borders.get(widget, 0), border_color="")
-        except tk.TclError:
+        except (tk.TclError, ValueError):
             pass
         handle = self._handles.pop(widget, None)
         if handle is not None:
