@@ -85,6 +85,7 @@ class DesignModeManager:
             "screen": screen,
             "resizable": resizable,
         }
+        log.info("DESIGN_REGISTER name=[%s] screen=[%s] resizable=[%s]", name, screen, resizable)
         return widget
 
     def register_tree(self, parent, screen: str = "main", resizable: bool = False) -> int:
@@ -155,7 +156,7 @@ class DesignModeManager:
         if not self._active:
             return
         self._active = False
-        log.info("DESIGN_MODE_EXIT")
+        log.info("DESIGN_MODE_EXIT registered=[%s] placed=[%s] selected=[%s]", len(self._widgets), len(self._placed), self._selected or "none")
         # Remove root-level click binding.
         try:
             self._root.unbind("<Button-1>")
@@ -204,6 +205,7 @@ class DesignModeManager:
                     if cmd is not None:
                         try:
                             widget.configure(command=cmd)
+                            log.info("DESIGN_COMMAND_RESTORE name=[%s]", _name)
                         except (tk.TclError, ValueError):
                             pass
                 else:
@@ -213,6 +215,7 @@ class DesignModeManager:
                         self._orig_commands[widget] = None
                     try:
                         widget.configure(command=lambda: None)
+                        log.info("DESIGN_COMMAND_SUPPRESS name=[%s]", _name)
                     except (tk.TclError, ValueError):
                         pass
             except (tk.TclError, ValueError):
@@ -314,6 +317,7 @@ class DesignModeManager:
         if widget is None:
             return None
         # Walk up the widget hierarchy to find a registered widget.
+        found = False
         while widget is not None and widget is not self._root:
             cls = type(widget).__name__
             try:
@@ -327,6 +331,7 @@ class DesignModeManager:
             log.info("DESIGN_HIT screen=[unknown] widget=[%s] name=[%s] x=[%s] y=[%s] w=[%s] h=[%s]", cls, str(widget), wx, wy, w, h)
             for name, info in self._widgets.items():
                 if info["widget"] is widget:
+                    found = True
                     log.info("DESIGN_CLICK screen=[%s] name=[%s]", info["screen"], name)
                     # Select the widget (highlights, switches to place(), enables drag).
                     try:
@@ -344,15 +349,19 @@ class DesignModeManager:
                         }
                     except tk.TclError:
                         pass
-                    return None
+                    break
+            if found:
+                break
             try:
                 widget = widget.master
             except tk.TclError:
                 break
-        # Clicked something not registered - deselect any current selection.
-        if self._selected:
-            self._deselect(self._selected)
-            self._selected = None
+        if not found:
+            log.info("DESIGN_CLICK_NO_REGISTER x=[%s] y=[%s]", event.x_root, event.y_root)
+            # Clicked something not registered - deselect any current selection.
+            if self._selected:
+                self._deselect(self._selected)
+                self._selected = None
         return None
 
     def select_widget(self, widget, name: str) -> None:
