@@ -199,9 +199,7 @@ class MainWindow:
         tooltip(self.design_btn, "Drag-and-drop design mode (F12 to toggle). Move and resize widgets, then exit to save.")
         self.runtime = CTkLabel(self.foot, text="READY", fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold"), anchor="w")
         self.runtime.pack(side="right", padx=(0, 10))
-        # Register main-window widgets for design mode. Saved layout is applied
-        # when entering design mode, not on every launch - applying place()
-        # coordinates over grid()/pack() would destroy the normal layout.
+        # Register main-window widgets for design mode.
         design_mode.register(self.head, "head", screen="main")
         design_mode.register(self.nav, "nav", screen="main")
         for key, b in self.nav_buttons.items():
@@ -215,6 +213,10 @@ class MainWindow:
         design_mode.register(self.health_btn, "health_btn", screen="main")
         design_mode.register(self.diag_btn, "diag_btn", screen="main")
         design_mode.register(self.runtime, "runtime", screen="main")
+        # Register every widget inside each view so buttons, labels, entries etc.
+        # can all be dragged / resized in design mode.
+        for key, view in self.views.items():
+            design_mode.register_tree(view, screen=key)
         self.show("scan")
 
     def _pulse_setup_btn(self):
@@ -274,8 +276,10 @@ class MainWindow:
             self._enter_design_mode()
 
     def _enter_design_mode(self):
-        """Enter design mode: widgets become draggable/resizable."""
-        design_mode.load_layout(self.config)
+        """Enter design mode: widgets become draggable/resizable.
+        Saved layout is NOT auto-applied on enter - applying place() coords
+        over grid()/pack() for multiple widgets at once can squish the layout.
+        Widgets are switched to place() individually when first dragged."""
         design_mode.enter_design_mode(self.root)
         self._update_design_btn()
 
