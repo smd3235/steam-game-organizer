@@ -69,6 +69,10 @@ class DesignModeManager:
         self._orig_commands: dict = {}
         # set of widgets already switched to place() geometry
         self._placed: set = set()
+        # Hover tracking (polling-based, doesn't rely on event propagation)
+        self._hover_widget = None
+        self._hover_name = None
+        self._poll_id = None
 
     # ------------------------------------------------------------------ public
 
@@ -132,11 +136,32 @@ class DesignModeManager:
         self._config = config
         self._selected = None
         self._placed = set()
+        self._hover_widget = None
+        self._hover_name = None
+        self._poll_id = None
 
-        # Root-level click binding via bind_all - catches clicks on ALL widgets,
-        # including CustomTkinter widgets that swallow their own events.
-        root.bind_all("<Button-1>", self._on_root_click, add="+")
+        # Root-level click binding via bind_all - may or may not fire on
+        # CustomTkinter widgets, but we try it as a fallback.
+        for event_name in ("<Button-1>", "<ButtonRelease-1>"):
+            try:
+                root.bind_all(event_name, self._on_root_click, add="+")
+                log.info("DESIGN_BIND_ALL_RESULT event=[%s] ok", event_name)
+            except tk.TclError as e:
+                log.error("DESIGN_BIND_ALL_RESULT event=[%s] error=[%s]", event_name, e)
         log.info("DESIGN_BINDINGS_SETUP root=[%s]", str(root))
+        # Class-level bindings for CTk widget classes - binds to all widgets of
+        # a given class at the Tcl level, which may catch events that bind_all
+        # misses on CustomTkinter widgets.
+        for cls in ("CTkButton", "CTkLabel", "CTkEntry", "CTkCheckBox", "CTkComboBox",
+                    "CTkFrame", "CTkTextbox", "CTkScrollbar", "CTkProgressBar",
+                    "CTkRadioButton", "CTkSegmentedButton", "CTkOptionMenu",
+                    "CTkSwitch", "CTkSlider"):
+            try:
+                root.bind_class(cls, "<Button-1>", self._on_class_click, add="+")
+                root.bind_class(cls, "<ButtonRelease-1>", self._on_class_click, add="+")
+            except tk.TclError:
+                pass  # Class might not be registered yet
+        log.info("DESIGN_CLASS_BINDINGS_SETUP classes=[CTkButton CTkLabel CTkEntry CTkCheckBox CTkComboBox CTkFrame CTkTextbox CTkScrollbar CTkProgressBar CTkRadioButton CTkSegmentedButton CTkOptionMenu CTkSwitch CTkSlider]")
         # Root-level drag/resize motion bindings via bind_all - set up once on enter,
         # removed on exit. We dispatch to the selected widget inside handlers.
         root.bind_all("<B1-Motion>", self._drag_motion, add="+")
@@ -151,6 +176,10 @@ class DesignModeManager:
                 log.warning("DESIGN_STYLE_FAILED name=[%s] error=[%s]", name, e)
                 continue
 
+        # Start mouse polling - doesn't rely on event propagation, works even
+        # when CustomTkinter swallows mouse events internally.
+        self._poll_mouse()
+
     def exit_design_mode(self) -> None:
         """Exit design mode: clear selection, remove styling/bindings.
         Save the layout before exiting."""
@@ -158,6 +187,16 @@ class DesignModeManager:
             return
         self._active = False
         log.info("DESIGN_MODE_EXIT registered=[%s] placed=[%s] selected=[%s]", len(self._widgets), len(self._placed), self._selected or "none")
+        # Stop mouse polling.
+        self._stop_poll()
+        # Clear hover styling.
+        if self._hover_widget:
+            try:
+                self._hover_widget.configure(border_width=self._orig_borders.get(self._hover_widget, 0), border_color="")
+            except tk.TclError:
+                pass
+            self._hover_widget = None
+            self._hover_name = None
         # Remove root-level click binding.
         try:
             self._root.unbind_all("<Button-1>")
@@ -295,7 +334,7 @@ class DesignModeManager:
     # ------------------------------------------------------------ design mode
 
     def _add_design_styling(self, widget, name: str) -> None:
-        """Record original border width for a widget.
+        """Record original border width + add per-widget click bindings.
         Border is only added when the widget is selected."""
         # Some widgets (e.g. CTkScrollbar) don't support border_width.
         try:
@@ -303,7 +342,237 @@ class DesignModeManager:
         except (tk.TclError, ValueError):
             self._orig_borders[widget] = 0
 
+        # Per-widget click bindings - try multiple event types since
+        # CustomTkinter widgets swallow some events internally.
+        widget.bind("<ButtonPress-1>", lambda e, w=widget, n=name: self._on_widget_click(e, w, n), add="+")
+        widget.bind("<ButtonRelease-1>", lambda e, w=widget, n=name: self._on_widget_click(e, w, n), add="+")
+        widget.bind("<Button-1>", lambda e, w=widget, n=name: self._on_widget_click(e, w, n), add="+")
+
+    def _on_widget_click(self, event, widget, name: str) -> str | None:
+        """Per-widget click handler - fires when bind_all doesn't (e.g. CTkButton
+        swallows <Button-1>). Delegates to the same selection logic as root click."""
+        if not self._active:
+            return None
+        log.info("DESIGN_CLICK_WIDGET screen=[%s] name=[%s]", self._widgets[name]["screen"], name)
+        try:
+            widget.focus_set()
+        except tk.TclError:
+            pass
+        try:
+            self.select_widget(widget, name)
+        except Exception as e:
+            log.error("DESIGN_SELECT_FAILED name=[%s] error=[%s]", name, e)
+        # Initialize drag data with current mouse position.
+        try:
+            self._drag_data[widget] = {
+                "start_x": event.x_root,
+                "start_y": event.y_root,
+                "widget_x": widget.winfo_x(),
+                "widget_y": widget.winfo_y(),
+            }
+        except tk.TclError:
+            pass
+        return None
+
     def _on_root_click(self, event) -> str | None:
+        """Root-level click handler in design mode.
+
+        Uses winfo_containing() to find the actual widget under the cursor,
+        then matches it against registered widgets. This is more reliable
+        than per-widget bindings on CustomTkinter widgets, which swallow
+        their own events."""
+        if not self._active:
+            return None
+        log.info("DESIGN_CLICK_ROOT x=[%s] y=[%s]", event.x_root, event.y_root)
+        try:
+            widget = self._root.winfo_containing(event.x_root, event.y_root)
+        except tk.TclError:
+            return None
+        if widget is None:
+            return None
+        # Walk up the widget hierarchy to find a registered widget.
+        found = False
+        while widget is not None and widget is not self._root:
+            cls = type(widget).__name__
+            try:
+                w = widget.winfo_width()
+                h = widget.winfo_height()
+                wx = widget.winfo_x()
+                wy = widget.winfo_y()
+            except tk.TclError:
+                cls = "?"
+                w = h = wx = wy = 0
+            log.info("DESIGN_HIT screen=[unknown] widget=[%s] name=[%s] x=[%s] y=[%s] w=[%s] h=[%s]", cls, str(widget), wx, wy, w, h)
+            for name, info in self._widgets.items():
+                if info["widget"] is widget:
+                    found = True
+                    log.info("DESIGN_CLICK screen=[%s] name=[%s]", info["screen"], name)
+                    # Select the widget (highlights, switches to place(), enables drag).
+                    try:
+                        widget.focus_set()
+                    except tk.TclError:
+                        pass
+                    try:
+                        self.select_widget(widget, name)
+                    except Exception as e:
+                        log.error("DESIGN_SELECT_FAILED name=[%s] error=[%s]", name, e)
+                    # Initialize drag data with current mouse position.
+                    try:
+                        self._drag_data[widget] = {
+                            "start_x": event.x_root,
+                            "start_y": event.y_root,
+                            "widget_x": widget.winfo_x(),
+                            "widget_y": widget.winfo_y(),
+                        }
+                    except tk.TclError:
+                        pass
+                    break
+            if found:
+                break
+            try:
+                widget = widget.master
+            except tk.TclError:
+                break
+        if not found:
+            log.info("DESIGN_CLICK_NO_REGISTER x=[%s] y=[%s]", event.x_root, event.y_root)
+            # Clicked something not registered - deselect any current selection.
+            if self._selected:
+                self._deselect(self._selected)
+                self._selected = None
+        return None
+
+    def _stop_poll(self):
+        """Stop the mouse polling loop."""
+        if self._poll_id is not None:
+            try:
+                self._root.after_cancel(self._poll_id)
+            except tk.TclError:
+                pass
+            self._poll_id = None
+
+    def _poll_mouse(self):
+        """Poll mouse position every 50ms to detect hover over registered widgets.
+
+        Doesn't rely on event propagation - works even when CustomTkinter
+        swallows mouse events internally. Logs DESIGN_HOVER when the mouse
+        is over a registered widget so we can see what the user is hovering
+        over even if click bindings don't fire."""
+        if not self._active:
+            return
+        try:
+            x = self._root.winfo_pointerx()
+            y = self._root.winfo_pointery()
+            widget = self._root.winfo_containing(x, y)
+        except tk.TclError:
+            widget = None
+        # Walk up to find a registered widget.
+        hover_widget = None
+        hover_name = None
+        while widget is not None and widget is not self._root:
+            for name, info in self._widgets.items():
+                if info["widget"] is widget:
+                    hover_widget = widget
+                    hover_name = name
+                    break
+            if hover_widget:
+                break
+            try:
+                widget = widget.master
+            except tk.TclError:
+                break
+        # Update hover state.
+        # Skip hover styling if the widget under the cursor is the currently
+        # selected widget (it already has a green selection border).
+        if hover_widget and self._selected:
+            selected_info = self._widgets.get(self._selected)
+            if selected_info and selected_info["widget"] is hover_widget:
+                hover_widget = None
+                hover_name = None
+        if hover_widget != self._hover_widget:
+            # Clear previous hover.
+            if self._hover_widget:
+                try:
+                    self._hover_widget.configure(border_width=self._orig_borders.get(self._hover_widget, 0), border_color="")
+                except tk.TclError:
+                    pass
+                log.info("DESIGN_HOVER_CLEAR name=[%s]", self._hover_name or "unknown")
+            # Set new hover.
+            if hover_widget:
+                try:
+                    hover_widget.configure(border_width=2, border_color="#ffff00")  # yellow hover
+                except tk.TclError:
+                    pass
+                log.info("DESIGN_HOVER screen=[%s] name=[%s] x=[%s] y=[%s]", self._widgets[hover_name]["screen"], hover_name, x, y)
+            self._hover_widget = hover_widget
+            self._hover_name = hover_name
+        # Schedule next poll.
+        try:
+            self._poll_id = self._root.after(50, self._poll_mouse)
+        except tk.TclError:
+            self._poll_id = None
+
+    def _on_class_click(self, event) -> str | None:
+        """Class-level click handler for CTk widget classes.
+
+        bind_class binds to all widgets of a given class at the Tcl level,
+        which may catch events that bind_all misses on CustomTkinter widgets.
+        Walks up the widget hierarchy to find a registered widget."""
+        if not self._active:
+            return None
+        log.info("DESIGN_CLICK_CLASS x=[%s] y=[%s]", event.x_root, event.y_root)
+        try:
+            widget = event.widget
+        except tk.TclError:
+            return None
+        if widget is None:
+            return None
+        # Walk up the widget hierarchy to find a registered widget.
+        found = False
+        while widget is not None and widget is not self._root:
+            cls = type(widget).__name__
+            try:
+                w = widget.winfo_width()
+                h = widget.winfo_height()
+                wx = widget.winfo_x()
+                wy = widget.winfo_y()
+            except tk.TclError:
+                cls = "?"
+                w = h = wx = wy = 0
+            log.info("DESIGN_HIT_CLASS widget=[%s] name=[%s] x=[%s] y=[%s] w=[%s] h=[%s]", cls, str(widget), wx, wy, w, h)
+            for name, info in self._widgets.items():
+                if info["widget"] is widget:
+                    found = True
+                    log.info("DESIGN_CLICK screen=[%s] name=[%s]", info["screen"], name)
+                    try:
+                        widget.focus_set()
+                    except tk.TclError:
+                        pass
+                    try:
+                        self.select_widget(widget, name)
+                    except Exception as e:
+                        log.error("DESIGN_SELECT_FAILED name=[%s] error=[%s]", name, e)
+                    try:
+                        self._drag_data[widget] = {
+                            "start_x": event.x_root,
+                            "start_y": event.y_root,
+                            "widget_x": widget.winfo_x(),
+                            "widget_y": widget.winfo_y(),
+                        }
+                    except tk.TclError:
+                        pass
+                    break
+            if found:
+                break
+            try:
+                widget = widget.master
+            except tk.TclError:
+                break
+        if not found:
+            log.info("DESIGN_CLICK_NO_REGISTER_CLASS x=[%s] y=[%s]", event.x_root, event.y_root)
+            if self._selected:
+                self._deselect(self._selected)
+                self._selected = None
+        return None
         """Root-level click handler in design mode.
 
         Uses winfo_containing() to find the actual widget under the cursor,
