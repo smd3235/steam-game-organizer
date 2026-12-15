@@ -199,7 +199,11 @@ class MainWindow:
         tooltip(self.design_btn, "Drag-and-drop design mode (F12 to toggle). Move and resize widgets, then exit to save.")
         self.runtime = CTkLabel(self.foot, text="READY", fg_color=BG, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold"), anchor="w")
         self.runtime.pack(side="right", padx=(0, 10))
-        # Register main-window widgets for design mode.
+        # Register main-window chrome widgets for design mode. Individual
+        # widgets inside views are intentionally NOT registered - switching
+        # them to place() would destroy the nested grid/pack layouts inside
+        # each view and blank the screen. Only top-level chrome containers
+        # and buttons are movable.
         design_mode.register(self.head, "head", screen="main")
         design_mode.register(self.nav, "nav", screen="main")
         for key, b in self.nav_buttons.items():
@@ -213,10 +217,6 @@ class MainWindow:
         design_mode.register(self.health_btn, "health_btn", screen="main")
         design_mode.register(self.diag_btn, "diag_btn", screen="main")
         design_mode.register(self.runtime, "runtime", screen="main")
-        # Register every widget inside each view so buttons, labels, entries etc.
-        # can all be dragged / resized in design mode.
-        for key, view in self.views.items():
-            design_mode.register_tree(view, screen=key)
         self.show("scan")
 
     def _pulse_setup_btn(self):
