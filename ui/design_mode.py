@@ -68,7 +68,7 @@ _DRAGGABLE_CLASSES = (
     "CTkButton", "CTkLabel", "CTkEntry", "CTkCheckBox", "CTkComboBox",
     "CTkFrame", "CTkTextbox", "CTkScrollbar", "CTkProgressBar",
     "CTkRadioButton", "CTkSegmentedButton", "CTkOptionMenu",
-    "CTkSwitch", "CTkSlider",
+    "CTkSwitch", "CTkSlider", "CTkScrollableFrame", "CTkCanvas",
 )
 
 
@@ -154,6 +154,17 @@ class DesignModeManager:
                         pass
                 else:
                     log.debug("DESIGN_REGISTER_SKIP cls=[%s] screen=[%s]", cls, screen)
+                # CTkScrollableFrame puts its scrollable content in a separate
+                # _scrollable_frame child that winfo_children() doesn't show
+                # as a normal child (it's created internally). Recurse into it
+                # so widgets inside scrollable areas get registered too.
+                if cls == "CTkScrollableFrame":
+                    try:
+                        inner = child._scrollable_frame
+                    except (AttributeError, tk.TclError):
+                        inner = None
+                    if inner is not None:
+                        _walk(inner)
                 _walk(child)
 
         _walk(parent)
@@ -190,6 +201,16 @@ class DesignModeManager:
         log.info("DESIGN_POLL_START")
         self._poll_keyboard()
 
+        # Mouse click bindings (best-effort). CustomTkinter swallows mouse
+        # events on many widgets, so this may not fire for every widget.
+        # Tab remains the reliable selection method.
+        try:
+            root.bind_all("<ButtonPress-1>", self._on_mouse_click, add="+")
+            root.bind_all("<ButtonRelease-1>", self._on_mouse_click, add="+")
+            log.info("DESIGN_MOUSE_BINDINGS_SETUP")
+        except tk.TclError as e:
+            log.warning("DESIGN_MOUSE_BINDINGS_FAILED error=[%s]", e)
+
     def _add_design_styling(self, widget, name: str) -> None:
         """Record original border width for a widget."""
         try:
@@ -206,6 +227,15 @@ class DesignModeManager:
                  len(self._widgets), len(self._placed), self._selected or "none")
         # Stop keyboard polling.
         self._stop_poll()
+        # Remove mouse click bindings.
+        try:
+            self._root.unbind_all("<ButtonPress-1>")
+        except tk.TclError:
+            pass
+        try:
+            self._root.unbind_all("<ButtonRelease-1>")
+        except tk.TclError:
+            pass
         # Restore all button/radio/checkbox commands first.
         self.set_command_state(enabled=True)
         # Save the current layout before clearing.
@@ -394,6 +424,49 @@ class DesignModeManager:
             return
         log.info("DESIGN_SELECT screen=[%s] name=[%s]", self._widgets[name]["screen"], name)
 
+    def _on_mouse_click(self, event) -> str | None:
+        """Mouse click handler (best-effort). CustomTkinter swallows mouse
+        events on many widgets, so this may not fire for every widget.
+        Uses winfo_containing() to find the widget under the cursor, then
+        walks up the hierarchy to find a registered widget."""
+        if not self._active:
+            return None
+        log.info("DESIGN_MOUSE_CLICK x=[%s] y=[%s]", event.x_root, event.y_root)
+        try:
+            widget = self._root.winfo_containing(event.x_root, event.y_root)
+        except tk.TclError:
+            return None
+        if widget is None:
+            return None
+        # Walk up the widget hierarchy to find a registered widget.
+        found = False
+        while widget is not None and widget is not self._root:
+            for name, info in self._widgets.items():
+                if info["widget"] is widget:
+                    found = True
+                    log.info("DESIGN_MOUSE_SELECT screen=[%s] name=[%s]", info["screen"], name)
+                    try:
+                        widget.focus_set()
+                    except tk.TclError:
+                        pass
+                    try:
+                        self.select_widget(widget, name)
+                    except Exception as e:
+                        log.error("DESIGN_MOUSE_SELECT_FAILED name=[%s] error=[%s]", name, e)
+                    break
+            if found:
+                break
+            try:
+                widget = widget.master
+            except tk.TclError:
+                break
+        if not found:
+            log.info("DESIGN_MOUSE_CLICK_NO_REGISTER x=[%s] y=[%s]", event.x_root, event.y_root)
+            if self._selected:
+                self._deselect(self._selected)
+                self._selected = None
+        return None
+
     def _on_arrow_key(self, keysym: str, shift: bool, ctrl: bool) -> None:
         """Handle arrow key press for move/resize of the selected widget."""
         if not self._active or self._selected is None:
@@ -461,6 +534,7 @@ class DesignModeManager:
             w = max(40, widget.winfo_width() + dw)
             h = max(30, widget.winfo_height() + dh)
             widget.configure(width=w, height=h)
+            widget.lift()
             log.info("DESIGN_RESIZE_KEY name=[%s] keysym=[%s] dw=[%s] dh=[%s] final_w=[%s] final_h=[%s]",
                      name, keysym, dw, dh, w, h)
         except tk.TclError:
