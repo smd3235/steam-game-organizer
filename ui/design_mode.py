@@ -152,6 +152,8 @@ class DesignModeManager:
                         count += 1
                     except tk.TclError:
                         pass
+                else:
+                    log.debug("DESIGN_REGISTER_SKIP cls=[%s] screen=[%s]", cls, screen)
                 _walk(child)
 
         _walk(parent)
@@ -427,6 +429,8 @@ class DesignModeManager:
             x = widget.winfo_x() + dx
             y = widget.winfo_y() + dy
             widget.place(x=x, y=y)
+            # Lift to front after every move so it stays on top of siblings.
+            widget.lift()
             log.info("DESIGN_MOVE_KEY name=[%s] keysym=[%s] dx=[%s] dy=[%s] final_x=[%s] final_y=[%s]",
                      name, keysym, dx, dy, x, y)
         except tk.TclError:
@@ -584,6 +588,12 @@ class DesignModeManager:
             widget.place(x=x, y=y)
         except tk.TclError as e:
             log.warning("DESIGN_PLACE_FAILED name=[%s] error=[%s]", name, e)
+            pass
+        # Lift widget to front so it goes on top of other widgets instead of
+        # behind them after switching to place().
+        try:
+            widget.lift()
+        except tk.TclError:
             pass
         self._placed.add(widget)
         if name is not None:
