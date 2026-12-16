@@ -23,10 +23,14 @@ from __future__ import annotations
 
 import logging
 import tkinter as tk
+from pathlib import Path
 
 from core.config import AppConfig
 
 log = logging.getLogger(__name__)
+
+# Debug file path - inside the project root's temp/ directory (gitignored).
+DEBUG_PATH = Path(__file__).resolve().parent.parent / "temp" / "design_debug.txt"
 
 # Motion threshold (pixels) below which a press is treated as a click, not a drag.
 _DRAG_THRESHOLD = 6
@@ -131,7 +135,7 @@ class DesignModeManager:
         Saved positions are applied first; no unselected widget moves."""
         # Direct file debug - bypass logging system
         try:
-            with open("temp/design_debug.txt", "a") as f:
+            with open(DEBUG_PATH, "a") as f:
                 f.write(f"ENTER_DESIGN_MODE active={self._active} root={root}\n")
         except Exception:
             pass
@@ -359,7 +363,7 @@ class DesignModeManager:
         """Per-widget click handler - fires when bind_all doesn't (e.g. CTkButton
         swallows <Button-1>). Delegates to the same selection logic as root click."""
         try:
-            with open("temp/design_debug.txt", "a") as f:
+            with open(DEBUG_PATH, "a") as f:
                 f.write(f"WIDGET_CLICK active={self._active} name={name} x={event.x_root} y={event.y_root}\n")
         except Exception:
             pass
@@ -394,7 +398,7 @@ class DesignModeManager:
         than per-widget bindings on CustomTkinter widgets, which swallow
         their own events."""
         try:
-            with open("temp/design_debug.txt", "a") as f:
+            with open(DEBUG_PATH, "a") as f:
                 f.write(f"ROOT_CLICK active={self._active} x={event.x_root} y={event.y_root}\n")
         except Exception:
             pass
@@ -470,7 +474,7 @@ class DesignModeManager:
     def _poll_mouse(self):
         """Poll mouse position every 50ms to detect hover over registered widgets."""
         try:
-            with open("temp/design_debug.txt", "a") as f:
+            with open(DEBUG_PATH, "a") as f:
                 f.write(f"POLL_MOUSE active={self._active}\n")
         except Exception:
             pass
@@ -540,7 +544,7 @@ class DesignModeManager:
         which may catch events that bind_all misses on CustomTkinter widgets.
         Walks up the widget hierarchy to find a registered widget."""
         try:
-            with open("temp/design_debug.txt", "a") as f:
+            with open(DEBUG_PATH, "a") as f:
                 f.write(f"CLASS_CLICK active={self._active} x={event.x_root} y={event.y_root}\n")
         except Exception:
             pass
@@ -670,7 +674,7 @@ class DesignModeManager:
         """Select a widget for editing: highlight it in green, switch it to
         place() geometry, enable drag/resize. Deselects any previous selection."""
         try:
-            with open("temp/design_debug.txt", "a") as f:
+            with open(DEBUG_PATH, "a") as f:
                 f.write(f"SELECT_WIDGET active={self._active} selected={self._selected} name={name}\n")
         except Exception:
             pass
@@ -809,7 +813,7 @@ class DesignModeManager:
 
     def _drag_motion(self, event) -> None:
         try:
-            with open("temp/design_debug.txt", "a") as f:
+            with open(DEBUG_PATH, "a") as f:
                 f.write(f"DRAG_MOTION active={self._active} selected={self._selected} x={event.x_root} y={event.y_root}\n")
         except Exception:
             pass
@@ -841,7 +845,7 @@ class DesignModeManager:
 
     def _drag_end(self, event) -> None:
         try:
-            with open("temp/design_debug.txt", "a") as f:
+            with open(DEBUG_PATH, "a") as f:
                 f.write(f"DRAG_END active={self._active} selected={self._selected} x={event.x_root} y={event.y_root}\n")
         except Exception:
             pass
@@ -865,7 +869,7 @@ class DesignModeManager:
 
     def _resize_start(self, event, widget, name: str) -> None:
         try:
-            with open("temp/design_debug.txt", "a") as f:
+            with open(DEBUG_PATH, "a") as f:
                 f.write(f"RESIZE_START active={self._active} selected={self._selected} name={name} x={event.x_root} y={event.y_root}\n")
         except Exception:
             pass
@@ -881,7 +885,7 @@ class DesignModeManager:
 
     def _resize_motion(self, event, widget) -> None:
         try:
-            with open("temp/design_debug.txt", "a") as f:
+            with open(DEBUG_PATH, "a") as f:
                 f.write(f"RESIZE_MOTION active={self._active} selected={self._selected} x={event.x_root} y={event.y_root}\n")
         except Exception:
             pass
