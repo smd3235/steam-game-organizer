@@ -229,8 +229,9 @@ class AppConfig:
 
     @ui_layout.setter
     def ui_layout(self, value: dict):
+        # 2026-12-16: Keep layout assignment single-write; save_layout() owns the
+        # config save so design-mode edits do not write settings twice.
         self.settings["ui_layout"] = value
-        self.save()
 
     @property
     def extract_folders(self):

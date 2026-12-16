@@ -205,7 +205,7 @@ The flow is:
 2. `MainWindow._enter_design_mode()` calls `DesignModeManager.enter_design_mode()`; saved `ui_layout` coordinates are applied only when design mode starts, never during normal launch.
 3. Selecting a widget captures its geometry, switches it to `place()` geometry, adds the green selection border, and enables drag/resize behavior.
 4. Moving or resizing updates the widget in memory. CTkFrame containers are not registered, so nested view layouts are not detached.
-5. **DESIGN ON** or F12 exits design mode, restores button commands and borders, saves the registered widget geometry under `config/settings.json` at `ui_layout`, and logs the result.
+5. **DESIGN ON** or F12 exits design mode, restores button commands and borders, restores each edited widget to its original grid/pack/place manager, saves the registered widget geometry under `config/settings.json` at `ui_layout`, and logs the result.
 
 Malformed `ui_layout` entries are ignored, and normal application launch continues to use the original pack/grid layout.
 

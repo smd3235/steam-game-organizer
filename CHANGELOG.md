@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-16 — fix: complete design mode layout editing
+- `ui/design_mode.py`: persisted layouts now load when entering design mode, saved entries are validated, container frames are excluded from recursive editing, mouse dragging is implemented, movement is bounded, and original geometry managers are restored on exit.
+- `core/config.py`: layout assignment no longer performs an extra settings save.
+- `tests/test_design_mode.py`: updated the fake root for polling and mouse bindings and retained the container/leaf and malformed-layout regressions.
+
 ### 2026-12-15 — fix: design mode layout loading and edit safety
 - `ui/design_mode.py`: saved `ui_layout` coordinates now load when entering design mode instead of remaining inert; malformed coordinate entries are ignored; exit no longer dereferences a cleared root and crashes; root drag bindings are replaced rather than accumulated; resize motion no longer competes with drag; recursive view registration skips CTkFrame containers so nested layouts remain intact.
 - `ui/main_window.py`: updated design-mode registration comments to document that only leaf widgets are individually editable.

@@ -219,11 +219,8 @@ class MainWindow:
         design_mode.register(self.health_btn, "health_btn", screen="main", resizable=True)
         design_mode.register(self.diag_btn, "diag_btn", screen="main", resizable=True)
         design_mode.register(self.runtime, "runtime", screen="main", resizable=True)
-        # Register all widgets inside each view for design mode - buttons,
-        # labels, entries, frames, etc. All are individually selectable and
-        # resizable. Switching to place() is safe with single-selection since
-        # only one widget switches at a time, and children move with their
-        # parent frame.
+        # 2026-12-16: Register leaf widgets inside each view only; CTkFrame
+        # containers stay on their original layout so nested screens are not detached.
         reg_count = 0
         for key, view in self.views.items():
             reg_count += design_mode.register_tree(view, screen=key)

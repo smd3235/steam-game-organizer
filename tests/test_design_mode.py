@@ -1,4 +1,7 @@
-"""Focused design-mode regression checks for layout loading and container safety."""
+"""Focused design-mode regression checks for layout loading and container safety.
+
+2026-12-16: Fake roots now cover polling and bind-all hooks used by mouse editing.
+"""
 
 from types import SimpleNamespace
 
@@ -68,6 +71,12 @@ class CTkEntry(_FakeWidget):
 
 class _FakeRoot:
     def bind(self, *_args, **_kwargs):
+        return None
+
+    def bind_all(self, *_args, **_kwargs):
+        return None
+
+    def after(self, *_args, **_kwargs):
         return None
 
 

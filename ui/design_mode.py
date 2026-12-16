@@ -31,9 +31,13 @@ import ctypes
 import ctypes.wintypes
 import logging
 import tkinter as tk
+from typing import Any
 
 from core.config import AppConfig
 
+# 2026-12-16: Keep design edits reversible and real: validate persisted geometry,
+# skip container frames during recursive registration, restore original geometry on exit,
+# and implement press/drag/release mouse editing with bounded movement.
 log = logging.getLogger(__name__)
 
 # Windows virtual key codes.
@@ -71,6 +75,8 @@ _DRAGGABLE_CLASSES = (
     "CTkSwitch", "CTkSlider", "CTkScrollableFrame", "CTkCanvas",
 )
 
+_CONTAINER_CLASSES = {"CTkFrame", "CTkScrollableFrame"}
+
 
 class DesignModeManager:
     """Manages keyboard-driven single-selection drag-and-drop design mode.
@@ -82,8 +88,8 @@ class DesignModeManager:
 
     def __init__(self) -> None:
         self._active = False
-        self._root = None
-        self._config = None
+        self._root: Any = None
+        self._config: AppConfig | None = None
         # name -> {"widget": widget, "screen": str, "resizable": bool}
         self._widgets: dict[str, dict] = {}
         # Currently selected widget (name) - only one at a time.
@@ -103,6 +109,15 @@ class DesignModeManager:
         # Key state tracking (to detect key press vs hold)
         self._prev_tab = False
         self._prev_keys: dict[int, bool] = {}
+        # Widget geometry before design mode, so place() edits can be reversed.
+        self._orig_geometry: dict = {}
+        # Existing bind-all scripts, restored exactly instead of clearing app-wide bindings.
+        self._mouse_binding_scripts: dict[str, str] = {}
+        self._drag_widget = None
+        self._drag_start_root_x = 0
+        self._drag_start_root_y = 0
+        self._drag_start_x = 0
+        self._drag_start_y = 0
 
     # ------------------------------------------------------------------ public
 
@@ -123,13 +138,11 @@ class DesignModeManager:
         return widget
 
     def register_tree(self, parent, screen: str = "main", resizable: bool = False) -> int:
-        """Recursively register ALL widgets under *parent* for design mode.
+        """Recursively register leaf widgets under *parent* for design mode.
 
-        Registers every CTk widget class including frames/containers. With
-        single-selection (only one widget switches to place() at a time),
-        switching a frame to place() is safe - its children move with it
-        since they're children of the frame. All widgets are resizable.
-        Returns the number registered.
+        Container frames remain on their original pack/grid layout and are not
+        detached. Their leaf controls are registered and recur inside scrollable
+        containers where Tk hides the normal child tree.
         """
         count = 0
 
@@ -137,15 +150,16 @@ class DesignModeManager:
             nonlocal count
             try:
                 children = widget.winfo_children()
-            except tk.TclError:
+            except (AttributeError, tk.TclError):
                 return
             for child in children:
                 try:
                     cls = type(child).__name__
                 except tk.TclError:
                     continue
-                if cls in _DRAGGABLE_CLASSES:
-                    # Frames and containers are resizable; leaf widgets too.
+                if cls in _CONTAINER_CLASSES:
+                    log.debug("DESIGN_REGISTER_SKIP_CONTAINER cls=[%s] screen=[%s]", cls, screen)
+                elif cls in _DRAGGABLE_CLASSES:
                     name = f"{screen}:{cls}:{count}"
                     try:
                         self.register(child, name, screen=screen, resizable=True)
@@ -154,10 +168,6 @@ class DesignModeManager:
                         pass
                 else:
                     log.debug("DESIGN_REGISTER_SKIP cls=[%s] screen=[%s]", cls, screen)
-                # CTkScrollableFrame puts its scrollable content in a separate
-                # _scrollable_frame child that winfo_children() doesn't show
-                # as a normal child (it's created internally). Recurse into it
-                # so widgets inside scrollable areas get registered too.
                 if cls == "CTkScrollableFrame":
                     try:
                         inner = child._scrollable_frame
@@ -201,14 +211,23 @@ class DesignModeManager:
         log.info("DESIGN_POLL_START")
         self._poll_keyboard()
 
-        # Mouse click bindings (best-effort). CustomTkinter swallows mouse
-        # events on many widgets, so this may not fire for every widget.
-        # Tab remains the reliable selection method.
+        if config is not None:
+            self.load_layout(config)
+
+        # Press, motion, and release implement real mouse dragging. Existing
+        # bind-all scripts are restored on exit instead of clearing app bindings.
         try:
-            root.bind_all("<ButtonPress-1>", self._on_mouse_click, add="+")
-            root.bind_all("<ButtonRelease-1>", self._on_mouse_click, add="+")
+            for sequence in ("<ButtonPress-1>", "<ButtonRelease-1>", "<B1-Motion>"):
+                try:
+                    existing = str(root.tk.call("bind", "all", sequence))
+                except (tk.TclError, AttributeError):
+                    existing = ""
+                self._mouse_binding_scripts[sequence] = existing
+            root.bind_all("<ButtonPress-1>", self._on_mouse_press, add="+")
+            root.bind_all("<ButtonRelease-1>", self._on_mouse_release, add="+")
+            root.bind_all("<B1-Motion>", self._on_mouse_motion, add="+")
             log.info("DESIGN_MOUSE_BINDINGS_SETUP")
-        except tk.TclError as e:
+        except (tk.TclError, AttributeError) as e:
             log.warning("DESIGN_MOUSE_BINDINGS_FAILED error=[%s]", e)
 
     def _add_design_styling(self, widget, name: str) -> None:
@@ -227,15 +246,14 @@ class DesignModeManager:
                  len(self._widgets), len(self._placed), self._selected or "none")
         # Stop keyboard polling.
         self._stop_poll()
-        # Remove mouse click bindings.
-        try:
-            self._root.unbind_all("<ButtonPress-1>")
-        except tk.TclError:
-            pass
-        try:
-            self._root.unbind_all("<ButtonRelease-1>")
-        except tk.TclError:
-            pass
+        # Restore only the bind-all scripts that existed before design mode.
+        for sequence, script in self._mouse_binding_scripts.items():
+            try:
+                self._root.tk.call("bind", "all", sequence, script)
+            except (tk.TclError, AttributeError):
+                pass
+        self._mouse_binding_scripts = {}
+        self._drag_widget = None
         # Restore all button/radio/checkbox commands first.
         self.set_command_state(enabled=True)
         # Save the current layout before clearing.
@@ -245,6 +263,7 @@ class DesignModeManager:
         if self._selected:
             self._deselect(self._selected)
             self._selected = None
+        self._restore_original_geometry()
         self._root = None
 
     def _stop_poll(self) -> None:
@@ -252,7 +271,7 @@ class DesignModeManager:
         if self._poll_id is not None:
             try:
                 self._root.after_cancel(self._poll_id)
-            except tk.TclError:
+            except (AttributeError, tk.TclError):
                 pass
             self._poll_id = None
 
@@ -321,35 +340,51 @@ class DesignModeManager:
         log.info("DESIGN_LAYOUT_SAVED screens=[%s]", ", ".join(sorted(layout.keys())))
 
     def load_layout(self, config: AppConfig) -> None:
-        """Apply saved positions to registered widgets (place geometry).
+        """Apply validated saved positions when entering design mode.
 
-        Only called explicitly when selecting a widget - never on normal
-        launch, so a bad saved layout cannot break the app."""
+        This is intentionally not called during normal application launch.
+        """
         layout = config.ui_layout or {}
+        if not isinstance(layout, dict):
+            log.warning("DESIGN_LAYOUT_INVALID root=[not_a_dict]")
+            return
         applied = []
         for name, info in self._widgets.items():
             widget = info["widget"]
             screen = info["screen"]
-            pos = layout.get(screen, {}).get(name)
-            if not pos:
+            screen_layout = layout.get(screen)
+            if not isinstance(screen_layout, dict):
+                continue
+            pos = screen_layout.get(name)
+            if not isinstance(pos, dict):
+                continue
+            if not self._valid_layout_position(pos):
+                log.warning("DESIGN_LAYOUT_INVALID name=[%s] pos=[%r]", name, pos)
                 continue
             try:
                 self._switch_to_place(widget)
-                widget.place(x=pos["x"], y=pos["y"])
-                if "w" in pos and "h" in pos:
-                    try:
-                        widget.configure(width=pos["w"], height=pos["h"])
-                    except tk.TclError:
-                        pass
+                x, y = self._clamp_position(widget, pos["x"], pos["y"])
+                widget.place(x=x, y=y)
+                widget.configure(width=pos["w"], height=pos["h"])
                 self._placed.add(widget)
                 applied.append(name)
-                log.info(
-                    "DESIGN_LAYOUT_APPLY screen=[%s] name=[%s] x=[%s] y=[%s] w=[%s] h=[%s]",
-                    screen, name, pos["x"], pos["y"], pos["w"], pos["h"],
-                )
-            except tk.TclError:
+                log.info("DESIGN_LAYOUT_APPLY screen=[%s] name=[%s] x=[%s] y=[%s] w=[%s] h=[%s]", screen, name, x, y, pos["w"], pos["h"])
+            except (AttributeError, tk.TclError, TypeError, ValueError):
                 continue
         log.info("DESIGN_LAYOUT_APPLIED count=[%s] widgets=[%s]", len(applied), ", ".join(applied))
+
+    @staticmethod
+    def _valid_layout_position(pos: dict) -> bool:
+        """Reject malformed saved coordinates before changing widget geometry."""
+        for key in ("x", "y"):
+            value = pos.get(key)
+            if type(value) is not int or value < 0:
+                return False
+        for key in ("w", "h"):
+            value = pos.get(key)
+            if type(value) is not int or value <= 0:
+                return False
+        return True
 
     # ------------------------------------------------------------------ keyboard polling
 
@@ -396,7 +431,7 @@ class DesignModeManager:
         # Schedule next poll.
         try:
             self._poll_id = self._root.after(50, self._poll_keyboard)
-        except tk.TclError:
+        except (tk.TclError, AttributeError):
             self._poll_id = None
 
     def _on_tab_key(self) -> None:
@@ -424,47 +459,71 @@ class DesignModeManager:
             return
         log.info("DESIGN_SELECT screen=[%s] name=[%s]", self._widgets[name]["screen"], name)
 
-    def _on_mouse_click(self, event) -> str | None:
-        """Mouse click handler (best-effort). CustomTkinter swallows mouse
-        events on many widgets, so this may not fire for every widget.
-        Uses winfo_containing() to find the widget under the cursor, then
-        walks up the hierarchy to find a registered widget."""
-        if not self._active:
-            return None
-        log.info("DESIGN_MOUSE_CLICK x=[%s] y=[%s]", event.x_root, event.y_root)
-        try:
-            widget = self._root.winfo_containing(event.x_root, event.y_root)
-        except tk.TclError:
-            return None
-        if widget is None:
-            return None
-        # Walk up the widget hierarchy to find a registered widget.
-        found = False
-        while widget is not None and widget is not self._root:
+    def _find_registered_widget(self, widget):
+        """Walk from a Tk widget to the nearest registered design widget."""
+        while widget is not None:
             for name, info in self._widgets.items():
                 if info["widget"] is widget:
-                    found = True
-                    log.info("DESIGN_MOUSE_SELECT screen=[%s] name=[%s]", info["screen"], name)
-                    try:
-                        widget.focus_set()
-                    except tk.TclError:
-                        pass
-                    try:
-                        self.select_widget(widget, name)
-                    except Exception as e:
-                        log.error("DESIGN_MOUSE_SELECT_FAILED name=[%s] error=[%s]", name, e)
-                    break
-            if found:
-                break
+                    return widget, name
             try:
                 widget = widget.master
-            except tk.TclError:
+            except (AttributeError, tk.TclError):
                 break
-        if not found:
-            log.info("DESIGN_MOUSE_CLICK_NO_REGISTER x=[%s] y=[%s]", event.x_root, event.y_root)
+        return None, None
+
+    def _on_mouse_press(self, event) -> str | None:
+        """Select a widget and begin dragging it by mouse."""
+        if not self._active:
+            return None
+        try:
+            widget = self._root.winfo_containing(event.x_root, event.y_root)
+        except (AttributeError, tk.TclError):
+            return None
+        widget, name = self._find_registered_widget(widget)
+        if widget is None or name is None:
             if self._selected:
                 self._deselect(self._selected)
                 self._selected = None
+            return None
+        if self._selected and self._selected != name:
+            self._deselect(self._selected)
+        self._selected = name
+        try:
+            self._select_widget(widget, name)
+        except (AttributeError, tk.TclError, ValueError) as e:
+            log.error("DESIGN_MOUSE_SELECT_FAILED name=[%s] error=[%s]", name, e)
+            self._selected = None
+            return None
+        try:
+            self._drag_widget = widget
+            self._drag_start_root_x = event.x_root
+            self._drag_start_root_y = event.y_root
+            self._drag_start_x = widget.winfo_x()
+            self._drag_start_y = widget.winfo_y()
+        except (AttributeError, tk.TclError):
+            self._drag_widget = None
+        return None
+
+    def _on_mouse_motion(self, event) -> str | None:
+        """Move the dragged widget while the left button is held."""
+        widget = self._drag_widget
+        if not self._active or widget is None:
+            return None
+        if widget not in self._placed:
+            self._switch_to_place(widget)
+        dx = event.x_root - self._drag_start_root_x
+        dy = event.y_root - self._drag_start_root_y
+        x, y = self._clamp_position(widget, self._drag_start_x + dx, self._drag_start_y + dy)
+        try:
+            widget.place(x=x, y=y)
+            widget.lift()
+        except (AttributeError, tk.TclError):
+            pass
+        return None
+
+    def _on_mouse_release(self, _event) -> str | None:
+        """End an active mouse drag."""
+        self._drag_widget = None
         return None
 
     def _on_arrow_key(self, keysym: str, shift: bool, ctrl: bool) -> None:
@@ -478,9 +537,20 @@ class DesignModeManager:
         else:
             self._do_move(keysym, shift)
 
+    def _clamp_position(self, widget, x: int, y: int) -> tuple[int, int]:
+        """Keep an edited widget inside the application window."""
+        try:
+            max_x = max(0, self._root.winfo_width() - widget.winfo_width())
+            max_y = max(0, self._root.winfo_height() - widget.winfo_height())
+        except (AttributeError, tk.TclError):
+            return max(0, x), max(0, y)
+        return max(0, min(x, max_x)), max(0, min(y, max_y))
+
     def _do_move(self, keysym: str, fine: bool) -> None:
         """Move the selected widget by arrow key."""
         name = self._selected
+        if name is None:
+            return
         info = self._widgets[name]
         widget = info["widget"]
         step = _MOVE_STEP_FINE if fine else _MOVE_STEP
@@ -501,6 +571,7 @@ class DesignModeManager:
         try:
             x = widget.winfo_x() + dx
             y = widget.winfo_y() + dy
+            x, y = self._clamp_position(widget, x, y)
             widget.place(x=x, y=y)
             # Lift to front after every move so it stays on top of siblings.
             widget.lift()
@@ -512,6 +583,8 @@ class DesignModeManager:
     def _do_resize(self, keysym: str, shift: bool) -> None:
         """Resize the selected widget by Ctrl+arrow key."""
         name = self._selected
+        if name is None:
+            return
         info = self._widgets[name]
         if not info["resizable"]:
             log.info("DESIGN_RESIZE_NOT_RESIZABLE name=[%s]", name)
@@ -542,12 +615,12 @@ class DesignModeManager:
 
     # ------------------------------------------------------------------ selection
 
-    def select_widget(self, widget, name: str) -> None:
+    def select_widget(self, widget, name: str, toggle: bool = True) -> None:
         """Select a widget for editing: highlight it in green, capture geometry
         for later place() switch. Deselects any previous selection."""
         if not self._active:
             return
-        if self._selected == name:
+        if toggle and self._selected == name:
             # Selecting the same widget again deselects it.
             self._deselect(name)
             self._selected = None
@@ -575,9 +648,6 @@ class DesignModeManager:
         info["_saved_y"] = widget.winfo_y()
         info["_saved_w"] = widget.winfo_width()
         info["_saved_h"] = widget.winfo_height()
-        # Mark as not-yet-placed; _switch_to_place() will switch on first move.
-        self._placed.discard(widget)
-
         # Add green border. Some widgets (e.g. CTkScrollbar) don't support it.
         try:
             widget.configure(border_width=2, border_color=_DESIGN_BORDER)
@@ -608,11 +678,48 @@ class DesignModeManager:
             except tk.TclError:
                 pass
 
+    def _capture_original_geometry(self, widget) -> None:
+        """Capture a widget's original geometry manager and options once."""
+        if widget in self._orig_geometry:
+            return
+        record = {"manager": "unknown", "options": {}}
+        for manager in ("grid", "pack", "place"):
+            try:
+                options = getattr(widget, f"{manager}_info")()
+                if options:
+                    record = {"manager": manager, "options": dict(options)}
+                    break
+            except (AttributeError, tk.TclError):
+                pass
+        self._orig_geometry[widget] = record
+
+    def _restore_original_geometry(self) -> None:
+        """Restore each edited widget to its original geometry manager."""
+        for widget, record in self._orig_geometry.items():
+            try:
+                widget.place_forget()
+                widget.pack_forget()
+                widget.grid_forget()
+            except (AttributeError, tk.TclError):
+                pass
+            manager = record["manager"]
+            options = record["options"]
+            try:
+                if manager == "grid":
+                    widget.grid(**options)
+                elif manager == "pack":
+                    widget.pack(**options)
+                elif manager == "place":
+                    widget.place(**options)
+            except (AttributeError, tk.TclError):
+                pass
+
     def _switch_to_place(self, widget) -> None:
         """Move a widget from grid()/pack() to place() at its captured screen
         position with its captured size. Only done once per widget."""
         if widget in self._placed:
             return
+        self._capture_original_geometry(widget)
         # Find the name for this widget to get saved geometry.
         name = None
         for n, info in self._widgets.items():
@@ -667,7 +774,7 @@ class DesignModeManager:
         # behind them after switching to place().
         try:
             widget.lift()
-        except tk.TclError:
+        except (AttributeError, tk.TclError):
             pass
         self._placed.add(widget)
         if name is not None:
