@@ -3,17 +3,19 @@
 Press F12 (or click DESIGN) to enter design mode. Then:
 - Tab: cycle through registered widgets (each gets a green border)
 - Arrow keys: move the selected widget (10px steps)
-- Ctrl+Arrow keys: resize the selected widget
 - Shift+Arrow: fine-tune move (1px steps)
+- Ctrl+Arrow: resize the selected resizable widget
 - F12 again: save positions and exit
 
 Only one widget is selected at a time. Switching to place() geometry happens
-when you first move a widget, so clicking/highlighting alone never disturbs
-the layout.
+when you first move a widget, so highlighting alone never disturbs the layout.
 
 Positions are saved to config/settings.json under "ui_layout" when you exit
 design mode, and reapplied only when you re-enter. Never on normal launch,
 so a bad saved layout cannot break the app.
+
+Keyboard state is polled via Windows API (GetAsyncKeyState) which bypasses
+CustomTkinter's event swallowing entirely. No Tkinter key bindings are used.
 
 Usage:
     from ui.design_mode import design_mode
@@ -25,12 +27,26 @@ Usage:
 
 from __future__ import annotations
 
+import ctypes
 import logging
 import tkinter as tk
 
 from core.config import AppConfig
 
 log = logging.getLogger(__name__)
+
+# Windows virtual key codes.
+VK_TAB = 0x09
+VK_LEFT = 0x25
+VK_UP = 0x26
+VK_RIGHT = 0x27
+VK_DOWN = 0x28
+VK_SHIFT = 0x10
+VK_CONTROL = 0x11
+VK_F12 = 0x7B
+
+# GetAsyncKeyState returns negative (high bit set) when key is down.
+_KEY_DOWN_MASK = 0x8000
 
 # Step sizes for arrow-key moves.
 _MOVE_STEP = 10
@@ -50,16 +66,14 @@ _DRAGGABLE_CLASSES = (
     "CTkSwitch", "CTkSlider",
 )
 
-# Movement step sizes keyed by modifier.
-_MOVE_STEP_SIZES = {
-    "": _MOVE_STEP,       # plain arrow
-    "Shift": _MOVE_STEP_FINE,   # fine-tune
-    "Control": _MOVE_STEP,      # Ctrl+arrow = resize (handled separately)
-}
-
 
 class DesignModeManager:
-    """Manages keyboard-driven single-selection drag-and-drop design mode."""
+    """Manages keyboard-driven single-selection drag-and-drop design mode.
+
+    Keyboard state is polled via Windows API (GetAsyncKeyState) so it works
+    even when CustomTkinter swallows Tkinter key events. No Tkinter key
+    bindings are used at all.
+    """
 
     def __init__(self) -> None:
         self._active = False
@@ -77,6 +91,11 @@ class DesignModeManager:
         self._orig_commands: dict = {}
         # set of widgets already switched to place() geometry
         self._placed: set = set()
+        # Polling state
+        self._poll_id = None
+        # Key state tracking (to detect key press vs hold)
+        self._prev_tab = False
+        self._prev_keys: dict[int, bool] = {}
 
     # ------------------------------------------------------------------ public
 
@@ -133,8 +152,8 @@ class DesignModeManager:
         self._order = list(self._widgets.keys())
 
     def enter_design_mode(self, root, config=None) -> None:
-        """Enter design mode: add keyboard bindings to all registered widgets.
-        Nothing moves until the user tabs to and moves a widget."""
+        """Enter design mode: start keyboard polling. Nothing moves until the
+        user tabs to and moves a widget."""
         if self._active:
             return
         self._active = True
@@ -143,10 +162,8 @@ class DesignModeManager:
         self._selected = None
         self._placed = set()
         self._rebuild_order()
-
-        # Root-level keyboard bindings - reliable, no CustomTkinter issues.
-        root.bind_all("<Tab>", self._on_tab, add="+")
-        root.bind_all("<Key>", self._on_key, add="+")
+        self._prev_tab = False
+        self._prev_keys = {}
 
         log.info("DESIGN_MODE_ENTER widgets=[%s]", ", ".join(sorted(self._widgets.keys())))
         for name, info in self._widgets.items():
@@ -156,6 +173,10 @@ class DesignModeManager:
             except Exception as e:
                 log.warning("DESIGN_STYLE_FAILED name=[%s] error=[%s]", name, e)
                 continue
+
+        # Start keyboard polling via Windows API - no Tkinter key bindings.
+        log.info("DESIGN_POLL_START")
+        self._poll_keyboard()
 
     def _add_design_styling(self, widget, name: str) -> None:
         """Record original border width for a widget."""
@@ -171,15 +192,8 @@ class DesignModeManager:
         self._active = False
         log.info("DESIGN_MODE_EXIT registered=[%s] placed=[%s] selected=[%s]",
                  len(self._widgets), len(self._placed), self._selected or "none")
-        # Remove keyboard bindings.
-        try:
-            self._root.unbind_all("<Tab>")
-        except tk.TclError:
-            pass
-        try:
-            self._root.unbind_all("<Key>")
-        except tk.TclError:
-            pass
+        # Stop keyboard polling.
+        self._stop_poll()
         # Restore all button/radio/checkbox commands first.
         self.set_command_state(enabled=True)
         # Save the current layout before clearing.
@@ -190,6 +204,15 @@ class DesignModeManager:
             self._deselect(self._selected)
             self._selected = None
         self._root = None
+
+    def _stop_poll(self) -> None:
+        """Stop the keyboard polling loop."""
+        if self._poll_id is not None:
+            try:
+                self._root.after_cancel(self._poll_id)
+            except tk.TclError:
+                pass
+            self._poll_id = None
 
     def set_command_state(self, enabled: bool) -> None:
         """Enable or disable commands for all registered command widgets
@@ -286,13 +309,55 @@ class DesignModeManager:
                 continue
         log.info("DESIGN_LAYOUT_APPLIED count=[%s] widgets=[%s]", len(applied), ", ".join(applied))
 
-    # ------------------------------------------------------------------ keyboard
+    # ------------------------------------------------------------------ keyboard polling
 
-    def _on_tab(self, event) -> str:
-        """Cycle to the next registered widget. Returns 'break' to prevent
-        default Tab focus traversal."""
+    def _poll_keyboard(self) -> None:
+        """Poll keyboard state every 50ms via Windows API GetAsyncKeyState.
+
+        Detects key PRESSES (transition from up to down), not holds, so each
+        Tab/arrow key press triggers exactly one action. Bypasses CustomTkinter
+        entirely - no Tkinter key bindings are used."""
+        if not self._active:
+            return
+        try:
+            user32 = ctypes.windll.user32
+        except AttributeError:
+            log.error("DESIGN_POLL_USER32_FAILED")
+            return
+
+        # Check Tab for widget cycling (press only, not hold).
+        tab_down = bool(user32.GetAsyncKeyState(VK_TAB) & _KEY_DOWN_MASK)
+        if tab_down and not self._prev_tab:
+            self._on_tab_key()
+        self._prev_tab = tab_down
+
+        # Check arrow keys for move/resize.
+        arrow_keys = {
+            VK_LEFT: "Left",
+            VK_RIGHT: "Right",
+            VK_UP: "Up",
+            VK_DOWN: "Down",
+        }
+        for vk, keysym in arrow_keys.items():
+            down = bool(user32.GetAsyncKeyState(vk) & _KEY_DOWN_MASK)
+            prev = self._prev_keys.get(vk, False)
+            if down and not prev:
+                shift_down = bool(user32.GetAsyncKeyState(VK_SHIFT) & _KEY_DOWN_MASK)
+                ctrl_down = bool(user32.GetAsyncKeyState(VK_CONTROL) & _KEY_DOWN_MASK)
+                self._on_arrow_key(keysym, shift_down, ctrl_down)
+            self._prev_keys[vk] = down
+
+        # Schedule next poll.
+        try:
+            self._poll_id = self._root.after(50, self._poll_keyboard)
+        except tk.TclError:
+            self._poll_id = None
+
+    def _on_tab_key(self) -> None:
+        """Cycle to the next registered widget when Tab is pressed."""
         if not self._active or not self._order:
-            return None
+            log.warning("DESIGN_TAB_IGNORED active=[%s] order_len=[%s]", self._active, len(self._order))
+            return
         # Deselect current.
         if self._selected:
             self._deselect(self._selected)
@@ -310,28 +375,19 @@ class DesignModeManager:
         except Exception as e:
             log.error("DESIGN_SELECT_FAILED name=[%s] error=[%s]", name, e)
             self._selected = None
-            return None
+            return
         log.info("DESIGN_SELECT screen=[%s] name=[%s]", self._widgets[name]["screen"], name)
-        return "break"
 
-    def _on_key(self, event) -> str | None:
-        """Handle arrow keys for move/resize of the selected widget."""
+    def _on_arrow_key(self, keysym: str, shift: bool, ctrl: bool) -> None:
+        """Handle arrow key press for move/resize of the selected widget."""
         if not self._active or self._selected is None:
-            return None
-        keysym = event.keysym
-        if keysym not in ("Up", "Down", "Left", "Right"):
-            return None
-
-        state = event.state
-        shift = bool(state & 0x0001)   # Shift mask
-        control = bool(state & 0x0004)  # Control mask
-
-        # Ctrl+arrow = resize; otherwise move.
-        if control:
+            log.warning("DESIGN_ARROW_IGNORED active=[%s] selected=[%s] keysym=[%s]",
+                        self._active, self._selected, keysym)
+            return
+        if ctrl:
             self._do_resize(keysym, shift)
         else:
             self._do_move(keysym, shift)
-        return "break"
 
     def _do_move(self, keysym: str, fine: bool) -> None:
         """Move the selected widget by arrow key."""
@@ -362,15 +418,15 @@ class DesignModeManager:
         except tk.TclError:
             pass
 
-    def _do_resize(self, keysym: str, fine: bool) -> None:
+    def _do_resize(self, keysym: str, shift: bool) -> None:
         """Resize the selected widget by Ctrl+arrow key."""
         name = self._selected
         info = self._widgets[name]
         if not info["resizable"]:
             log.info("DESIGN_RESIZE_NOT_RESIZABLE name=[%s]", name)
             return
-        widget = widget = info["widget"]
-        step = _MOVE_STEP_FINE if fine else _RESIZE_STEP
+        widget = info["widget"]
+        step = _MOVE_STEP_FINE if shift else _RESIZE_STEP
         dw = dh = 0
         if keysym == "Left":
             dw = -step
@@ -400,7 +456,7 @@ class DesignModeManager:
         if not self._active:
             return
         if self._selected == name:
-            # Clicking/tabbing the same widget again deselects it.
+            # Selecting the same widget again deselects it.
             self._deselect(name)
             self._selected = None
             log.info("DESIGN_DESELECT name=[%s]", name)
@@ -421,7 +477,7 @@ class DesignModeManager:
     def _select_widget(self, widget, name: str) -> None:
         """Highlight widget in green, capture geometry for later place() switch.
         Does NOT switch to place() yet - that happens on first move/resize,
-        so clicking/tabbing alone never disturbs the layout."""
+        so highlighting alone never disturbs the layout."""
         info = self._widgets[name]
         info["_saved_x"] = widget.winfo_x()
         info["_saved_y"] = widget.winfo_y()
