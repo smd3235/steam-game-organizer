@@ -28,6 +28,7 @@ Usage:
 from __future__ import annotations
 
 import ctypes
+import ctypes.wintypes
 import logging
 import tkinter as tk
 
@@ -45,8 +46,12 @@ VK_SHIFT = 0x10
 VK_CONTROL = 0x11
 VK_F12 = 0x7B
 
-# GetAsyncKeyState returns negative (high bit set) when key is down.
+# GetAsyncKeyState returns SHORT; high bit (0x8000) set when key is down.
 _KEY_DOWN_MASK = 0x8000
+
+_user32 = ctypes.windll.user32
+_user32.GetAsyncKeyState.argtypes = [ctypes.wintypes.INT]
+_user32.GetAsyncKeyState.restype = ctypes.wintypes.SHORT
 
 # Step sizes for arrow-key moves.
 _MOVE_STEP = 10
@@ -322,8 +327,8 @@ class DesignModeManager:
         if not self._active:
             return
         try:
-            user32 = ctypes.windll.user32
-        except AttributeError:
+            user32 = _user32
+        except NameError:
             log.error("DESIGN_POLL_USER32_FAILED")
             return
 
@@ -578,10 +583,13 @@ class DesignModeManager:
             log.warning("DESIGN_PLACE_FAILED name=[%s] error=[%s]", name, e)
             pass
         self._placed.add(widget)
-        log.info(
-            "DESIGN_PLACE name=[%s] screen=[%s] x=[%s] y=[%s] w=[%s] h=[%s]",
-            name, self._widgets[name]["screen"], x, y, w, h,
-        )
+        if name is not None:
+            log.info(
+                "DESIGN_PLACE name=[%s] screen=[%s] x=[%s] y=[%s] w=[%s] h=[%s]",
+                name, self._widgets[name]["screen"], x, y, w, h,
+            )
+        else:
+            log.warning("DESIGN_PLACE name=[UNKNOWN] x=[%s] y=[%s] w=[%s] h=[%s]", x, y, w, h)
 
 
 design_mode = DesignModeManager()
