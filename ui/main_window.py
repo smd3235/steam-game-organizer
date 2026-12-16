@@ -203,24 +203,27 @@ class MainWindow:
         # widgets inside views are intentionally NOT registered - switching
         # them to place() would destroy the nested grid/pack layouts inside
         # each view and blank the screen. Only top-level chrome containers
-        # and buttons are movable.
-        design_mode.register(self.head, "head", screen="main")
-        design_mode.register(self.nav, "nav", screen="main")
+        # Register all main-window chrome widgets for design mode.
+        # All are resizable - switching to place() is safe with single-selection
+        # since only one widget switches at a time.
+        design_mode.register(self.head, "head", screen="main", resizable=True)
+        design_mode.register(self.nav, "nav", screen="main", resizable=True)
         for key, b in self.nav_buttons.items():
-            design_mode.register(b, f"nav_{key}", screen="main")
-        design_mode.register(self.nav_summary, "nav_summary", screen="main")
+            design_mode.register(b, f"nav_{key}", screen="main", resizable=True)
+        design_mode.register(self.nav_summary, "nav_summary", screen="main", resizable=True)
         design_mode.register(self.body, "body", screen="main", resizable=True)
-        design_mode.register(self.foot, "foot", screen="main")
-        design_mode.register(self.status, "status", screen="main")
-        design_mode.register(self.setup_btn, "setup_btn", screen="main")
-        design_mode.register(self.regen_btn, "regen_btn", screen="main")
-        design_mode.register(self.health_btn, "health_btn", screen="main")
-        design_mode.register(self.diag_btn, "diag_btn", screen="main")
-        design_mode.register(self.runtime, "runtime", screen="main")
-        # Register leaf widgets inside each view so buttons, labels, entries
-        # etc. can be individually selected and dragged in design mode.
-        # Frames/containers are intentionally NOT registered because moving
-        # a container would detach and destroy the view's nested layout.
+        design_mode.register(self.foot, "foot", screen="main", resizable=True)
+        design_mode.register(self.status, "status", screen="main", resizable=True)
+        design_mode.register(self.setup_btn, "setup_btn", screen="main", resizable=True)
+        design_mode.register(self.regen_btn, "regen_btn", screen="main", resizable=True)
+        design_mode.register(self.health_btn, "health_btn", screen="main", resizable=True)
+        design_mode.register(self.diag_btn, "diag_btn", screen="main", resizable=True)
+        design_mode.register(self.runtime, "runtime", screen="main", resizable=True)
+        # Register all widgets inside each view for design mode - buttons,
+        # labels, entries, frames, etc. All are individually selectable and
+        # resizable. Switching to place() is safe with single-selection since
+        # only one widget switches at a time, and children move with their
+        # parent frame.
         reg_count = 0
         for key, view in self.views.items():
             reg_count += design_mode.register_tree(view, screen=key)

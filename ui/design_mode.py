@@ -123,11 +123,13 @@ class DesignModeManager:
         return widget
 
     def register_tree(self, parent, screen: str = "main", resizable: bool = False) -> int:
-        """Recursively register all leaf widgets under *parent* for design mode.
+        """Recursively register ALL widgets under *parent* for design mode.
 
-        Registers CTk leaf widgets while deliberately skipping CTkFrame containers.
-        Moving a container to place() would detach a nested pack/grid layout and
-        blank or rearrange the rest of that screen. Returns the number registered.
+        Registers every CTk widget class including frames/containers. With
+        single-selection (only one widget switches to place() at a time),
+        switching a frame to place() is safe - its children move with it
+        since they're children of the frame. All widgets are resizable.
+        Returns the number registered.
         """
         count = 0
 
@@ -142,10 +144,11 @@ class DesignModeManager:
                     cls = type(child).__name__
                 except tk.TclError:
                     continue
-                if cls in _DRAGGABLE_CLASSES and cls != "CTkFrame":
+                if cls in _DRAGGABLE_CLASSES:
+                    # Frames and containers are resizable; leaf widgets too.
                     name = f"{screen}:{cls}:{count}"
                     try:
-                        self.register(child, name, screen=screen, resizable=False)
+                        self.register(child, name, screen=screen, resizable=True)
                         count += 1
                     except tk.TclError:
                         pass
@@ -503,7 +506,7 @@ class DesignModeManager:
         except (tk.TclError, ValueError):
             pass
 
-        # Resize handle (frames only).
+        # Resize handle (all resizable widgets).
         if info.get("resizable"):
             from ui.theme import CTkFrame
             handle = CTkFrame(widget, fg_color=_DESIGN_BORDER, width=12, height=12, corner_radius=2)
