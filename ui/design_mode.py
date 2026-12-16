@@ -327,27 +327,31 @@ class DesignModeManager:
             log.error("DESIGN_POLL_USER32_FAILED")
             return
 
-        # Check Tab for widget cycling (press only, not hold).
-        tab_down = bool(user32.GetAsyncKeyState(VK_TAB) & _KEY_DOWN_MASK)
-        if tab_down and not self._prev_tab:
-            self._on_tab_key()
-        self._prev_tab = tab_down
+        # Wrap all key handling in try/except so one bad key never kills polling.
+        try:
+            # Check Tab for widget cycling (press only, not hold).
+            tab_down = bool(user32.GetAsyncKeyState(VK_TAB) & _KEY_DOWN_MASK)
+            if tab_down and not self._prev_tab:
+                self._on_tab_key()
+            self._prev_tab = tab_down
 
-        # Check arrow keys for move/resize.
-        arrow_keys = {
-            VK_LEFT: "Left",
-            VK_RIGHT: "Right",
-            VK_UP: "Up",
-            VK_DOWN: "Down",
-        }
-        for vk, keysym in arrow_keys.items():
-            down = bool(user32.GetAsyncKeyState(vk) & _KEY_DOWN_MASK)
-            prev = self._prev_keys.get(vk, False)
-            if down and not prev:
-                shift_down = bool(user32.GetAsyncKeyState(VK_SHIFT) & _KEY_DOWN_MASK)
-                ctrl_down = bool(user32.GetAsyncKeyState(VK_CONTROL) & _KEY_DOWN_MASK)
-                self._on_arrow_key(keysym, shift_down, ctrl_down)
-            self._prev_keys[vk] = down
+            # Check arrow keys for move/resize.
+            arrow_keys = {
+                VK_LEFT: "Left",
+                VK_RIGHT: "Right",
+                VK_UP: "Up",
+                VK_DOWN: "Down",
+            }
+            for vk, keysym in arrow_keys.items():
+                down = bool(user32.GetAsyncKeyState(vk) & _KEY_DOWN_MASK)
+                prev = self._prev_keys.get(vk, False)
+                if down and not prev:
+                    shift_down = bool(user32.GetAsyncKeyState(VK_SHIFT) & _KEY_DOWN_MASK)
+                    ctrl_down = bool(user32.GetAsyncKeyState(VK_CONTROL) & _KEY_DOWN_MASK)
+                    self._on_arrow_key(keysym, shift_down, ctrl_down)
+                self._prev_keys[vk] = down
+        except Exception as e:
+            log.error("DESIGN_POLL_KEY_ERROR error=[%s]", e)
 
         # Schedule next poll.
         try:
