@@ -91,6 +91,8 @@ class DesignModeManager:
         self._orig_commands: dict = {}
         # set of widgets already switched to place() geometry
         self._placed: set = set()
+        # widget -> resize handle widget (child CTkFrame at bottom-right)
+        self._handles: dict = {}
         # Polling state
         self._poll_id = None
         # Key state tracking (to detect key press vs hold)
