@@ -75,7 +75,9 @@ _DRAGGABLE_CLASSES = (
     "CTkSwitch", "CTkSlider", "CTkScrollableFrame", "CTkCanvas",
 )
 
-_CONTAINER_CLASSES = {"CTkFrame", "CTkScrollableFrame"}
+# Container classes are now registerable; children move with their parent
+# frame when switched to place(), so there's no nested-layout destruction.
+_CONTAINER_CLASSES: set = set()
 
 
 class DesignModeManager:
@@ -210,9 +212,6 @@ class DesignModeManager:
         # Start keyboard polling via Windows API - no Tkinter key bindings.
         log.info("DESIGN_POLL_START")
         self._poll_keyboard()
-
-        if config is not None:
-            self.load_layout(config)
 
         # Press, motion, and release implement real mouse dragging. Existing
         # bind-all scripts are restored on exit instead of clearing app bindings.
@@ -494,7 +493,11 @@ class DesignModeManager:
             log.error("DESIGN_MOUSE_SELECT_FAILED name=[%s] error=[%s]", name, e)
             self._selected = None
             return None
+        # Switch to place() and capture drag start from the placed position so
+        # the first motion doesn't jump back to the grid/pack origin.
         try:
+            if widget not in self._placed:
+                self._switch_to_place(widget)
             self._drag_widget = widget
             self._drag_start_root_x = event.x_root
             self._drag_start_root_y = event.y_root
@@ -632,7 +635,7 @@ class DesignModeManager:
         # Select the new widget.
         self._selected = name
         try:
-            self._select_widget(widget, name)
+            self.select_widget(widget, name)
         except Exception as e:
             log.error("DESIGN_SELECT_FAILED name=[%s] error=[%s]", name, e)
             self._selected = None
