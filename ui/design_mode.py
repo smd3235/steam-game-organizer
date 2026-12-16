@@ -129,6 +129,12 @@ class DesignModeManager:
     def enter_design_mode(self, root, config=None) -> None:
         """Enter design mode: add click bindings to all registered widgets.
         Saved positions are applied first; no unselected widget moves."""
+        # Direct file debug - bypass logging system
+        try:
+            with open("temp/design_debug.txt", "a") as f:
+                f.write(f"ENTER_DESIGN_MODE active={self._active} root={root}\n")
+        except Exception:
+            pass
         if self._active:
             return
         self._active = True
@@ -352,6 +358,11 @@ class DesignModeManager:
     def _on_widget_click(self, event, widget, name: str) -> str | None:
         """Per-widget click handler - fires when bind_all doesn't (e.g. CTkButton
         swallows <Button-1>). Delegates to the same selection logic as root click."""
+        try:
+            with open("temp/design_debug.txt", "a") as f:
+                f.write(f"WIDGET_CLICK active={self._active} name={name} x={event.x_root} y={event.y_root}\n")
+        except Exception:
+            pass
         if not self._active:
             return None
         log.info("DESIGN_CLICK_WIDGET screen=[%s] name=[%s]", self._widgets[name]["screen"], name)
@@ -382,6 +393,11 @@ class DesignModeManager:
         then matches it against registered widgets. This is more reliable
         than per-widget bindings on CustomTkinter widgets, which swallow
         their own events."""
+        try:
+            with open("temp/design_debug.txt", "a") as f:
+                f.write(f"ROOT_CLICK active={self._active} x={event.x_root} y={event.y_root}\n")
+        except Exception:
+            pass
         if not self._active:
             return None
         log.info("DESIGN_CLICK_ROOT x=[%s] y=[%s]", event.x_root, event.y_root)
@@ -452,12 +468,12 @@ class DesignModeManager:
             self._poll_id = None
 
     def _poll_mouse(self):
-        """Poll mouse position every 50ms to detect hover over registered widgets.
-
-        Doesn't rely on event propagation - works even when CustomTkinter
-        swallows mouse events internally. Logs DESIGN_HOVER when the mouse
-        is over a registered widget so we can see what the user is hovering
-        over even if click bindings don't fire."""
+        """Poll mouse position every 50ms to detect hover over registered widgets."""
+        try:
+            with open("temp/design_debug.txt", "a") as f:
+                f.write(f"POLL_MOUSE active={self._active}\n")
+        except Exception:
+            pass
         if not self._active:
             return
         try:
@@ -523,6 +539,11 @@ class DesignModeManager:
         bind_class binds to all widgets of a given class at the Tcl level,
         which may catch events that bind_all misses on CustomTkinter widgets.
         Walks up the widget hierarchy to find a registered widget."""
+        try:
+            with open("temp/design_debug.txt", "a") as f:
+                f.write(f"CLASS_CLICK active={self._active} x={event.x_root} y={event.y_root}\n")
+        except Exception:
+            pass
         if not self._active:
             return None
         log.info("DESIGN_CLICK_CLASS x=[%s] y=[%s]", event.x_root, event.y_root)
@@ -648,6 +669,11 @@ class DesignModeManager:
     def select_widget(self, widget, name: str) -> None:
         """Select a widget for editing: highlight it in green, switch it to
         place() geometry, enable drag/resize. Deselects any previous selection."""
+        try:
+            with open("temp/design_debug.txt", "a") as f:
+                f.write(f"SELECT_WIDGET active={self._active} selected={self._selected} name={name}\n")
+        except Exception:
+            pass
         if not self._active:
             return
         if self._selected == name:
@@ -782,6 +808,11 @@ class DesignModeManager:
     # ------------------------------------------------------------ drag handlers
 
     def _drag_motion(self, event) -> None:
+        try:
+            with open("temp/design_debug.txt", "a") as f:
+                f.write(f"DRAG_MOTION active={self._active} selected={self._selected} x={event.x_root} y={event.y_root}\n")
+        except Exception:
+            pass
         if not self._active or self._selected is None:
             return
         # Look up the selected widget.
@@ -809,6 +840,11 @@ class DesignModeManager:
             pass
 
     def _drag_end(self, event) -> None:
+        try:
+            with open("temp/design_debug.txt", "a") as f:
+                f.write(f"DRAG_END active={self._active} selected={self._selected} x={event.x_root} y={event.y_root}\n")
+        except Exception:
+            pass
         # Look up the selected widget.
         info = self._widgets.get(self._selected) if self._selected else None
         if info:
@@ -828,6 +864,11 @@ class DesignModeManager:
     # ---------------------------------------------------------- resize handlers
 
     def _resize_start(self, event, widget, name: str) -> None:
+        try:
+            with open("temp/design_debug.txt", "a") as f:
+                f.write(f"RESIZE_START active={self._active} selected={self._selected} name={name} x={event.x_root} y={event.y_root}\n")
+        except Exception:
+            pass
         if not self._active or self._selected != name:
             return
         log.info("DESIGN_RESIZE_START name=[%s]", name)
@@ -839,6 +880,11 @@ class DesignModeManager:
         }
 
     def _resize_motion(self, event, widget) -> None:
+        try:
+            with open("temp/design_debug.txt", "a") as f:
+                f.write(f"RESIZE_MOTION active={self._active} selected={self._selected} x={event.x_root} y={event.y_root}\n")
+        except Exception:
+            pass
         if not self._active or self._selected is None:
             return
         selected_name = None
