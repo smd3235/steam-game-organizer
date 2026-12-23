@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-23 22:15 — style(frozen): use ternary for bundle-root selection
+- `steam_game_organizer.py`: replace the if/else block selecting the app root with a ternary expression (semantically identical) so ruff check . stays clean (SIM108). No behavior change.
+
 ### 2026-12-23 22:10 — test: add regression tests for .ui loading and filename normalization
 - `tests/test_ui_form_loading.py`: one test per runtime `.ui` form MainWindow loads at startup (setup, scan, review, organize, artwork, done, batch-extract, extract-result), guarding the frozen-exe launch crash; all 8 pass.
 - `tests/test_filename_normalize.py`: 40 tests for `normalize_name`, `identity_key`, `version_key` covering release-group, region, content-tag, crack-by, trailing-indicator, and version-stamp stripping from AGENTS.md Steam Match Troubleshooting, plus `identity_key` folding and `version_key` ordering.

@@ -11,10 +11,7 @@ from pathlib import Path
 # files (core/, services/, ui/, runtime/) live beside the exe at the bundle root
 # (sys.executable). Use the bundle root so imports resolve to the loose files and
 # __file__ points there rather than into _internal/.
-if getattr(sys, "frozen", False):
-    _root = Path(sys.executable).resolve().parent
-else:
-    _root = Path(__file__).resolve().parent
+_root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 sys.path.insert(0, str(_root))
 sys.path.insert(0, str(_root / "runtime" / "Lib" / "site-packages"))
 
