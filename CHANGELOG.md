@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-23 — fix: protocol handler no longer wedges on extract
+- `core/handle_uri.py`, `core/handle_batch_uri.py`, `core/handle_multi_uri.py`: the extract/batch/multi protocol handlers passed `on_finished` to `run_batch_window()` only after it had already called `start()` and launched the job thread. A job that completed before that assignment left `root.quit()` uncalled, so the handler wedged on `root.mainloop()` and the Extract button appeared dead. The callback is now passed in before `start()`, so it fires on every outcome and the handler process exits.
+
 ### 2026-12-16 — fix: complete design mode layout editing
 - `ui/design_mode.py`: persisted layouts now load when entering design mode, saved entries are validated, container frames are excluded from recursive editing, mouse dragging is implemented, movement is bounded, and original geometry managers are restored on exit.
 - `core/config.py`: layout assignment no longer performs an extra settings save.

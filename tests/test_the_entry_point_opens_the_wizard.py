@@ -108,6 +108,12 @@ class TheEntryPointOpensTheWizard(unittest.TestCase):
                                            destination=str(self.sandbox / "Extracted" / "game"),
                                            already_done=0)
 
+        def make_window(*args, **kwargs):
+            # run_batch_window installs on_finished before it starts the job, so the
+            # callback the handler passes must land on the window the test drives.
+            fake_window.on_finished = kwargs.get("on_finished")
+            return fake_window
+
         def complete():
             time.sleep(0.2)
             fake_window.on_finished(job)
@@ -117,7 +123,7 @@ class TheEntryPointOpensTheWizard(unittest.TestCase):
         def run():
             result["code"] = _handle_uri(uri, self.config, self.logger)
 
-        with unittest.mock.patch("ui.batch_extract_window.run_batch_window", return_value=fake_window), \
+        with unittest.mock.patch("ui.batch_extract_window.run_batch_window", side_effect=make_window), \
              unittest.mock.patch("tkinter.Tk", return_value=root), \
              unittest.mock.patch("core.handle_uri.build_name_map", return_value={}), \
              unittest.mock.patch("services.extract_service.ExtractService.find_tool",

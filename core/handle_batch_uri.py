@@ -48,12 +48,6 @@ def _handle_batch_uri(uri, config, logger):
     name_map = build_name_map(logger, config.library_root)
     plan = plan_batch(config.library_root, request.destination, request.category, logger, name_map=name_map)
 
-    # Open the window and start extraction immediately.
-    plan_holder = {}
-    window = run_batch_window(root, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan)
-    window.cancel_btn.configure(state="disabled", text="CANCEL")
-    window.cancel_btn.configure(command=lambda: _cancel_planning(window, plan_holder, root, outcome))
-
     def finished(job):
         # Non-zero only when nothing usable came out. A run of 176 with three failures produced 173 working game
         # folders, and reporting the whole run as failed would train people to ignore the exit code.
@@ -67,7 +61,15 @@ def _handle_batch_uri(uri, config, logger):
         # root.mainloop() below returns and this protocol-handler process exits.
         root.quit()
 
-    window.on_finished = finished
+    # Open the window and start extraction immediately. on_finished is passed in
+    # here, before run_batch_window() calls start(), so the finished callback is
+    # already installed when the job thread reports done - the window cannot
+    # complete and leave root.mainloop() wedged on a handler with no callback.
+    plan_holder = {}
+    window = run_batch_window(root, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan, on_finished=finished)
+    window.cancel_btn.configure(state="disabled", text="CANCEL")
+    window.cancel_btn.configure(command=lambda: _cancel_planning(window, plan_holder, root, outcome))
+
     root.mainloop()
     # A closed window mid-run leaves the job cancelling itself; the code reflects what was actually unpacked.
     return outcome["code"]

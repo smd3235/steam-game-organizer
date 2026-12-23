@@ -99,12 +99,6 @@ def _handle_multi_uri(uri, config, logger):
         plan.items.append(BatchItem(archive=archive, destination=target, name=archive.stem, size=size))
     plan.total_bytes = sum(item.size for item in plan.items)
 
-    # Open the window and start extraction immediately.
-    plan_holder = {}
-    window = run_batch_window(root, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan)
-    window.cancel_btn.configure(state="disabled", text="CANCEL")
-    window.cancel_btn.configure(command=lambda: _cancel_planning(window, plan_holder, root, outcome))
-
     def finished(job):
         outcome["code"] = 0 if job.succeeded else 1
         from services.catalog_status import status_from_run, write_status
@@ -114,6 +108,14 @@ def _handle_multi_uri(uri, config, logger):
         # root.mainloop() below returns and this protocol-handler process exits.
         root.quit()
 
-    window.on_finished = finished
+    # Open the window and start extraction immediately. on_finished is passed in
+    # here, before run_batch_window() calls start(), so the finished callback is
+    # already installed when the job thread reports done - the window cannot
+    # complete and leave root.mainloop() wedged on a handler with no callback.
+    plan_holder = {}
+    window = run_batch_window(root, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan, on_finished=finished)
+    window.cancel_btn.configure(state="disabled", text="CANCEL")
+    window.cancel_btn.configure(command=lambda: _cancel_planning(window, plan_holder, root, outcome))
+
     root.mainloop()
     return outcome["code"]
