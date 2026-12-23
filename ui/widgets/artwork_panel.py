@@ -1,44 +1,59 @@
 """Artwork panel on the Review screen — shows the matched game's Steam artwork
-(primary hero/grid logo/icon) with fallback to placeholder text."""
+(primary hero/grid logo/icon) with fallback to placeholder text.
+
+2026-12-23: Migrated from CustomTkinter to PySide6. CTkFrame/CTkLabel/CTkImage replaced
+with QFrame/QLabel/QPixmap; pack() replaced with QVBoxLayout; winfo_width/height replaced
+with width()/height(); configure(image=...) replaced with setPixmap().
+"""
 
 from __future__ import annotations
 
-import customtkinter as ctk
 import shutil, subprocess
+from io import BytesIO
 from PIL import Image
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap, QImage
+from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 from services.artwork_service import image_shape
-from ui.theme import PANEL2, BORDER, MUTED, ACCENT, ACCENT_HI, CTkLabel
+from ui.theme import PANEL2, BORDER, MUTED, ACCENT, QFrame as _QFrame, QLabel as _QLabel  # noqa: F401
 
 
-class ArtworkPanel(ctk.CTkFrame):
+class ArtworkPanel(QFrame):
     def __init__(self, parent):
-        super().__init__(parent, fg_color=PANEL2, border_color=BORDER, border_width=2, height=540)
+        super().__init__(parent)
+        self.setStyleSheet(f"background-color: {PANEL2}; border: 2px solid {BORDER}; border-radius: 4px;")
         self.photo = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
         # Title label above the artwork image
-        self.title_label = CTkLabel(self, text="ARTWORK", fg_color=PANEL2, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold"))
-        self.title_label.pack(anchor="w", padx=10, pady=(8, 2))
+        self.title_label = QLabel("ARTWORK", self)
+        self.title_label.setStyleSheet(f"color: {ACCENT}; font-weight: bold; font-size: 11px; background-color: {PANEL2};")
+        self.title_label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        layout.addWidget(self.title_label)
+
         # Image label below the title
-        self.label = CTkLabel(self, text="Loading…", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 11), justify="center")
-        self.label.pack(expand=True, padx=10, pady=(2, 10))
+        self.label = QLabel("Loading…", self)
+        self.label.setStyleSheet(f"color: {MUTED}; font-size: 11px; background-color: {PANEL2};")
+        self.label.setAlignment(Qt.AlignCenter)
+        self.label.setWordWrap(True)
+        layout.addWidget(self.label, stretch=1)
 
     def show(self, result):
         if not result:
-            self.label.configure(image="", text="No artwork", compound="center", text_color=MUTED)
+            self.label.setText("No artwork")
+            self.label.setStyleSheet(f"color: {MUTED}; background-color: {PANEL2};")
+            self.label.setPixmap(None)
             return
         candidates = []
         asset_paths = {name: path for name, path in result.assets.items() if path and name not in ("background", "background_raw")}
-        # Header image is the canonical banner: prefer it above the primary path and every other asset so a
-        # game whose header.jpg CDN URL 404'd (leaving a grid_portrait primary) still shows its banner header
-        # from the appdetails asset bundle, not the portrait grid.
         if "header_image" in asset_paths:
             header = asset_paths.pop("header_image")
             if header and header.exists():
                 candidates.append(header)
         if result.path:
             candidates.append(result.path)
-        # Remaining assets are ordered by banner preference: library_hero is the widest, then capsules,
-        # then library_capsule (which may be portrait), then logo and icon. This ensures every horizontal
-        # banner-style image is tried before any grid portrait image.
         banner_order = ["library_hero", "capsule_image", "capsule_imagev5", "library_capsule", "library_logo", "icon"]
 
         def asset_priority(name):
@@ -49,29 +64,32 @@ class ArtworkPanel(ctk.CTkFrame):
 
         ordered_assets = sorted(asset_paths.items(), key=lambda item: asset_priority(item[0]))
         candidates.extend(path for name, path in ordered_assets if path not in candidates)
-        # Banner/landscape art (Steam header, library hero, capsule) is preferred over portrait grid art,
-        # which is frequently unavailable anyway; fall back to portrait, then anything else.
         banner_candidates = [path for path in candidates if path and path.exists() and not self._is_portrait(path)]
         portrait_candidates = [path for path in candidates if path.exists() and self._is_portrait(path)]
         candidates = banner_candidates or portrait_candidates or [path for path in candidates if path.exists()]
         if not candidates:
-            self.label.configure(image="", text="No artwork", compound="center", text_color=MUTED)
+            self.label.setText("No artwork")
+            self.label.setStyleSheet(f"color: {MUTED}; background-color: {PANEL2};")
+            self.label.setPixmap(None)
             return
         for path in candidates:
             if not path or not path.exists():
                 continue
             try:
                 img = Image.open(path)
-                w = self.winfo_width()
-                h = self.winfo_height()
+                w = self.width()
+                h = self.height()
                 if w < 2:
-                    w = self.winfo_reqwidth() or 870
+                    w = 870
                 if h < 2:
-                    h = self.winfo_reqheight() or 420
+                    h = 420
                 img.thumbnail((max(20, w - 2), max(20, h - 2)))
-                ctk_img = ctk.CTkImage(light_image=img, dark_image=img, size=(img.width, img.height))
-                self.photo = ctk_img
-                self.label.configure(image=self.photo, compound="center", text="", text_color=ACCENT)
+                qimg = QImage(img.tobytes("raw", "RGBA"), img.width, img.height, QImage.Format.Format_RGBA8888)
+                pixmap = QPixmap.fromImage(qimg)
+                self.photo = pixmap
+                self.label.setPixmap(pixmap)
+                self.label.setText("")
+                self.label.setStyleSheet(f"color: {ACCENT}; background-color: {PANEL2};")
                 return
             except Exception:
                 pass
@@ -84,15 +102,19 @@ class ArtworkPanel(ctk.CTkFrame):
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10,
                         check=False)
                     if converted.returncode == 0 and converted.stdout:
-                        ctk_img = ctk.CTkImage(light_image=Image.open(__import__('io').BytesIO(converted.stdout)),
-                                               dark_image=Image.open(__import__('io').BytesIO(converted.stdout)),
-                                               size=(230, 230))
-                        self.photo = ctk_img
-                        self.label.configure(image=self.photo, compound="center", text="", text_color=ACCENT)
+                        img2 = Image.open(BytesIO(converted.stdout))
+                        qimg2 = QImage(img2.tobytes("raw", "RGBA"), img2.width, img2.height, QImage.Format.Format_RGBA8888)
+                        pixmap2 = QPixmap.fromImage(qimg2)
+                        self.photo = pixmap2
+                        self.label.setPixmap(pixmap2)
+                        self.label.setText("")
+                        self.label.setStyleSheet(f"color: {ACCENT}; background-color: {PANEL2};")
                         return
             except Exception:
                 pass
-        self.label.configure(image="", text=self._why(result, candidates), compound="center", text_color=MUTED)
+        self.label.setText(self._why(result, candidates))
+        self.label.setStyleSheet(f"color: {MUTED}; background-color: {PANEL2};")
+        self.label.setPixmap(None)
 
     def _why(self, result, candidates):
         """Name the reason the picture is missing, rather than a flat refusal.

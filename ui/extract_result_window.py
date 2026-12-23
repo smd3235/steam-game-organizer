@@ -10,26 +10,39 @@ batch "Last run" banner, and writing a single-archive outcome there would make t
 "Last run: 1 of 1 extracted" after every click, redundant with this dialog.
 
 It is kept separate from the multi-game batch window so neither needs to know the other exists.
+
+Layout is defined in ui/forms/extract_result_window.ui and widgets are found at runtime via findChild().
+Visual design happens in Qt Designer; behavior (callbacks, data binding) lives here.
+
+2026-12-23: Migrated from CustomTkinter to PySide6. Layout now loaded from extract_result_window.ui via QUiLoader;
+CTkToplevel/CTkFrame/CTkLabel/CTkButton/CTkProgressBar replaced with QDialog/QFrame/QLabel/QPushButton/
+QProgressBar; pack() replaced with QVBoxLayout; place() replaced with layout alignment; after()
+replaced with QTimer; protocol() replaced with closeEvent; wait_window replaced with exec();
+clipboard access via QApplication.clipboard().
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 import os
 import threading
 import time
-import customtkinter as ctk
-import tkinter as tk
-from pathlib import Path
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (
+    QDialog, QFrame, QLabel, QPushButton, QProgressBar,
+    QVBoxLayout, QHBoxLayout, QApplication,
+)
 
-from ui.custom_theme import ACCENT, ACCENT_HOVER, BG, GREEN, MUTED, ORANGE, PANEL2, PANEL3, RED, TEXT, Theme, CTkFrame, CTkLabel, CTkButton, CTkProgressBar
+from ui.theme import load_ui, ACCENT, ACCENT_HOVER, BG, BORDER, GREEN, MUTED, ORANGE, PANEL2, PANEL3, RED, TEXT, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QProgressBar as _QProgressBar  # noqa: F401
+
+_UI_DIR = Path(__file__).resolve().parent / "forms"
 
 
-class ExtractProgressDialog(ctk.CTkToplevel):
+class ExtractProgressDialog(QDialog):
     """Shows a progress bar during extraction, then hands off to the result view."""
 
     def __init__(self, master, archive: Path, destination: Path, logger, password: str = "", needs_install: bool = False, on_done=None):
         super().__init__(master)
-        Theme(master)
         self._archive = archive
         self._destination = destination
         self._logger = logger
@@ -38,86 +51,74 @@ class ExtractProgressDialog(ctk.CTkToplevel):
         self._on_done = on_done
         self._cancelled = threading.Event()
         self._result = None
-        self.transient(master)
 
-        self.title("Extracting installer…" if needs_install else "Extracting")
-        self.configure(fg_color=BG)
-        self.resizable(True, True)
-        self.grab_set()
+        self.setWindowTitle("Extracting installer…" if needs_install else "Extracting")
+        self.setStyleSheet(f"background-color: {BG};")
+        self.setModal(True)
+        self.setMinimumSize(500, 300)
+        self.resize(560, 340)
 
-        outer = CTkFrame(self, fg_color=BG)
-        outer.pack(fill="both", expand=True, padx=0, pady=0)
+        # Load the screen layout from the .ui file (designed in Qt Designer).
+        self._screen = load_ui(str(_UI_DIR / "extract_result_window.ui"), self)
+        self._screen.setStyleSheet(f"background-color: {BG};")
+        # 2026-12-23: ExtractResultWindow is a QDialog with no layout of its own,
+        # so self.layout() was None and addWidget crashed. Give it a layout that
+        # holds the loaded .ui screen.
+        self.setLayout(QVBoxLayout())
+        self.layout().addWidget(self._screen)
 
-        CTkLabel(outer, text="Extracting installer" if needs_install else "Extracting", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(anchor="w", padx=24, pady=(18, 8))
-        CTkLabel(outer, text=str(archive.name), fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 13, "bold")).pack(anchor="w", padx=24)
+        # --- references to widgets defined in extract_result_window.ui ---
+        self._file_label = self._screen.findChild(QLabel, "fileLabel")
+        self._bar = self._screen.findChild(QProgressBar, "bar")
+        self._bar.setRange(0, 100)
+        self._bar.setValue(0)
+        self._bar.setFixedHeight(16)
+        self._elapsed = self._screen.findChild(QLabel, "elapsed")
+        self._cancel_btn = self._screen.findChild(QPushButton, "cancelBtn")
+        self._cancel_btn.clicked.connect(self._cancel)
 
-        self._file_label = CTkLabel(outer, text="Starting...", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11))
-        self._file_label.pack(anchor="w", padx=24, pady=(10, 4))
-
-        self._bar = CTkProgressBar(outer, mode="determinate")
-        # 2026-12-02: removed maximum=100 — CTkProgressBar (customtkinter 6.0.0) does not accept
-        # "maximum" as a constructor kwarg; it raised ValueError and crashed ExtractProgressDialog.
-        # CTkProgressBar uses set(0-1) for the value, so maximum is not needed.
-        self._bar.pack(fill="x", padx=24, pady=(0, 8))
-        self._bar.set(0)
-
-        self._elapsed = CTkLabel(outer, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11))
-        self._elapsed.pack(anchor="w", padx=24, pady=(0, 16))
-
-        self._footer = CTkFrame(outer, fg_color=BG, height=54)
-        self._footer.pack(fill="x", padx=24, pady=(0, 24))
-        self._footer.pack_propagate(False)
-
-        self._cancel_btn = CTkButton(self._footer, text="Cancel", command=self._cancel, fg_color=PANEL3,
-            text_color=TEXT, font=("TkDefaultFont", 11, "bold"), hover_color=PANEL2, height=38, width=130,
-            cursor="hand2")
-        self._cancel_btn.pack(side="right")
+        name_label = self._screen.findChild(QLabel, "nameLabel")
+        name_label.setText(str(archive.name))
 
         self._start_time = time.monotonic()
 
-        self.bind("<Escape>", lambda e: self._cancel())
-        self.protocol("WM_DELETE_WINDOW", self._cancel)
-        self._center_on_screen()
-        self.after(50, lambda: self.lift())
-        self.after_idle(lambda: self.attributes("-topmost", True))
-        self.after_idle(lambda: self.attributes("-topmost", False))
+        QTimer.singleShot(50, lambda: self.raise_())
 
         self._thread = threading.Thread(target=self._run_extraction, daemon=True)
         self._thread.start()
-        self._pump_stats()
+        self._pump_timer = QTimer(self)
+        self._pump_timer.timeout.connect(self._pump_stats)
+        self._pump_timer.start(500)
 
     def _on_progress(self, stage, percent, name):
         if self._cancelled.is_set():
             return
-        self.after(0, self._update_progress, percent, name)
+        QTimer.singleShot(0, lambda: self._update_progress(percent, name))
 
     def _update_progress(self, percent, name):
-        self._bar.set(percent / 100.0)
+        self._bar.setValue(int(percent))
         if name:
-            self._file_label.configure(text=name)
+            self._file_label.setText(name)
 
     def _pump_stats(self):
         self._update_stats()
         if self._result is None:
-            self.after(500, self._pump_stats)
-        elif self._result is not None:
-            return
+            pass  # QTimer continues automatically
+        else:
+            self._pump_timer.stop()
 
     def _update_stats(self):
         elapsed = int(time.monotonic() - self._start_time)
-        self._elapsed.configure(text=f"{elapsed}s elapsed")
+        self._elapsed.setText(f"{elapsed}s elapsed")
 
     def _cancel(self):
         self._cancelled.set()
-        self._cancel_btn.configure(text="Stopping...", state="disabled")
+        self._cancel_btn.setText("Stopping…")
+        self._cancel_btn.setEnabled(False)
 
-    def _center_on_screen(self):
-        self.update_idletasks()
-        w = self.winfo_width()
-        h = self.winfo_height()
-        x = (self.winfo_screenwidth() // 2) - (w // 2)
-        y = (self.winfo_screenheight() // 2) - (h // 2)
-        self.geometry(f"+{x}+{y}")
+    def closeEvent(self, event):
+        self._cancel()
+        event.ignore()
 
     def _run_extraction(self):
         from services.extract_service import ExtractService
@@ -126,7 +127,7 @@ class ExtractProgressDialog(ctk.CTkToplevel):
         service.check_space = lambda archive, destination: ""
         result = service.extract(self._archive, self._destination, password=self._password, cancel=self._cancelled.is_set)
         self._result = result
-        self.after(0, self._finish)
+        QTimer.singleShot(0, self._finish)
 
     def _finish(self):
         result = self._result
@@ -137,109 +138,156 @@ class ExtractProgressDialog(ctk.CTkToplevel):
                 self._on_done(result)
             except Exception:
                 pass
-        self.withdraw()
-        ExtractResultWindow(self.master, self._archive, result.destination, result.ok, result.message, needs_install=result.needs_install)
-        self.destroy()
-        self.master.quit()
+        self.hide()
+        result_dialog = ExtractResultWindow(self.parent(), self._archive, result.destination, result.ok, result.message, needs_install=result.needs_install)
+        result_dialog.exec()
+        self.accept()
 
 
-class ExtractResultWindow(ctk.CTkToplevel):
+class ExtractResultWindow(QDialog):
     """Shows the outcome of a single extraction with a status icon, archive info, and actions."""
 
     def __init__(self, master, archive: Path, destination: Path, ok: bool, message: str, needs_install: bool = False):
         super().__init__(master)
-        Theme(master)
         self._destination = destination
         self._archive = archive
         self.ok = ok
-        self.transient(master)
 
-        self.title("Extraction complete")
-        self.configure(fg_color=BG)
-        self.resizable(True, True)
-        self.grab_set()
+        self.setWindowTitle("Extraction complete")
+        self.setStyleSheet(f"background-color: {BG};")
+        self.setModal(True)
+        self.setMinimumSize(500, 400)
+        self.resize(560, 460)
 
-        outer = CTkFrame(self, fg_color=BG)
-        outer.pack(fill="both", expand=True, padx=0, pady=0)
+        outer = QFrame(self)
+        outer.setStyleSheet(f"background-color: {BG}; border: none;")
+        outer_layout = QVBoxLayout(outer)
+        outer_layout.setContentsMargins(24, 22, 24, 22)
+        outer_layout.setSpacing(0)
 
-        self._draw_header(outer, ok, needs_install)
-        self._draw_body(outer, archive, destination, message, needs_install)
-        self._draw_footer(outer, ok)
+        self._draw_header(outer_layout, ok, needs_install)
+        self._draw_body(outer_layout, archive, destination, message, needs_install)
+        self._draw_footer(outer_layout, ok)
 
-        self.bind("<Escape>", lambda e: self.destroy())
-        self.protocol("WM_DELETE_WINDOW", self.destroy)
-        self._center_on_screen()
-        self.after(50, lambda: self.lift())
-        self.after_idle(lambda: self.attributes("-topmost", True))
-        self.after_idle(lambda: self.attributes("-topmost", False))
-        self.wait_window(self)
+        main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.addWidget(outer)
 
-    def _draw_header(self, parent, ok, needs_install):
-        header = CTkFrame(parent, fg_color=BG)
-        header.pack(fill="x", padx=24, pady=(22, 0))
+        QTimer.singleShot(50, lambda: self.raise_())
+
+    def _draw_header(self, layout: QVBoxLayout, ok, needs_install):
+        header = QFrame()
+        header.setStyleSheet(f"background-color: {BG}; border: none;")
+        header.setFixedHeight(160)
+        header_layout = QVBoxLayout(header)
+        header_layout.setContentsMargins(0, 0, 0, 0)
+        header_layout.setSpacing(0)
 
         status_color = GREEN if ok else RED
         icon = "\u2713" if ok else "\u2717"
-        CTkLabel(header, text=icon, fg_color=BG, text_color=status_color, font=("TkDefaultFont", 36, "bold")).place(relx=0.5, rely=0.22, anchor="center")
+        icon_label = QLabel(icon, header)
+        icon_label.setStyleSheet(f"color: {status_color}; font-size: 36px; font-weight: bold; background-color: {BG};")
+        icon_label.setAlignment(Qt.AlignHCenter | Qt.AlignVCenter)
+        header_layout.addWidget(icon_label, stretch=1)
 
         title = "Extraction Succeeded" if ok else "Extraction Failed"
-        CTkLabel(header, text=title, fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 15, "bold")).place(relx=0.5, rely=0.68, anchor="center")
+        title_label = QLabel(title, header)
+        title_label.setStyleSheet(f"color: {TEXT}; font-weight: bold; font-size: 15px; background-color: {BG};")
+        title_label.setAlignment(Qt.AlignHCenter | Qt.AlignVCenter)
+        header_layout.addWidget(title_label, stretch=1)
 
         subtitle = (
             "Run the installer in the destination folder to finish installing this game"
             if needs_install and ok else
             "The game is ready to play" if ok else
             "The extraction did not complete. Check the log for details.")
-        CTkLabel(header, text=subtitle, fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11)).place(relx=0.5, rely=0.86, anchor="center")
+        subtitle_label = QLabel(subtitle, header)
+        subtitle_label.setStyleSheet(f"color: {MUTED}; font-size: 11px; background-color: {BG};")
+        subtitle_label.setAlignment(Qt.AlignHCenter | Qt.AlignVCenter)
+        subtitle_label.setWordWrap(True)
+        header_layout.addWidget(subtitle_label, stretch=1)
 
-    def _draw_body(self, parent, archive, destination, message, needs_install):
-        body = CTkFrame(parent, fg_color=BG)
-        body.pack(fill="both", expand=True, padx=24, pady=(16, 22))
+        layout.addWidget(header)
 
-        CTkLabel(body, text=str(archive.name), fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(0, 12))
+    def _draw_body(self, layout: QVBoxLayout, archive, destination, message, needs_install):
+        body = QFrame()
+        body.setStyleSheet(f"background-color: {BG}; border: none;")
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(8)
+
+        name_label = QLabel(str(archive.name))
+        name_label.setStyleSheet(f"color: {TEXT}; font-weight: bold; font-size: 12px; background-color: {BG};")
+        body_layout.addWidget(name_label)
 
         if needs_install and self.ok:
-            note = CTkFrame(body, fg_color=PANEL2, corner_radius=6)
-            note.pack(fill="x", pady=(0, 12))
-            note.columnconfigure(1, weight=1)
-            CTkLabel(note, text="\u26a0", fg_color=PANEL2, text_color=ORANGE, font=("TkDefaultFont", 16)).grid(row=0, column=0, padx=(12, 8), pady=10)
-            CTkLabel(note, text="Installer archive detected. Run the setup program to install the game.",
-                fg_color=PANEL2, text_color=TEXT, font=("TkDefaultFont", 11, "bold"), wraplength=380,
-                justify="left").grid(row=0, column=1, sticky="w")
+            note = QFrame()
+            note.setStyleSheet(f"background-color: {PANEL2}; border-radius: 6px; border: none;")
+            note_layout = QHBoxLayout(note)
+            note_layout.setContentsMargins(12, 10, 12, 10)
+            note_layout.setSpacing(8)
+            warn_label = QLabel("\u26a0")
+            warn_label.setStyleSheet(f"color: {ORANGE}; font-size: 16px; background-color: {PANEL2};")
+            note_layout.addWidget(warn_label)
+            note_text = QLabel("Installer archive detected. Run the setup program to install the game.")
+            note_text.setStyleSheet(f"color: {TEXT}; font-weight: bold; font-size: 11px; background-color: {PANEL2};")
+            note_text.setWordWrap(True)
+            note_layout.addWidget(note_text, stretch=1)
+            body_layout.addWidget(note)
 
-        msg_frame = CTkFrame(body, fg_color=BG, corner_radius=6)
-        msg_frame.pack(fill="x", pady=(0, 12), padx=(0, 0))
-        CTkLabel(msg_frame, text=message, fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11), wraplength=420, justify="left").pack(padx=12, pady=8)
+        msg_frame = QFrame()
+        msg_frame.setStyleSheet(f"background-color: {BG}; border-radius: 6px; border: none;")
+        msg_layout = QVBoxLayout(msg_frame)
+        msg_layout.setContentsMargins(12, 8, 12, 8)
+        msg_label = QLabel(message)
+        msg_label.setStyleSheet(f"color: {MUTED}; font-size: 11px; background-color: {BG};")
+        msg_label.setWordWrap(True)
+        msg_layout.addWidget(msg_label)
+        body_layout.addWidget(msg_frame)
 
         if self.ok:
-            dest_frame = CTkFrame(msg_frame, fg_color=BG, corner_radius=6)
-            dest_frame.pack(fill="x", pady=(0, 0))
-            CTkLabel(dest_frame, text=str(destination), fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 11), wraplength=420, justify="left").pack(padx=12, pady=8)
+            dest_frame = QFrame()
+            dest_frame.setStyleSheet(f"background-color: {BG}; border-radius: 6px; border: none;")
+            dest_layout = QVBoxLayout(dest_frame)
+            dest_layout.setContentsMargins(12, 8, 12, 8)
+            dest_label = QLabel(str(destination))
+            dest_label.setStyleSheet(f"color: {TEXT}; font-size: 11px; background-color: {BG};")
+            dest_label.setWordWrap(True)
+            dest_layout.addWidget(dest_label)
+            body_layout.addWidget(dest_frame)
 
-    def _draw_footer(self, parent, ok):
-        footer = CTkFrame(parent, fg_color=BG)
-        footer.pack(fill="x", padx=24, pady=(0, 22))
+        body_layout.addStretch()
+        layout.addWidget(body)
+
+    def _draw_footer(self, layout: QVBoxLayout, ok):
+        footer = QFrame()
+        footer.setStyleSheet(f"background-color: {BG}; border: none;")
+        footer_layout = QHBoxLayout(footer)
+        footer_layout.setContentsMargins(0, 0, 0, 0)
+        footer_layout.setSpacing(12)
 
         if ok:
-            btn_open = CTkButton(footer, text="\u00a0Show in Explorer\u00a0", command=self._open_folder,
-                fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=TEXT, font=("TkDefaultFont", 11, "bold"), height=38)
-            btn_open.pack(side="left")
+            btn_open = QPushButton("\u00a0Show in Explorer\u00a0")
+            btn_open.setStyleSheet(f"background-color: {ACCENT}; color: {TEXT}; border: none; border-radius: 4px; padding: 8px 16px; font-weight: bold; font-size: 11px;")
+            btn_open.setFixedHeight(38)
+            btn_open.clicked.connect(self._open_folder)
+            footer_layout.addWidget(btn_open)
 
-            btn_copy = CTkButton(footer, text="Copy path", command=self._copy_path, fg_color=PANEL3, hover_color=PANEL2,
-                text_color=TEXT, font=("TkDefaultFont", 11, "bold"), height=38)
-            btn_copy.pack(side="left", padx=(12, 0))
+            btn_copy = QPushButton("Copy path")
+            btn_copy.setStyleSheet(f"background-color: {PANEL3}; color: {TEXT}; border: none; border-radius: 4px; padding: 8px 16px; font-weight: bold; font-size: 11px;")
+            btn_copy.setFixedHeight(38)
+            btn_copy.clicked.connect(self._copy_path)
+            footer_layout.addWidget(btn_copy)
 
-        btn_done = CTkButton(footer, text="Done", command=self.destroy, fg_color=ACCENT if ok else PANEL3,
-            hover_color=ACCENT_HOVER if ok else PANEL2, text_color=TEXT, font=("TkDefaultFont", 11, "bold"), height=38)
-        btn_done.pack(side="right")
+        footer_layout.addStretch()
 
-    def _center_on_screen(self):
-        self.update_idletasks()
-        w = self.winfo_width()
-        h = self.winfo_height()
-        x = (self.winfo_screenwidth() // 2) - (w // 2)
-        y = (self.winfo_screenheight() // 2) - (h // 2)
-        self.geometry(f"+{x}+{y}")
+        btn_done = QPushButton("Done")
+        btn_done.setStyleSheet(f"background-color: {ACCENT if ok else PANEL3}; color: {TEXT}; border: none; border-radius: 4px; padding: 8px 16px; font-weight: bold; font-size: 11px;")
+        btn_done.setFixedHeight(38)
+        btn_done.clicked.connect(self.accept)
+        footer_layout.addWidget(btn_done)
+
+        layout.addWidget(footer)
 
     def _open_folder(self):
         try:
@@ -248,15 +296,10 @@ class ExtractResultWindow(ctk.CTkToplevel):
             pass
 
     def _copy_path(self):
-        try:
-            self.clipboard_clear()
-            self.clipboard_append(str(self._destination))
-            self.update()
-        except tk.TclError:
-            pass
+        clipboard = QApplication.clipboard()
+        clipboard.setText(str(self._destination))
 
 
 def show_extract_with_progress(master, archive: Path, destination: Path, logger, password: str = "", needs_install: bool = False, on_done=None) -> ExtractProgressDialog:
     """Show a progress dialog during extraction, then a result dialog. Blocks until both are done."""
-    root = master if master else tk._default_root
-    return ExtractProgressDialog(root, archive, destination, logger, password=password, needs_install=needs_install, on_done=on_done)
+    return ExtractProgressDialog(master, archive, destination, logger, password=password, needs_install=needs_install, on_done=on_done)

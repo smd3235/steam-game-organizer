@@ -1,14 +1,29 @@
 """Artwork review screen: shows each accepted game's downloaded artwork assets (hero/grid/logo/icon)
-with a clickable card per game and an "Open Game Folder" button that launches the archive's folder."""
+with a clickable card per game and an "Open Game Folder" button that launches the archive's folder.
+
+Layout is defined in ui/forms/artwork_view.ui and widgets are found at runtime via findChild().
+The artwork cards themselves are built dynamically in show() since they're created per-archive.
+Visual design happens in Qt Designer; behavior (callbacks, data binding) lives here.
+
+2026-12-23: Migrated from CustomTkinter to PySide6. Layout now loaded from artwork_view.ui via QUiLoader;
+CTkFrame/CTkLabel/CTkButton/CTkCanvas/CTkScrollbar/panel replaced with QFrame/QLabel/QPushButton/
+QScrollArea; grid()/pack() replaced with QGridLayout/QVBoxLayout/QHBoxLayout in the .ui file;
+winfo_children()/destroy() replaced with findChildren()/deleteLater(); grid_propagate(False) replaced
+with setFixedSize(); configure(width=, height=) replaced with setFixedSize(); mouse-wheel binding
+removed (Qt QScrollArea handles wheel natively); pin_bottom removed.
+"""
 
 from __future__ import annotations
 
-import customtkinter as ctk
-from ui.theme import ACCENT_HI, ACCENT_HOVER, BG, BORDER, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, TEXT, panel, pin_bottom
-from .widgets.artwork_panel import ArtworkPanel
-from ui.custom_theme import CTkFrame, CTkLabel, CTkButton, CTkCanvas, CTkScrollbar
+from pathlib import Path
+from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout, QGridLayout, QScrollArea
+from PySide6.QtCore import Qt
 
+from .theme import load_ui, ACCENT_HI, ACCENT_HOVER, BG, BORDER, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, TEXT, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton  # noqa: F401
+from .widgets.artwork_panel import ArtworkPanel
 from services.organizer_service import OrganizerService
+
+_UI_DIR = Path(__file__).resolve().parent / "forms"
 
 
 def _asset_prefix_for(archive):
@@ -28,134 +43,111 @@ def _asset_prefix_for(archive):
     return OrganizerService._asset_prefix(archive)
 
 
-class ArtworkView(ctk.CTkFrame):
+class ArtworkView(QFrame):
     def __init__(self, parent, on_done, on_review=None):
-        super().__init__(parent, fg_color=BG)
+        super().__init__(parent)
+        self.setStyleSheet(f"background-color: {BG}; border: none;")
         self.on_done = on_done
         self.on_review = on_review
         self.archives = []
-        self.columnconfigure(0, weight=1)
-        self.rowconfigure(2, weight=1)
-        CTkLabel(self, text="ARTWORK", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).grid(row=0, column=0, sticky="w")
-        CTkLabel(self, text="Artwork & Steam assets", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 26, "bold")).grid(row=1, column=0, sticky="nw")
-        shell = panel(self)
-        shell.grid(row=2, column=0, sticky="nsew", pady=(18, 0))
-        shell.columnconfigure(0, weight=1)
-        shell.rowconfigure(0, weight=1)
-        # A scrolling canvas must use the app surface colour or its unused area flashes white.
-        self.canvas = CTkCanvas(shell, bg=BG, highlightthickness=0)
-        self.scroll = CTkScrollbar(shell, orientation="vertical", command=self.canvas.yview)
-        self.canvas.configure(yscrollcommand=self.scroll.set)
-        self.canvas.grid(row=0, column=0, sticky="nsew", padx=(12, 0), pady=12)
-        self.scroll.grid(row=0, column=1, sticky="ns", pady=12)
-        self.inner = CTkFrame(self.canvas, fg_color=PANEL)
-        self.window = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
-        self.inner.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
-        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self.window, width=e.width))
-        for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-            self.winfo_toplevel().bind(seq, self._route_wheel, add="+")
-        self._bind_content_wheel(self.inner)
-        actions = CTkFrame(self, fg_color=BG)
-        actions.grid(row=3, column=0, sticky="ew", pady=(10, 0))
-        self.summary = CTkLabel(actions, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11), anchor="w")
-        self.summary.pack(side="left", fill="x", expand=True)
-        CTkButton(actions, text="CONTINUE TO DONE  ›", fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color=TEXT,
-                  font=("TkDefaultFont", 11, "bold"), command=self.on_done, width=130).pack(side="right")
 
-    def _wheel(self, event):
-        self.canvas.yview_scroll(-1 if getattr(event, "delta", 0) > 0 or getattr(event, "num", 0) == 4 else 1, "units")
-        return "break"
+        # Load the screen layout from the .ui file (designed in Qt Designer).
+        self._screen = load_ui(str(_UI_DIR / "artwork_view.ui"), self)
+        self._screen.setStyleSheet(f"background-color: {BG}; border: none;")
+        # 2026-12-23: ArtworkView is a plain QFrame with no layout of its own,
+        # so self.layout() was None and addWidget crashed. Give it a layout that
+        # holds the loaded .ui screen.
+        self.setLayout(QVBoxLayout())
+        self.layout().addWidget(self._screen)
 
-    def _route_wheel(self, event):
-        widget = self.winfo_containing(event.x_root, event.y_root)
-        if widget is None:
-            return None
-        if str(getattr(widget, "winfo_class", lambda: "")()) in ("TCombobox", "Listbox", "Entry", "TEntry"):
-            return "break" if str(getattr(widget, "winfo_class", lambda: "")()) != "Listbox" else None
-        ancestor = widget
-        while ancestor is not None:
-            if ancestor in (self.canvas, self.inner):
-                return self._wheel(event)
-            try:
-                ancestor = ancestor.master
-            except AttributeError:
-                return None
-        return None
+        # --- references to widgets defined in artwork_view.ui ---
+        self.scroll_area = self._screen.findChild(QScrollArea, "scrollArea")
+        self.inner = self.scroll_area.widget()
+        self.inner_layout = self.inner.layout()
 
-    def _bind_content_wheel(self, widget):
-        if isinstance(widget, CTkButton):
-            return
-        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-            widget.bind(sequence, self._wheel, add="+")
-        for child in widget.winfo_children():
-            self._bind_content_wheel(child)
+        self.summary = self._screen.findChild(QLabel, "summary")
+        self.done_btn = self._screen.findChild(QPushButton, "doneBtn")
+        self.done_btn.clicked.connect(self.on_done)
 
     def _open_folder(self, path):
-        # Was shutil.which('xdg-open'), so on Windows every "OPEN GAME FOLDER" press did nothing at all -
-        # no file manager, no message, nothing logged. See utils/desktop.py.
         from utils.desktop import open_folder
 
         open_folder(path)
 
     def show(self, archives):
         self.archives = list(archives)
-        for child in self.inner.winfo_children():
-            child.destroy()
+        for child in self.inner.findChildren(QFrame):
+            child.deleteLater()
         artwork_count = 0
         asset_count = 0
         accepted_count = sum(1 for archive in self.archives if archive.decision.accepted)
         if not accepted_count:
-            empty_frame = CTkFrame(self.inner, fg_color=PANEL)
-            empty_frame.pack(fill="x", padx=30, pady=40)
-            CTkLabel(empty_frame, text="No organized games have artwork to review.", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 13), justify="center").pack()
-            CTkLabel(empty_frame, text="Return to Review, accept a verified game, and organize it first.", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 12), justify="center").pack(pady=(6, 14))
+            empty_frame = QFrame(self.inner)
+            empty_frame.setStyleSheet(f"background-color: {PANEL}; border-radius: 4px; border: none;")
+            empty_layout = QVBoxLayout(empty_frame)
+            empty_layout.setContentsMargins(30, 40, 30, 40)
+            empty_layout.setSpacing(0)
+            empty_label1 = QLabel("No organized games have artwork to review.", empty_frame)
+            empty_label1.setStyleSheet(f"color: {MUTED}; font-size: 13px; background-color: {PANEL};")
+            empty_label1.setAlignment(Qt.AlignCenter)
+            empty_label1.setWordWrap(True)
+            empty_layout.addWidget(empty_label1)
+            empty_label2 = QLabel("Return to Review, accept a verified game, and organize it first.", empty_frame)
+            empty_label2.setStyleSheet(f"color: {MUTED}; font-size: 12px; background-color: {PANEL};")
+            empty_label2.setAlignment(Qt.AlignCenter)
+            empty_label2.setWordWrap(True)
+            empty_layout.addWidget(empty_label2)
+            empty_layout.addSpacing(6)
+            empty_layout.addSpacing(14)
             if self.on_review:
-                CTkButton(empty_frame, text="← Go to Review", fg_color=ACCENT_HI, hover_color=ACCENT_HOVER, text_color="white",
-                          font=("TkDefaultFont", 11, "bold"), command=self.on_review).pack()
+                review_btn = QPushButton("← Go to Review", empty_frame)
+                review_btn.setStyleSheet(f"background-color: {ACCENT_HI}; color: white; border: none; border-radius: 4px; padding: 4px 12px; font-weight: bold; font-size: 11px;")
+                review_btn.clicked.connect(self.on_review)
+                empty_layout.addWidget(review_btn)
+            self.inner_layout.addWidget(empty_frame)
         for archive in self.archives:
             if not archive.decision.accepted:
                 continue
-            card = CTkFrame(self.inner, fg_color=PANEL2, border_color=BORDER, border_width=1)
-            card.pack(fill="x", pady=(0, 6), padx=2)
-            card.columnconfigure(1, weight=1)
+            card = QFrame(self.inner)
+            card.setStyleSheet(f"background-color: {PANEL2}; border: 1px solid {BORDER}; border-radius: 4px;")
+            card_layout = QGridLayout(card)
+            card_layout.setContentsMargins(0, 0, 0, 0)
+            card_layout.setSpacing(0)
+            card_layout.setColumnStretch(1, 1)
+            self.inner_layout.addWidget(card)
+
             preview = ArtworkPanel(card)
-            preview.grid(row=0, column=0, rowspan=3, sticky="nw", padx=10, pady=10)
-            preview.configure(width=150, height=190)
-            preview.grid_propagate(False)
-            preview.show(archive.artwork)
-            CTkLabel(card, text=archive.steam.name or archive.display_name, fg_color=PANEL2, text_color=TEXT,
-                     font=("TkDefaultFont", 14, "bold"), anchor="w").grid(row=0, column=1,
-                     sticky="ew", padx=(0, 12), pady=(12, 3))
-            CTkLabel(card, text=f"Folder: {archive.path.parent}", fg_color=PANEL2, text_color=MUTED,
-                     font=("TkDefaultFont", 11), anchor="w", wraplength=950,
-                     justify="left").grid(row=1, column=1, sticky="ew", padx=(0, 12), pady=2)
+            preview.setFixedSize(150, 190)
+            card_layout.addWidget(preview, 0, 0, 3, 1)
+
+            name_label = QLabel(archive.steam.name or archive.display_name, card)
+            name_label.setStyleSheet(f"color: {TEXT}; font-weight: bold; font-size: 14px; background-color: {PANEL2};")
+            card_layout.addWidget(name_label, 0, 1)
+
+            folder_label = QLabel(f"Folder: {archive.path.parent}", card)
+            folder_label.setStyleSheet(f"color: {MUTED}; font-size: 11px; background-color: {PANEL2};")
+            folder_label.setWordWrap(True)
+            card_layout.addWidget(folder_label, 1, 1)
+
             prefix = _asset_prefix_for(archive)
             names = []
-            # The primary artwork is written to disk as '{prefix}_grid{suffix}' by OrganizerService.move()
-            # (services/organizer_service.py:1382), so the screen must list that same name - not just
-            # '{prefix}{suffix}', which names a file that does not exist.
             if archive.artwork.path and archive.artwork.path.is_file():
                 names.append(f"{prefix}_grid{archive.artwork.path.suffix}")
                 artwork_count += 1
-            # The asset name is the dict KEY, exactly as LibraryService._audit_game writes it. It used to be
-            # recovered from the cached file's stem with stem.split('_',1)[-1], which is a guess that holds only
-            # while the cache happens to prefix every filename with the AppID - and that coupling is between two
-            # modules that never mention it. With no prefix the split eats the first part of the key, so
-            # 'capsule_616x353' was listed as '616x353'.
             for key, path in archive.artwork.assets.items():
                 if path.is_file():
                     names.append(f"{prefix}_{key}{path.suffix}")
                     asset_count += 1
             link = "Steam Chrome shortcut created" if archive.steam.appid else "No Steam shortcut"
-            CTkLabel(card, text=f"{link}\nAssets: {', '.join(names) if names else 'No artwork downloaded'}",
-                     fg_color=PANEL2, text_color=GREEN if names else ORANGE, font=("TkDefaultFont", 11),
-                     anchor="w", wraplength=700, justify="left").grid(row=2, column=1,
-                     sticky="ew", padx=(0, 12), pady=(2, 12))
-            CTkButton(card, text="OPEN GAME FOLDER", fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                      font=("TkDefaultFont", 11), command=lambda path=archive.path.parent: self._open_folder(path)).grid(
-                        row=0, column=2, rowspan=3, padx=(0, 12), pady=10)
-        self._bind_content_wheel(self.inner)
-        self.summary.configure(text=f"{artwork_count} primary artwork files • {asset_count} additional Steam assets • {accepted_count} organized games")
-        self.inner.update_idletasks()
-        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
-        pin_bottom(self.canvas)
+            assets_label = QLabel(f"{link}\nAssets: {', '.join(names) if names else 'No artwork downloaded'}", card)
+            assets_label.setStyleSheet(f"color: {GREEN if names else ORANGE}; font-size: 11px; background-color: {PANEL2};")
+            assets_label.setWordWrap(True)
+            card_layout.addWidget(assets_label, 2, 1)
+
+            open_btn = QPushButton("OPEN GAME FOLDER", card)
+            open_btn.setStyleSheet(f"background-color: {PANEL2}; color: {TEXT}; border: none; border-radius: 4px; padding: 4px 12px; font-size: 11px;")
+            open_btn.clicked.connect(lambda _, p=archive.path.parent: self._open_folder(p))
+            card_layout.addWidget(open_btn, 0, 2, 3, 1)
+
+        self.inner_layout.addStretch()
+        self.summary.setText(f"{artwork_count} primary artwork files • {asset_count} additional Steam assets • {accepted_count} organized games")

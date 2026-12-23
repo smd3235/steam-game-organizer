@@ -1,7 +1,9 @@
 import queue
 import threading
-import tkinter as tk
 from pathlib import Path
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
+
 from core.config import AppConfig
 from core.logger import AppLogger
 from core.state import StateStore
@@ -19,14 +21,14 @@ from ui.main_window import MainWindow
 
 
 class Application:
-    def __init__(self, root, mock=False, config=None):
-        self.root = root
+    def __init__(self, app: QApplication, mock=False, config=None):
+        self.app = app
         self._closed = False
-        # Recorded on the Tk thread during construction, so _dispatch can tell an inline call from a worker.
+        # Recorded on the GUI thread during construction, so _dispatch can tell an inline call from a worker.
         self._main_thread = threading.get_ident()
         self._pending = queue.Queue()
-        self._pump_handle = None
-        self._sweep_handle = None
+        self._pump_timer = None
+        self._sweep_timer = None
         # Reuse the config from the entry point when one is passed in, so the
         # setup wizard and the main window share settings written to the same folder.
         if config is not None:
@@ -56,7 +58,7 @@ class Application:
         self.services = services
         self.controller = AppController(self.state, self.bus, self.logger, services, self.jobs, dispatch=self._dispatch)
         self.controller.config = self.config
-        self.window = MainWindow(root, self.config, self.state, self.bus, self.controller, self.logger, self.jobs)
+        self.window = MainWindow(self.app, self.config, self.state, self.bus, self.controller, self.logger, self.jobs)
         # Done once at startup rather than per run: the links this app writes into the library are plain .html
         # files, and without a recorded handler the desktop offers to install a browser instead of opening one.
         # Skipped in mock mode so a test run never writes to the real user profile.
@@ -65,21 +67,26 @@ class Application:
         # looked at. Windows also refuses to let a program change a default file association, which is the
         # correct behaviour: an app that could do it would be hijacking every .html on the machine. The catalog
         # is plain .html and Windows already opens it.
-        root.protocol("WM_DELETE_WINDOW", self.shutdown)
+        self.window.windowClosed.connect(self.shutdown)
         # Starts the drain loop now rather than on the first worker update, so a callback queued before the
         # first progress event still runs even if no further event follows it.
-        self._pump_handle = self.root.after(15, self._pump)
+        self._pump_timer = QTimer()
+        self._pump_timer.timeout.connect(self._pump)
+        self._pump_timer.start(15)
         # A killed or cancelled conversion leaves a staging folder of extracted game data behind, and it was
         # only ever reported, never cleared - so it sat on the library volume until someone noticed. Nothing
         # can be in flight at startup, which is the one moment clearing them is unambiguously safe. Deferred
         # off the constructor so walking a large folder never delays the window appearing. The handle is kept
         # so shutdown() can disarm it: this is a one-shot timer, so quitting inside the first 1200ms used to
         # leave it armed and walking the library folder during shutdown.
-        self._sweep_handle = root.after(1200, self._sweep_stale_build_dirs)
+        self._sweep_timer = QTimer()
+        self._sweep_timer.setSingleShot(True)
+        self._sweep_timer.timeout.connect(self._sweep_stale_build_dirs)
+        self._sweep_timer.start(1200)
 
     def _sweep_stale_build_dirs(self):
         # Belt and braces with the shutdown() cancellation below: if this runs after the app is closed it
-        # walks the whole library folder for nothing, and any Tk call it makes from here is against a root
+        # walks the whole library folder for nothing, and any Qt call it makes from here is against an app
         # that no longer exists.
         if self._closed:
             return
@@ -92,15 +99,15 @@ class Application:
             self.logger.info("APPLICATION", f"STALE_BUILD_SWEEP_DONE folders={removed} bytes={reclaimed}")
 
     def _dispatch(self, fn):
-        """Hand a UI update to the Tk thread.
+        """Hand a UI update to the GUI thread.
 
-        Scan, verification and organization all report progress from worker threads, and Tk is not
-        thread-safe: calling into it from one is undefined, and the failure is not always a TclError. The
+        Scan, verification and organization all report progress from worker threads, and Qt is not
+        thread-safe: calling into it from one is undefined, and the failure is not always a RuntimeError. The
         original guard called winfo_exists() from whichever thread arrived, so a worker could raise
         RuntimeError("main thread is not in main loop") straight through the progress path and take the
-        whole job down. Worker threads now only touch a queue, and the Tk thread drains it.
+        whole job down. Worker threads now only touch a queue, and the GUI thread drains it.
 
-        A call that is already on the Tk thread still runs inline, so main-thread callers keep the
+        A call that is already on the GUI thread still runs inline, so main-thread callers keep the
         immediate behaviour they had.
         """
         if self._closed:
@@ -108,14 +115,13 @@ class Application:
         if threading.get_ident() == self._main_thread:
             try:
                 fn()
-            except tk.TclError:
+            except RuntimeError:
                 pass
             return
         self._pending.put(fn)
 
     def _pump(self):
-        """Drain queued UI work. Runs on the Tk thread only, and reschedules itself while the app is open."""
-        self._pump_handle = None
+        """Drain queued UI work. Runs on the GUI thread only, and reschedules itself while the app is open."""
         # Bounded per tick: an unbounded drain would starve the event loop on a run producing thousands of
         # progress records, which is the exact case the live display exists to serve.
         for _ in range(200):
@@ -127,7 +133,7 @@ class Application:
                 return
             try:
                 fn()
-            except tk.TclError:
+            except RuntimeError:
                 pass
             except Exception as exc:
                 # The drain reschedules itself at the end of this method, so an exception escaping here would
@@ -135,12 +141,11 @@ class Application:
                 # silence while the worker carried on. One bad callback must cost one callback.
                 self.logger.warning("APPLICATION", f"UI_UPDATE_FAILED error={type(exc).__name__} detail={str(exc)[:200]}")
         if not self._closed:
-            self._pump_handle = self.root.after(15, self._pump)
+            self._pump_timer.start(15)
 
     def run(self):
         self.logger.info("APPLICATION", "START")
-        self.root.mainloop()
-        return 0
+        return self.app.exec()
 
     def shutdown(self):
         if self._closed:
@@ -148,18 +153,12 @@ class Application:
         self._closed = True
         self.state.update(phase="stopping", cancel_requested=True)
         self.logger.info("APPLICATION", "SHUTDOWN_REQUESTED")
-        if self._pump_handle is not None:
-            try:
-                self.root.after_cancel(self._pump_handle)
-            except tk.TclError:
-                pass
-            self._pump_handle = None
-        if self._sweep_handle is not None:
-            try:
-                self.root.after_cancel(self._sweep_handle)
-            except tk.TclError:
-                pass
-            self._sweep_handle = None
+        if self._pump_timer is not None:
+            self._pump_timer.stop()
+            self._pump_timer = None
+        if self._sweep_timer is not None:
+            self._sweep_timer.stop()
+            self._sweep_timer = None
         try:
             self.window.shutdown()
         except Exception as exc:
@@ -172,7 +171,7 @@ class Application:
         # build is staged outside the game folder and swept by the job's own cleanup.
         self.jobs.shutdown(wait=False)
         try:
-            self.root.destroy()
-        except tk.TclError:
+            self.app.quit()
+        except RuntimeError:
             pass
         self.logger.info("APPLICATION", "SHUTDOWN_COMPLETE")

@@ -112,18 +112,15 @@ def main():
         except Exception as exc:
             logger.warning("SETUP", f"CATALOG_REGEN_FAILED error={type(exc).__name__}: {exc}")
     try:
-        import tkinter as tk
+        from PySide6.QtWidgets import QApplication
         from app.application import Application
     except ModuleNotFoundError as exc:
-        if exc.name == "tkinter":
-            # The message names Windows because that is the only platform this runs on. It used to suggest
-            # the Debian package python3-tk and re-exec through flatpak-spawn, neither of which exists here,
-            # so a missing tkinter produced instructions for a different operating system.
-            parser.error("Tkinter is required for the GUI. Re-run the Python installer and tick 'tcl/tk and IDLE'.")
+        if exc.name == "PySide6":
+            parser.error("PySide6 is required for the GUI. Run 'pip install PySide6'.")
         raise
-    root = tk.Tk()
+    app = QApplication.instance() or QApplication([])
     _ensure_handler_registered(config, logger)
-    return Application(root, args.mock, config=config).run()
+    return Application(app, args.mock, config=config).run()
 
 
 def _ensure_handler_registered(config, logger):

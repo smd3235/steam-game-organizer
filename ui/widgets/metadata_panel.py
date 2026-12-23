@@ -1,40 +1,61 @@
 """The metadata panel on the Review screen — shows Steam match details (title, AppID,
 release date, confidence, score, suggested category) and artwork-related metadata (genres,
-tags, source, publisher, archive path/size) beneath the game card."""
+tags, source, publisher, archive path/size) beneath the game card.
+
+2026-12-23: Migrated from CustomTkinter to PySide6. CTkFrame/CTkLabel replaced with
+QFrame/QLabel; grid() replaced with QGridLayout; pack() replaced with QVBoxLayout;
+configure() replaced with setStyleSheet(); winfo_children()/destroy() replaced with
+findChildren()/deleteLater().
+"""
 
 from __future__ import annotations
 
-import customtkinter as ctk
-from ui.theme import ACCENT_HI, MUTED, PANEL, TEXT, human_size, pill
-from ui.custom_theme import CTkFrame, CTkLabel
+from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QGridLayout, QHBoxLayout
+from ui.theme import ACCENT_HI, MUTED, PANEL, TEXT, human_size, pill, QFrame as _QFrame, QLabel as _QLabel  # noqa: F401
 
 
-class MetadataPanel(ctk.CTkFrame):
+class MetadataPanel(QFrame):
     def __init__(self, parent):
-        super().__init__(parent, fg_color=PANEL)
+        super().__init__(parent)
+        self.setStyleSheet(f"background-color: {PANEL}; border: none;")
         self.cells = []
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self._layout = layout
 
     def show(self, a, copies=None):
-        for w in self.winfo_children():
-            w.destroy()
+        for w in [c for c in self.children() if isinstance(c, QFrame)]:
+            w.deleteLater()
         s = a.steam
-        CTkLabel(self, text="STEAM DETAILS", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).pack(anchor="w", padx=14, pady=(10, 6))
-        identity = CTkFrame(self, fg_color=PANEL)
-        identity.pack(fill="x", padx=14, pady=(0, 6))
-        identity.columnconfigure(1, weight=3)
-        identity.columnconfigure(3, weight=1)
-        identity.columnconfigure(5, weight=1)
-        identity.columnconfigure(7, weight=1)
-        identity.columnconfigure(9, weight=1)
-        identity.columnconfigure(11, weight=1)
+
+        title = QLabel("STEAM DETAILS", self)
+        title.setStyleSheet(f"color: {ACCENT_HI}; font-weight: bold; font-size: 11px; background-color: {PANEL};")
+        self._layout.addWidget(title)
+
+        identity = QFrame(self)
+        identity.setStyleSheet(f"background-color: {PANEL}; border: none;")
+        identity_layout = QGridLayout(identity)
+        identity_layout.setContentsMargins(0, 0, 0, 0)
+        identity_layout.setHorizontalSpacing(12)
+        identity_layout.setVerticalSpacing(0)
+        for col in (1, 3, 5, 7, 9, 11):
+            identity_layout.setColumnStretch(col, 1)
         vals = [("Steam Title", s.name or "Unresolved"), ("AppID", s.appid or "—"),
             ("Release", s.release_date or "—"), ("Confidence", s.confidence or "—"),
             ("Score", f"{s.score:.0%}" if s.score else "—"),
             ("Suggested", a.decision.suggested_category or a.decision.category)]
         for i, (key, value) in enumerate(vals):
             column = i * 2
-            CTkLabel(identity, text=key.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).grid(row=0, column=column, sticky="w", padx=(0, 12))
-            CTkLabel(identity, text=value, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 11), anchor="w").grid(row=0, column=column + 1, sticky="ew", padx=(0, 9))
+            key_label = QLabel(key.upper(), identity)
+            key_label.setStyleSheet(f"color: {MUTED}; font-weight: bold; font-size: 11px; background-color: {PANEL};")
+            identity_layout.addWidget(key_label, 0, column)
+            value_label = QLabel(value, identity)
+            value_label.setStyleSheet(f"color: {TEXT}; font-size: 11px; background-color: {PANEL};")
+            value_label.setWordWrap(True)
+            identity_layout.addWidget(value_label, 0, column + 1)
+        self._layout.addWidget(identity)
+
         own = int(getattr(a, "size", 0) or 0)
         group = list(copies) if copies else [a]
         total = sum(int(getattr(c, "size", 0) or 0) for c in group)
@@ -49,32 +70,70 @@ class MetadataPanel(ctk.CTkFrame):
             ("Publisher", s.publisher or "—"),
             ("Archive / Detected", f"{a.path.name}  •  {a.normalized_title}"),
             ("Archive Size", size_text)])
-        detail = CTkFrame(self, fg_color=PANEL)
-        detail.pack(fill="x", padx=14, pady=(0, 6))
-        detail.columnconfigure(1, weight=1)
+        detail = QFrame(self)
+        detail.setStyleSheet(f"background-color: {PANEL}; border: none;")
+        detail_layout = QGridLayout(detail)
+        detail_layout.setContentsMargins(0, 0, 0, 0)
+        detail_layout.setHorizontalSpacing(12)
+        detail_layout.setVerticalSpacing(2)
+        detail_layout.setColumnStretch(1, 1)
         for row, (key, value) in enumerate(rows):
-            CTkLabel(detail, text=key.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).grid(row=row, column=0, sticky="nw", padx=(0, 12), pady=2)
-            CTkLabel(detail, text=value, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 11), anchor="w", wraplength=760, justify="left").grid(row=row, column=1, sticky="ew", pady=2)
+            key_label = QLabel(key.upper(), detail)
+            key_label.setStyleSheet(f"color: {MUTED}; font-weight: bold; font-size: 11px; background-color: {PANEL};")
+            detail_layout.addWidget(key_label, row, 0)
+            value_label = QLabel(value, detail)
+            value_label.setStyleSheet(f"color: {TEXT}; font-size: 11px; background-color: {PANEL};")
+            value_label.setWordWrap(True)
+            detail_layout.addWidget(value_label, row, 1)
+        self._layout.addWidget(detail)
+
         # Full game description — prominent, like Steam's store page
         if s.description:
-            desc_frame = CTkFrame(self, fg_color=PANEL)
-            desc_frame.pack(fill="x", padx=14, pady=(6, 6))
-            desc_frame.columnconfigure(0, weight=1)
-            CTkLabel(desc_frame, text="DESCRIPTION", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).grid(row=0, column=0, sticky="w", padx=8, pady=(4, 2))
-            CTkLabel(desc_frame, text=s.description, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 11), anchor="w", wraplength=760, justify="left").grid(row=1, column=0, sticky="ew", padx=8, pady=(0, 4))
+            desc_frame = QFrame(self)
+            desc_frame.setStyleSheet(f"background-color: {PANEL}; border: none;")
+            desc_layout = QGridLayout(desc_frame)
+            desc_layout.setContentsMargins(0, 0, 0, 0)
+            desc_layout.setHorizontalSpacing(0)
+            desc_layout.setVerticalSpacing(2)
+            desc_layout.setColumnStretch(0, 1)
+            desc_title = QLabel("DESCRIPTION", desc_frame)
+            desc_title.setStyleSheet(f"color: {ACCENT_HI}; font-weight: bold; font-size: 11px; background-color: {PANEL};")
+            desc_layout.addWidget(desc_title, 0, 0)
+            desc_value = QLabel(s.description, desc_frame)
+            desc_value.setStyleSheet(f"color: {TEXT}; font-size: 11px; background-color: {PANEL};")
+            desc_value.setWordWrap(True)
+            desc_layout.addWidget(desc_value, 1, 0)
+            self._layout.addWidget(desc_frame)
+
         if s.source or s.confidence or s.reason:
-            trust = CTkFrame(self, fg_color=PANEL)
-            trust.pack(fill="x", padx=14, pady=(0, 6))
-            CTkLabel(trust, text="MATCH TRUST", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 4))
-            chips = CTkFrame(trust, fg_color=PANEL)
-            chips.pack(fill="x", pady=(0, 4))
+            trust = QFrame(self)
+            trust.setStyleSheet(f"background-color: {PANEL}; border: none;")
+            trust_layout = QVBoxLayout(trust)
+            trust_layout.setContentsMargins(0, 0, 0, 0)
+            trust_layout.setSpacing(0)
+            trust_title = QLabel("MATCH TRUST", trust)
+            trust_title.setStyleSheet(f"color: {ACCENT_HI}; font-weight: bold; font-size: 11px; background-color: {PANEL};")
+            trust_layout.addWidget(trust_title)
+            chips = QFrame(trust)
+            chips.setStyleSheet(f"background-color: {PANEL}; border: none;")
+            chips_layout = QHBoxLayout(chips)
+            chips_layout.setContentsMargins(0, 0, 0, 0)
+            chips_layout.setSpacing(0)
             if s.source:
                 conf_kind = {"High": "good", "Medium": "warn", "Low": "bad"}.get(s.confidence, "muted") if s.confidence else "muted"
-                pill(chips, s.source, conf_kind).pack(side="left", padx=(0, 10))
+                chips_layout.addWidget(pill(chips, s.source, conf_kind))
             if s.confidence:
                 conf_kind = {"High": "good", "Medium": "warn", "Low": "bad"}.get(s.confidence, "muted") if s.confidence else "muted"
-                pill(chips, s.confidence, conf_kind).pack(side="left", padx=(0, 10))
+                chips_layout.addWidget(pill(chips, s.confidence, conf_kind))
             if s.score:
-                CTkLabel(chips, text=f"score {s.score:.0%}", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 11)).pack(side="left", padx=(0, 10))
+                score_label = QLabel(f"score {s.score:.0%}", chips)
+                score_label.setStyleSheet(f"color: {TEXT}; font-size: 11px; background-color: {PANEL};")
+                chips_layout.addWidget(score_label)
+            chips_layout.addStretch()
+            trust_layout.addWidget(chips)
             if s.reason:
-                CTkLabel(trust, text=s.reason, fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11), anchor="w", wraplength=400, justify="left").pack(fill="x", pady=(2, 0))
+                reason_label = QLabel(s.reason, trust)
+                reason_label.setStyleSheet(f"color: {MUTED}; font-size: 11px; background-color: {PANEL};")
+                reason_label.setWordWrap(True)
+                trust_layout.addWidget(reason_label)
+            self._layout.addWidget(trust)

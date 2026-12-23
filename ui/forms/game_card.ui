@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <!-- 2026-12-23: Consistency pass. Colours standardised to ui/palette.py (#1e2430 PANEL2, #303949 BORDER,
+      #ffb454 ORANGE, #48d597 GREEN, #9aa6b7 MUTED, #f4f7fb TEXT). Note: game_card.py builds its UI
+      programmatically, so this .ui is a design reference, not rendered at runtime. -->
+ <class>GameCard</class>
+ <widget class="QFrame" name="GameCard">
+  <property name="minimumSize">
+   <size>
+    <width>260</width>
+    <height>200</height>
+   </size>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">background-color: #1e2430; border: 1px solid #303949; border-radius: 6px;</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <property name="leftMargin">
+   <number>10</number>
+   </property>
+   <property name="topMargin">
+   <number>10</number>
+   </property>
+   <property name="rightMargin">
+   <number>10</number>
+   </property>
+   <property name="bottomMargin">
+   <number>10</number>
+   </property>
+   <property name="spacing">
+   <number>6</number>
+   </property>
+  </layout>
+  <item>
+   <widget class="QFrame" name="strip">
+    <property name="fixedSize">
+     <size>
+      <width>0</width>
+      <height>14</height>
+     </size>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">background-color: #ffb454; border: none; border-radius: 2px;</string>
+    </property>
+   </widget>
+  </item>
+  <item>
+   <widget class="QFrame" name="top">
+    <property name="styleSheet">
+     <string notr="true">background-color: #1e2430; border: none;</string>
+    </property>
+    <layout class="QHBoxLayout" name="horizontalLayout">
+     <property name="leftMargin">
+     <number>0</number>
+     </property>
+     <property name="topMargin">
+     <number>0</number>
+     </property>
+     <property name="rightMargin">
+     <number>0</number>
+     </property>
+     <property name="bottomMargin">
+     <number>0</number>
+     </property>
+     <property name="spacing">
+     <number>8</number>
+     </property>
+    </layout>
+   </widget>
+  </item>
+  <item>
+   <widget class="QLabel" name="title">
+    <property name="text">
+     <string>Cyberpunk 2077</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #f4f7fb; font-weight: bold; font-size: 13px; background-color: #1e2430;</string>
+    </property>
+    <property name="wordWrap">
+     <bool>true</bool>
+    </property>
+   </widget>
+  </item>
+  <item>
+   <widget class="QLabel" name="badge">
+    <property name="text">
+     <string>NEW</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">background-color: #ffb454; color: white; border-radius: 4px; padding: 2px 8px; font-weight: bold; font-size: 11px;</string>
+    </property>
+   </widget>
+  </item>
+  <item>
+   <widget class="QLabel" name="conf">
+    <property name="text">
+     <string>High 0.95</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #9aa6b7; background-color: #1e2430; font-weight: bold; font-size: 11px;</string>
+    </property>
+   </widget>
+  </item>
+  <item>
+   <widget class="QLabel" name="status">
+    <property name="text">
+     <string>&#10003; Cyberpunk 2077 &#8226; AppID 1091500</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #3fb878; background-color: #1e2430; font-size: 11px;</string>
+    </property>
+   </widget>
+  </item>
+  <item>
+   <widget class="QLabel" name="meta">
+    <property name="text">
+     <string>RPG &#8226; cyberpunk_2077.zip</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #9aa6b7; background-color: #1e2430; font-size: 11px;</string>
+    </property>
+   </widget>
+  </item>
+</widget>
+ <resources/>
+ <connections/>
+</ui>

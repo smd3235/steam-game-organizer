@@ -3,13 +3,16 @@
     PhaseTimeline was moved here during a module split so the original file
     stays under the size threshold. Import it from here instead of defining it
     inline.
+
+2026-12-23: Migrated from CustomTkinter to PySide6. CTkFrame/CTkLabel replaced
+with QFrame/QLabel; grid layout replaced with QHBoxLayout; configure() calls
+replaced with setStyleSheet()/setText().
 """
 
 from __future__ import annotations
 
-import customtkinter as ctk
 import time
-from customtkinter import CTkFrame  # CTkLabel imported earlier but never used (dropped to clear ruff F401)
+from PySide6.QtWidgets import QFrame, QLabel, QHBoxLayout, QWidget
 from utils.formatting import human_duration
 from ui.palette import BORDER, GREEN, MUTED, ORANGE, PANEL, PANEL3, RED, ACCENT_HI
 
@@ -23,19 +26,20 @@ PILL_COLOURS = {
 }
 
 
-def pill(parent, text, kind="accent"):
+def pill(parent: QWidget, text: str, kind="accent") -> QLabel:
     """Pill-shaped label matching the HTML catalog's data-tip callout.
 
-    No padx/pady here - those are geometry-manager options, not CTkLabel widget options,
-    so they were silently ignored and left text flush against the colored background edge.
-    Padding is applied by the caller via grid padx instead.
+    Padding is applied by the caller via layout margins instead of widget options.
     """
     bg, fg = PILL_COLOURS.get(kind, PILL_COLOURS["accent"])
-    return ctk.CTkLabel(parent, text=text, fg_color=bg, text_color=fg, corner_radius=12,
-                        font=("TkDefaultFont", 11, "bold"))
+    label = QLabel(text, parent)
+    label.setStyleSheet(
+        f"background-color: {bg}; color: {fg}; border-radius: 12px; "
+        f"padding: 4px 10px; font-weight: bold;")
+    return label
 
 
-class PhaseTimeline(ctk.CTkFrame):
+class PhaseTimeline(QFrame):
     """A row of stage chips showing every step of a run at once, so the current step is obvious and finished
     steps stay visible instead of being replaced by the newest line of text.
     This is what makes a long run legible: 'Converting 4 of 30' is a single overwritable sentence, while the
@@ -47,34 +51,36 @@ class PhaseTimeline(ctk.CTkFrame):
     STATE_KIND = {"pending": "muted", "active": "accent", "done": "good", "skipped": "muted", "failed": "bad", "skipped_soft": "muted"}
 
     def __init__(self, parent, phases, bg=PANEL, show_timing=True, **kw):
-        super().__init__(parent, fg_color=bg, **kw)
+        super().__init__(parent)
+        self.setStyleSheet(f"background-color: {bg}; border: none;")
         self.states = {}
         self.chips = {}
         self.labels = {}
         self.started = {}
         self.elapsed = {}
         self.show_timing = show_timing
-        # Each phase chip is placed in its own grid column with weight=1 so all chips
+        # Each phase chip is placed in its own layout item so all chips
         # distribute evenly across the available width instead of clustering at the left
-        # edge (which made them overlap and unreadable at narrow window sizes). The cell
-        # uses grid internally (divider + chip) instead of pack, which avoids geometry
-        # manager conflicts between the cell's grid placement and its children's pack().
-        # padx=9/pady=4 were removed from pill() because they are geometry-manager options,
-        # not CTkLabel widget options - they were silently ignored, leaving text flush
-        # against the colored background edge. Padding is now applied via grid padx.
-        for column, (key, label) in enumerate(phases):
-            self.columnconfigure(column, weight=1, uniform="phase")
-            cell = CTkFrame(self, fg_color=bg)
-            cell.grid(row=0, column=column, sticky="ew", padx=(0, 12))
-            # Column 0 of each cell holds the chip and expands; column 1 (only for
-            # columns > 0) holds the thin divider and never expands.
-            cell.columnconfigure(0, weight=1)
-            if column:
-                cell.columnconfigure(1, weight=0)
-                divider = CTkFrame(cell, fg_color=BORDER, width=2)
-                divider.grid(row=0, column=1, sticky="ns", padx=(6, 0))
+        # edge. A QHBoxLayout with stretch factors handles distribution.
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+        for index, (key, label) in enumerate(phases):
+            cell = QWidget(self)
+            cell.setStyleSheet(f"background-color: {bg};")
+            cell_layout = QHBoxLayout(cell)
+            cell_layout.setContentsMargins(0, 0, 0, 0)
+            cell_layout.setSpacing(0)
+            if index:
+                divider = QFrame(cell)
+                divider.setStyleSheet(f"background-color: {BORDER};")
+                divider.setFixedWidth(2)
+                cell_layout.addWidget(divider)
             self.chips[key] = pill(cell, label, "muted")
-            self.chips[key].grid(row=0, column=0, sticky="ew", padx=(6, 6 if column else 0))
+            cell_layout.addWidget(self.chips[key])
+            layout.addWidget(cell)
+            if index < len(phases) - 1:
+                layout.addStretch()
             self.states[key] = "pending"
             self.labels[key] = label
 
@@ -82,14 +88,14 @@ class PhaseTimeline(ctk.CTkFrame):
         state = self.states[key]
         chip = self.chips[key]
         kind = self.STATE_KIND.get(state, "muted")
-        kind_colors = {"muted": MUTED, "active": ACCENT_HI, "good": GREEN, "bad": RED, "skipped": MUTED, "skipped_soft": MUTED}
-        color = kind_colors.get(kind, MUTED)
-        chip.configure(text_color=color)
+        chip.setStyleSheet(
+            f"background-color: {PILL_COLOURS[kind][0]}; color: {PILL_COLOURS[kind][1]}; "
+            f"border-radius: 12px; padding: 4px 10px; font-weight: bold;")
         mark = {"done": "✓ ", "failed": "✗ ", "active": "▸ ", "skipped": "– "}.get(state, "")
         timing = ""
         if self.show_timing and key in self.elapsed and state in ("done", "failed"):
             timing = f"  {human_duration(self.elapsed[key])}"
-        chip.configure(text=f"{mark}{self.labels[key]}{timing}")
+        chip.setText(f"{mark}{self.labels[key]}{timing}")
 
     def set_state(self, key, state, now=None):
         if key not in self.states:

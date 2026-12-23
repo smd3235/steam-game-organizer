@@ -3,26 +3,48 @@
 Shows a game list on the left (one GameCard per archive, filterable by status/category), and per-archive
 detail on the right (metadata panel, category evidence panel, artwork panel). Actions: Accept, Skip,
 Wrong Match, Approve All Verified, Use All Suggestions, Continue to Organization.
+
+2026-12-23: Migrated from CustomTkinter to PySide6. Layout is defined in ui/forms/review_view.ui and
+widget .ui files (game_list.ui, artwork_panel.ui, metadata_panel.ui, category_evidence_panel.ui) are
+loaded at runtime via QUiLoader and injected into the screen placeholders. Visual design happens in
+Qt Designer; behavior (callbacks, data binding, progress updates) lives here.
 """
 
 from __future__ import annotations
 
-import customtkinter as ctk
-import tkinter as tk
-from tkinter import messagebox
+from pathlib import Path
+from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QLineEdit, QComboBox, QMessageBox, QScrollArea, QVBoxLayout
 
-from .custom_theme import CTkFrame, CTkLabel, CTkButton, CTkEntry, CTkComboBox, CTkScrollbar, panel, tooltip
-from .theme import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ENTRY_BG, BORDER, GREEN, ORANGE, human_size
+from .theme import load_ui, BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ENTRY_BG, BORDER, GREEN, ORANGE, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QLineEdit as _QLineEdit, QComboBox as _QComboBox, QScrollArea as _QScrollArea  # noqa: F401
+from .custom_theme import panel, tooltip  # noqa: F401
 from ui.widgets.game_list import GameList
 from ui.widgets.metadata_panel import MetadataPanel
 from ui.widgets.category_evidence_panel import CategoryEvidencePanel
 from ui.widgets.artwork_panel import ArtworkPanel
 from core.constants import ALL_CATEGORIES
+from ui.theme import Tooltip  # noqa: F401
+
+_UI_DIR = Path(__file__).resolve().parent / "forms"
 
 
-class ReviewView(ctk.CTkFrame):
+def _replace_placeholder(placeholder: QFrame, replacement: QFrame) -> None:
+    """Replace a placeholder widget in its parent layout with *replacement*."""
+    parent = placeholder.parentWidget()
+    layout = parent.layout()
+    if layout is None:
+        return
+    idx = layout.indexOf(placeholder)
+    if idx < 0:
+        return
+    layout.removeWidget(placeholder)
+    placeholder.deleteLater()
+    layout.insertWidget(idx, replacement)
+
+
+class ReviewView(QFrame):
     def __init__(self, parent, controller, state, logger, jobs, on_next=None, on_verified=None, on_verification_progress=None):
-        super().__init__(parent, fg_color=BG)
+        super().__init__(parent)
+        self.setStyleSheet(f"background-color: {BG}; border: none;")
         self.controller = controller
         self.state = state
         self.logger = logger
@@ -33,173 +55,84 @@ class ReviewView(ctk.CTkFrame):
         self.selected = None
         self.verify_ctx = None
         self.archives = []
-        self.search_var = ctk.StringVar()
-        self.filter_var = ctk.StringVar(value="All")
-        self.mode_var = ctk.StringVar(value="New Only")
-        # Layout: left panel (games list) takes ~35%, right panel (details) takes ~65%.
-        # minsize keeps both panels usable at narrow window sizes.
-        self.columnconfigure(0, weight=1)
-        self.columnconfigure(1, weight=2)
-        self.rowconfigure(0, weight=0)
-        self.rowconfigure(1, weight=0)
-        self.rowconfigure(2, weight=1)
-        self.rowconfigure(3, weight=0)
-        # Header row: title + status
-        head = CTkFrame(self, fg_color=BG)
-        head.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(12, 8))
-        head.columnconfigure(1, weight=1)
-        CTkLabel(head, text="GAME REVIEW", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 14, "bold")).pack(side="left", padx=(18, 8))
-        self.progress = CTkLabel(head, text="Verification idle", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 12, "bold"))
-        self.progress.pack(side="right", padx=(0, 18))
-        self.summary = CTkLabel(head, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 12, "bold"))
-        self.summary.pack(side="right", padx=(0, 18))
-        # Controls row: search only - filter moved to bottom footer
-        controls = panel(self)
-        controls.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, 4))
-        controls.columnconfigure(0, weight=1)
+        self.search_text = ""
+        self.filter_text = "All"
+        self.mode_text = "New Only"
 
-        # Search group
-        search_frame = CTkFrame(controls, fg_color=PANEL)
-        search_frame.grid(row=0, column=0, sticky="w", padx=(0, 10))
-        CTkLabel(search_frame, text="SEARCH", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(0, 4))
-        self.search_entry = CTkEntry(search_frame, textvariable=self.search_var, fg_color=ENTRY_BG, text_color=TEXT,
-                                     border_width=0, corner_radius=6, width=220, height=36)
-        self.search_entry.pack(side="left", padx=(5, 0))
-        self.search_var.trace_add("write", lambda *_: self._filters_changed())
+        # Load the screen layout from the .ui file (designed in Qt Designer).
+        self._screen = load_ui(str(_UI_DIR / "review_view.ui"), self)
+        self._screen.setStyleSheet(f"background-color: {BG}; border: none;")
+        # 2026-12-23: ReviewView is a plain QFrame with no layout of its own, so
+        # self.layout() was None and addWidget crashed. Give it a layout that
+        # holds the loaded .ui screen.
+        self.setLayout(QVBoxLayout())
+        self.layout().addWidget(self._screen)
 
-        # Body: game list on the left, per-archive detail on the right
-        body = CTkFrame(self, fg_color=BG)
-        body.grid(row=2, column=0, columnspan=2, sticky="nsew")
-        body.columnconfigure(0, weight=28, minsize=280)   # left list shrank 20% to give the detail pane more room
-        body.columnconfigure(1, weight=72, minsize=400)   # right detail panel takes the extra width
-        body.rowconfigure(0, weight=1)
+        # --- references to widgets defined in review_view.ui ---
+        self.progress = self._screen.findChild(QLabel, "progress")
+        self.summary = self._screen.findChild(QLabel, "summary")
+        self.search_entry = self._screen.findChild(QLineEdit, "searchEntry")
+        self.search_entry.textChanged.connect(lambda *_: self._filters_changed())
 
-        # Left: archive list (GameList with GameCards)
-        list_container = CTkFrame(body, fg_color=PANEL2, border_color=BORDER, border_width=1)
-        list_container.grid(row=0, column=0, sticky="nsew", padx=(8, 4), pady=(0, 8))
-        list_container.rowconfigure(0, weight=1)
-        list_container.columnconfigure(0, weight=1)
-        self.game_list = GameList(list_container, on_select=self.select)
-        self.game_list.pack(fill="both", expand=True, padx=6, pady=6)
+        # Left: archive list (GameList Python instance replaces the .ui placeholder)
+        list_placeholder = self._screen.findChild(QFrame, "gameListPlaceholder")
+        self.game_list = GameList(list_placeholder.parentWidget(), on_select=self.select)
+        _replace_placeholder(list_placeholder, self.game_list)
 
-        # Right: detail panel (scrollable — content can exceed window height at narrow sizes,
-        # so every button stays reachable instead of being cut off at the bottom edge).
-        detail_container = CTkFrame(body, fg_color=BG)
-        detail_container.grid(row=0, column=1, sticky="nsew", padx=(4, 8), pady=(0, 8))
-        detail_container.columnconfigure(0, weight=1)
-        detail_container.rowconfigure(0, weight=1)
+        # Right: scrollable detail area (defined in .ui as detailScroll)
+        self.detail_scroll = self._screen.findChild(QScrollArea, "detailScroll")
+        # The detailScroll's child widget holds the detail panels; find it and replace its placeholders
+        detail_contents = self.detail_scroll.widget()
+        self.detail_frame = detail_contents  # reuse the .ui contents widget
+        self.detail_frame_layout = self.detail_frame.layout()
 
-        detail_canvas = ctk.CTkCanvas(detail_container, bg=BG, highlightthickness=0)
-        detail_scroll = CTkScrollbar(detail_container, orientation="vertical", command=detail_canvas.yview)
-        detail_canvas.configure(yscrollcommand=detail_scroll.set)
-        detail_canvas.grid(row=0, column=0, sticky="nsew")
-        detail_scroll.grid(row=0, column=1, sticky="ns")
+        # Widget panels: Python instances replace the .ui placeholders
+        artwork_placeholder = self.detail_frame.findChild(QFrame, "artworkPanelPlaceholder")
+        self.artwork_panel = ArtworkPanel(self.detail_frame)
+        _replace_placeholder(artwork_placeholder, self.artwork_panel)
 
-        self.detail_canvas = detail_canvas
-        detail_frame = CTkFrame(detail_canvas, fg_color=BG)
-        self.detail_frame = detail_frame
-        detail_window = detail_canvas.create_window((0, 0), window=detail_frame, anchor="nw")
-
-        def _detail_configure(_e=None):
-            detail_canvas.configure(scrollregion=detail_canvas.bbox("all"))
-
-        def _detail_canvas_configure(_e):
-            detail_canvas.itemconfigure(detail_window, width=max(1, _e.width))
-
-        detail_frame.bind("<Configure>", _detail_configure)
-        detail_canvas.bind("<Configure>", _detail_canvas_configure)
-
-        def _detail_enter(_e):
-            detail_canvas.bind_all("<MouseWheel>", self._on_detail_wheel)
-            detail_canvas.bind_all("<Button-4>", self._on_detail_wheel)
-            detail_canvas.bind_all("<Button-5>", self._on_detail_wheel)
-
-        def _detail_leave(_e):
-            detail_canvas.unbind_all("<MouseWheel>")
-            detail_canvas.unbind_all("<Button-4>")
-            detail_canvas.unbind_all("<Button-5>")
-
-        detail_canvas.bind("<Enter>", _detail_enter)
-        detail_canvas.bind("<Leave>", _detail_leave)
-
-        self.subtitle = CTkLabel(detail_frame, text="Select a game to review it.", fg_color=BG, text_color=MUTED,
-                                 font=("TkDefaultFont", 14, "bold"), wraplength=1100, justify="left")
-        self.subtitle.pack(anchor="w", padx=14, pady=(12, 4))
-
-        self.status_badge = CTkLabel(detail_frame, text="", fg_color=PANEL2, text_color=MUTED,
-                                     font=("TkDefaultFont", 12, "bold"), corner_radius=8, padx=10, pady=4)
-        self.status_badge.pack(anchor="w", padx=14, pady=(0, 8))
-
-        # Artwork panel — shows the matched game's Steam artwork (header/library hero/capsule)
-        self.artwork_panel = ArtworkPanel(detail_frame)
-        self.artwork_panel.pack(fill="x", padx=14, pady=(0, 10))
-
-        self.meta_panel = MetadataPanel(detail_frame)
-        self.meta_panel.pack(fill="x", padx=14, pady=(0, 8))
+        meta_placeholder = self.detail_frame.findChild(QFrame, "metaPanelPlaceholder")
+        self.meta_panel = MetadataPanel(self.detail_frame)
+        _replace_placeholder(meta_placeholder, self.meta_panel)
         self.meta = self.meta_panel  # backward-compatible alias for tests that read self.view.meta
 
-        self.evidence_panel = CategoryEvidencePanel(detail_frame)
-        self.evidence_panel.pack(fill="x", padx=14, pady=(0, 12))
+        evidence_placeholder = self.detail_frame.findChild(QFrame, "evidencePanelPlaceholder")
+        self.evidence_panel = CategoryEvidencePanel(self.detail_frame)
+        _replace_placeholder(evidence_placeholder, self.evidence_panel)
 
-        # Edit row: title + category
-        edit = CTkFrame(detail_frame, fg_color=BG)
-        edit.pack(fill="x", padx=14, pady=(0, 12))
-        CTkLabel(edit, text="TITLE", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 10, "bold")).pack(side="left")
-        self.title_entry = CTkEntry(edit, fg_color=ENTRY_BG, text_color=TEXT, border_width=0, corner_radius=6, width=280, height=36)
-        self.title_entry.pack(side="left", padx=(8, 12), fill="x", expand=True)
-        self.research_btn = CTkButton(edit, text="Re-search", command=self.research_current, fg_color=PANEL2, text_color=TEXT,
-                                      font=("TkDefaultFont", 11), hover_color=PANEL3, height=36, width=90)
-        self.research_btn.pack(side="left")
-        tooltip(self.research_btn, "Re-lookup this game on Steam using the title above")
+        # Edit row: title + category (from .ui placeholders)
+        self.subtitle = self._screen.findChild(QLabel, "subtitle")
+        self.status_badge = self._screen.findChild(QLabel, "statusBadge")
+        self.title_entry = self._screen.findChild(QLineEdit, "titleEntry")
+        self.research_btn = self._screen.findChild(QPushButton, "researchBtn")
+        self.research_btn.clicked.connect(self.research_current)
+        Tooltip(self.research_btn, "Re-lookup this game on Steam using the title above")
 
+        self.category_combo = self._screen.findChild(QComboBox, "categoryCombo")
+        self.category_combo.addItems(ALL_CATEGORIES)
+        self.category_combo.currentTextChanged.connect(self._category_changed)
 
-        self._no_selection = CTkLabel(detail_frame, text="No game selected.", fg_color=BG, text_color=MUTED,
-                                      font=("TkDefaultFont", 12), justify="center")
-        self._no_selection.pack()
+        self._no_selection = self._screen.findChild(QLabel, "noSelection")
 
-        # Bottom footer: action buttons — full width, large font, easy to hit
-        footer = panel(self)
-        footer.grid(row=3, column=0, columnspan=2, sticky="ew", padx=14, pady=(8, 14))
-        footer.columnconfigure(0, weight=1)
-        footer.columnconfigure(1, weight=1)
-        footer.columnconfigure(2, weight=1)
+        # Footer action buttons (from .ui)
+        self.accept_detail_btn = self._screen.findChild(QPushButton, "acceptDetailBtn")
+        self.accept_detail_btn.clicked.connect(self.accept_current)
 
-        left_actions = CTkFrame(footer, fg_color=PANEL)
-        left_actions.pack(side="left", padx=(14, 0))
-        self.accept_detail_btn = CTkButton(left_actions, text="Accept", command=self.accept_current, fg_color=GREEN, text_color="#071b12",
-            font=("TkDefaultFont", 12, "bold"), hover_color="#3fb878", height=40, width=110)
-        self.accept_detail_btn.pack(side="left", padx=(0, 6))
-        self.skip_detail_btn = CTkButton(left_actions, text="Skip", command=self.skip_current, fg_color=ORANGE, text_color="#211705",
-            font=("TkDefaultFont", 12, "bold"), hover_color="#ffc474", height=40, width=90)
-        self.skip_detail_btn.pack(side="left", padx=(0, 6))
-        self.wrong_match_detail_btn = CTkButton(left_actions, text="Wrong Match", command=self.wrong_match_current, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 11), hover_color=PANEL3, height=40, width=100)
-        self.wrong_match_detail_btn.pack(side="left", padx=(0, 6))
+        self.skip_detail_btn = self._screen.findChild(QPushButton, "skipDetailBtn")
+        self.skip_detail_btn.clicked.connect(self.skip_current)
 
-        # Category dropdown in bottom footer — populated once with every available
-        # category so the user can re-file any game under any category, not just the
-        # few that happened to be decided on in this run.
-        CTkLabel(left_actions, text="CATEGORY", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(side="left", padx=(12, 4))
-        self.category_combo = CTkComboBox(left_actions, width=150, height=36)
-        self.category_combo.configure(values=ALL_CATEGORIES)
-        self.category_combo.pack(side="left", padx=(0, 6))
-        self.category_combo.bind("<<ComboboxSelected>>", lambda _e: self._category_changed())
+        self.wrong_match_detail_btn = self._screen.findChild(QPushButton, "wrongMatchDetailBtn")
+        self.wrong_match_detail_btn.clicked.connect(self.wrong_match_current)
 
-        middle_actions = CTkFrame(footer, fg_color=PANEL)
-        middle_actions.pack(side="left", padx=(14, 0))
-        self.use_all_btn = CTkButton(middle_actions, text="Use All Suggestions", command=self.use_all_suggestions, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 11), hover_color=PANEL3, height=40, width=100)
-        self.use_all_btn.pack(side="left", padx=(0, 6))
-        self.approve_all_button = CTkButton(middle_actions, text="Approve All Verified", command=self.approve_all, fg_color=ACCENT_HI, text_color=TEXT,
-            font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=40, width=100)
-        self.approve_all_button.pack(side="left", padx=(0, 6))
+        self.use_all_btn = self._screen.findChild(QPushButton, "useAllBtn")
+        self.use_all_btn.clicked.connect(self.use_all_suggestions)
 
-        right_actions = CTkFrame(footer, fg_color=PANEL)
-        right_actions.pack(side="right", padx=(0, 14))
-        self.continue_button = CTkButton(right_actions, text="CONTINUE TO ORGANIZATION", command=self.continue_to_organize, fg_color=ACCENT_HI, text_color="white",
-                                         font=("TkDefaultFont", 12, "bold"), hover_color=ACCENT_HOVER, height=40, width=190)
-        self.continue_button.pack(side="right")
-        tooltip(self.continue_button, "Move accepted games to the Organize screen")
+        self.approve_all_button = self._screen.findChild(QPushButton, "approveAllButton")
+        self.approve_all_button.clicked.connect(self.approve_all)
+
+        self.continue_button = self._screen.findChild(QPushButton, "continueButton")
+        self.continue_button.clicked.connect(self.continue_to_organize)
+        Tooltip(self.continue_button, "Move accepted games to the Organize screen")
 
     # ------------------------------------------------------------------ loading
 
@@ -211,64 +144,50 @@ class ReviewView(ctk.CTkFrame):
         self.selected = self.archives[0] if self.archives else None
         if self.selected is not None:
             self.select(self.selected)
-        # 2026-12-14: pass on_verified as verify_all's done callback so verification_done() (which advances
-        # to the Review screen) actually runs when verification completes. Previously a no-op lambda was
-        # passed here, so verification finished silently and the app never left the scan screen.
-        # Also pass a real progress callback so the review summary refreshes as each archive is verified;
-        # previously a no-op lambda meant the summary computed in _update_summary() above (before
-        # verification finishes) was permanently stuck at 0 verified / 0 matched.
         controller = getattr(self, "controller", None)
         if controller is not None and hasattr(controller, "verify_all"):
             done_cb = self.on_verified if self.on_verified is not None else (lambda *a, **k: None)
             self.verify_ctx = controller.verify_all(
                 self.archives, self._verification_progress, done_cb, download_artwork=download_artwork)
         if self.continue_button is not None:
-            self.continue_button.configure(state="normal")
+            self.continue_button.setEnabled(True)
         self._refresh_buttons()
         if not self.archives:
-            self.subtitle.configure(text="The run is done — verification already ran and nothing new was found.  CONTINUE TO ORGANIZATION when ready.")
-            self.status_badge.configure(text="")
-            self._no_selection.pack(expand=True)
+            self.subtitle.setText("The run is done — verification already ran and nothing new was found.  CONTINUE TO ORGANIZATION when ready.")
+            self.status_badge.setText("")
+            self._no_selection.show()
 
     def _update_summary(self):
         total = len(self.archives)
         verified = sum(1 for a in self.archives if a.steam.found)
         accepted = sum(1 for a in self.archives if a.decision.accepted)
         skipped = sum(1 for a in self.archives if a.decision.skipped)
-        self.summary.configure(text=f"{total} total  •  {verified} verified  •  {accepted} accepted  •  {skipped} skipped")
+        self.summary.setText(f"{total} total  •  {verified} verified  •  {accepted} accepted  •  {skipped} skipped")
 
     def _verification_progress(self, index, total, archive, steam_match, artwork=None, asset_event=None):
-        # 2026-12-14: refresh the review summary as each archive is verified so the verified/matched
-        # count reflects the live verification state rather than the pre-verification value captured
-        # in load() before any Steam lookups ran. Also re-render the selected archive's detail pane
-        # when that archive is verified, because load() calls select() before verification completes
-        # and the detail pane / category combo would otherwise stay stuck at the pre-verification
-        # values (steam.found=False, category=Unsorted) until the user clicks the game again.
         self._update_summary()
         if asset_event is not None:
             state = asset_event.get("state", "")
             detail = asset_event.get("detail", "")
             asset = asset_event.get("asset", "")
             if state:
-                self.progress.configure(text=f"{asset} {state}: {detail}")
+                self.progress.setText(f"{asset} {state}: {detail}")
         else:
-            self.progress.configure(text="Verifying")
+            self.progress.setText("Verifying")
         if archive is self.selected:
             self.select(archive)
-        # Refresh the game list so the left cards pick up the newly verified Steam
-        # match data (score, name, AppID) instead of showing stale "Steam match not found".
         self.game_list.refresh()
 
     def _refresh_buttons(self):
         have = self.selected is not None
-        self.accept_detail_btn.configure(state="normal" if have else "disabled")
-        self.skip_detail_btn.configure(state="normal" if have else "disabled")
-        self.wrong_match_detail_btn.configure(state="normal" if have else "disabled")
+        self.accept_detail_btn.setEnabled(have)
+        self.skip_detail_btn.setEnabled(have)
+        self.wrong_match_detail_btn.setEnabled(have)
         if have:
             a = self.selected
             if a.decision.accepted or a.decision.skipped:
-                self.accept_detail_btn.configure(state="disabled")
-                self.skip_detail_btn.configure(state="disabled")
+                self.accept_detail_btn.setEnabled(False)
+                self.skip_detail_btn.setEnabled(False)
 
     # ------------------------------------------------------------------ selection
 
@@ -276,7 +195,8 @@ class ReviewView(ctk.CTkFrame):
         """Show the chosen archive's metadata in the detail pane."""
         self.selected = archive
         self.game_list.select_archive(archive)
-        self._no_selection.pack_forget()
+        self._no_selection.hide()
+
         title = getattr(archive, "normalized_title", None) or getattr(archive, "display_name", None) or str(archive.path.name)
         steam = getattr(archive, "steam", None)
         decision = getattr(archive, "decision", None)
@@ -294,15 +214,18 @@ class ReviewView(ctk.CTkFrame):
                 total_bytes += getattr(other, "size", 0) or 0
                 copies_list.append(other)
         size_text = f"{copies} copies  •  {human_size(total_bytes)} total" if copies > 1 else human_size(size) if size else "size unknown"
-        self.subtitle.configure(text=f"{title}  •  {size_text}")
+        self.subtitle.setText(f"{title}  •  {size_text}")
 
         # Status badge
         if decision and decision.skipped:
-            self.status_badge.configure(text="SKIPPED — archive will remain untouched", fg_color=PANEL3, text_color=MUTED)
+            self.status_badge.setText("SKIPPED — archive will remain untouched")
+            self.status_badge.setStyleSheet(f"color: {MUTED}; font-weight: bold; font-size: 12px; background-color: {PANEL3}; border-radius: 8px; padding: 4px 10px;")
         elif steam and steam.found:
-            self.status_badge.configure(text=f"STEAM MATCH — {steam.name} (AppID {steam.appid})", fg_color=PANEL2, text_color=GREEN)
+            self.status_badge.setText(f"STEAM MATCH — {steam.name} (AppID {steam.appid})")
+            self.status_badge.setStyleSheet(f"color: {GREEN}; font-weight: bold; font-size: 12px; background-color: {PANEL2}; border-radius: 8px; padding: 4px 10px;")
         else:
-            self.status_badge.configure(text="NO STEAM MATCH — review before organizing", fg_color=PANEL2, text_color=ORANGE)
+            self.status_badge.setText("NO STEAM MATCH — review before organizing")
+            self.status_badge.setStyleSheet(f"color: {ORANGE}; font-weight: bold; font-size: 12px; background-color: {PANEL2}; border-radius: 8px; padding: 4px 10px;")
 
         # Artwork panel — show the matched game's Steam artwork
         self.artwork_panel.show(getattr(archive, "artwork", None))
@@ -314,13 +237,11 @@ class ReviewView(ctk.CTkFrame):
         self.evidence_panel.show(decision, genres=getattr(steam, "genres", ()) if steam else ())
 
         # Edit fields
-        self.title_entry.configure(state="normal")
-        self.title_entry.delete(0, "end")
+        self.title_entry.setText("")
         user_title = getattr(archive, "user_title", "") or ""
-        self.title_entry.insert(0, user_title or title)
-        self.title_entry.configure(state="normal")
+        self.title_entry.setText(user_title or title)
         if decision:
-            self.category_combo.set(decision.category or "Unsorted")
+            self.category_combo.setCurrentText(decision.category or "Unsorted")
 
         self._refresh_buttons()
 
@@ -365,8 +286,9 @@ class ReviewView(ctk.CTkFrame):
         if not self.selected:
             return
         a = self.selected
-        a.steam = type(a.steam)(found=False, appid="", name="", genres=[], categories=[], description="", tags=[], release_date="",
-                               confidence="", source="", reason="", developer="", publisher="", score=0.0, artwork_url="", asset_urls={})
+        steam_cls = type(a.steam)
+        a.steam = steam_cls(found=False, appid="", name="", genres=[], categories=[], description="", tags=[], release_date="",
+                           confidence="", source="", reason="", developer="", publisher="", score=0.0, artwork_url="", asset_urls={})
         a.decision.category = "Unsorted"
         a.decision.suggested_category = ""
         a.decision.accepted = False
@@ -385,7 +307,7 @@ class ReviewView(ctk.CTkFrame):
         if not self.selected:
             return
         a = self.selected
-        term = self.title_entry.get().strip()
+        term = self.title_entry.text().strip()
         if not term:
             return
         self.logger.info("REVIEW", f"RESEARCH identity=[{a.identity_key}] title=[{a.display_name}] term=[{term}]")
@@ -403,9 +325,9 @@ class ReviewView(ctk.CTkFrame):
             self.select(nxt)
         else:
             self.selected = None
-            self.subtitle.configure(text="All games reviewed.  CONTINUE TO ORGANIZATION when ready.")
-            self.status_badge.configure(text="")
-            self._no_selection.pack(expand=True)
+            self.subtitle.setText("All games reviewed.  CONTINUE TO ORGANIZATION when ready.")
+            self.status_badge.setText("")
+            self._no_selection.show()
         self._update_summary()
         self._refresh_buttons()
 
@@ -441,10 +363,9 @@ class ReviewView(ctk.CTkFrame):
 
     def _filters_changed(self, selected_filter=None):
         """Re-run the review filters when the search text or filter changes."""
-        text = self.search_var.get()
-        # The combo box is bound to filter_var, so read its selection on every callback.
-        mode = selected_filter if selected_filter is not None else self.filter_var.get()
-        self.filter_var.set(mode)
+        text = self.search_entry.text()
+        mode = selected_filter if selected_filter is not None else self.filter_text
+        self.filter_text = mode
         self.game_list.set_filter(text, mode)
         self._update_summary()
 
@@ -452,7 +373,7 @@ class ReviewView(ctk.CTkFrame):
         """Apply the selected category to the currently selected game."""
         if not self.selected:
             return
-        category = self.category_combo.get()
+        category = self.category_combo.currentText()
         if not category or category == "Unsorted":
             return
         d = self.selected.decision
@@ -463,29 +384,14 @@ class ReviewView(ctk.CTkFrame):
         self.game_list.refresh()
         self._update_summary()
 
-
-    def _on_detail_wheel(self, event):
-        """Scroll the detail panel canvas with the mouse wheel while the cursor is over it."""
-        delta = int(getattr(event, "delta", 0) or 0)
-        if delta:
-            step = -max(1, abs(delta) // 120) * (1 if delta > 0 else -1)
-        elif getattr(event, "num", 0) == 4:
-            step = -1
-        else:
-            step = 1
-        try:
-            self.detail_canvas.yview_scroll(step, "units")
-        except tk.TclError:
-            pass
-        return "break"
-
     # ------------------------------------------------------------------ hand-off
 
     def continue_to_organize(self):
         """Gate the hand-off to organization: archives without a Steam match must be skipped first."""
         unresolved = [a for a in self.archives if not getattr(getattr(a, "steam", None), "found", False)]
         if unresolved:
-            messagebox.showwarning(
+            QMessageBox.warning(
+                self,
                 "Steam identification required",
                 "Some archives were not identified on Steam. skip them first, then continue to organization.",
             )

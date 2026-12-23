@@ -1,8 +1,22 @@
-"""CustomTkinter theme layer for Steam Game Organizer.
+"""Qt theme layer for Steam Game Organizer.
 
-This module re-exports everything from ui.theme for backward compatibility.
-All UI code should import from ui.theme directly.
+2026-12-23: Migrated from CustomTkinter to PySide6. This module re-exports Qt widget classes
+so views import one module. All UI code should import from ui.theme directly; this module
+provides backward-compatible aliases for the migration period.
+
+Qt widget equivalents:
+  QWidget  -> container (was CTkFrame)
+  QFrame   -> bordered container (was CTkFrame)
+  QLabel   -> text label (was CTkLabel)
+  QPushButton -> button (was CTkButton)
+  QLineEdit -> text input (was CTkEntry)
+  QTextEdit -> multi-line text (was CTkTextbox)
+  QScrollBar -> scrollbar (was CTkScrollbar)
+  QDialog -> dialog window (was CTkToplevel)
+  QMainWindow -> main window (was CTk)
 """
+
+from PySide6.QtWidgets import QComboBox, QCheckBox, QProgressBar, QScrollArea
 
 from ui.theme import (
     ACCENT,
@@ -13,19 +27,6 @@ from ui.theme import (
     BORDER,
     CHART_COLORS,
     CYAN,
-    CTk,
-    CTkButton,
-    CTkCanvas,
-    CTkCheckBox,
-    CTkComboBox,
-    CTkEntry,
-    CTkFrame,
-    CTkLabel,
-    CTkProgressBar,
-    CTkRadioButton,
-    CTkScrollbar,
-    CTkToplevel,
-    CTkTextbox,
     DANGER,
     DANGER_HOVER,
     DANGER_TEXT,
@@ -39,6 +40,18 @@ from ui.theme import (
     PILL_KINDS,
     PINK,
     PhaseTimeline,
+    QDialog,
+    QFrame,
+    QGraphicsView,
+    QGraphicsScene,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QPushButton,
+    QScrollBar,
+    QSize,
+    QTextEdit,
+    QWidget,
     RED,
     SKY,
     Sparkline,
@@ -70,19 +83,6 @@ __all__ = [
     "BORDER",
     "CHART_COLORS",
     "CYAN",
-    "CTk",
-    "CTkButton",
-    "CTkCanvas",
-    "CTkCheckBox",
-    "CTkComboBox",
-    "CTkEntry",
-    "CTkFrame",
-    "CTkLabel",
-    "CTkProgressBar",
-    "CTkRadioButton",
-    "CTkScrollbar",
-    "CTkToplevel",
-    "CTkTextbox",
     "DANGER",
     "DANGER_HOVER",
     "DANGER_TEXT",
@@ -96,6 +96,22 @@ __all__ = [
     "PILL_KINDS",
     "PINK",
     "PhaseTimeline",
+    "QDialog",
+    "QFrame",
+    "QGraphicsView",
+    "QGraphicsScene",
+    "QLabel",
+    "QLineEdit",
+    "QMainWindow",
+    "QComboBox",
+    "QCheckBox",
+    "QProgressBar",
+    "QScrollArea",
+    "QPushButton",
+    "QScrollBar",
+    "QSize",
+    "QTextEdit",
+    "QWidget",
     "RED",
     "SKY",
     "Sparkline",

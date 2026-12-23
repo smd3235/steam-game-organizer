@@ -243,7 +243,7 @@ instead of claiming the game is ready to play.
 | Requirement | Detail |
 |-------------|--------|
 | **OS** | Windows 10 or later (64-bit). Windows-only — no POSIX, macOS, or Linux target. |
-| **To run the frozen exe** | Nothing. It bundles Python 3.13, Tcl/Tk, and 7-Zip inside `runtime/`. |
+| **To run the frozen exe** | Nothing. It bundles Python 3.13 and 7-Zip inside `runtime/` (Tcl/Tk ships as part of the Python 3.13 bundle, but the app itself uses PySide6/Qt and does not require Tcl/Tk). |
 | **To build from source** | Python 3.13 (Add to PATH), `ruff`, `pyinstaller`, and 7-Zip installed to `C:\Program Files\7-Zip`. |
 | **Display** | The app maximizes itself on start and runs full screen. |
 
@@ -251,7 +251,7 @@ instead of claiming the game is ready to play.
 
 ## 📦 Get the app
 
-GitHub ships only source code. The `runtime/`, `dist/`, and `build/` folders are **gitignored** — they are not in the repository. To get a runnable app on a machine you have two choices: download a pre-built release (recommended) or build the frozen exe yourself from the source code. Either way, the folder you end up with is self-contained — it includes Python 3.13, Tcl/Tk, and 7-Zip inside `runtime/`, so nothing needs to be installed on the machine that runs it.
+GitHub ships only source code. The `runtime/`, `dist/`, and `build/` folders are **gitignored** — they are not in the repository. To get a runnable app on a machine you have two choices: download a pre-built release (recommended) or build the frozen exe yourself from the source code. Either way, the folder you end up with is self-contained — it includes Python 3.13 and 7-Zip inside `runtime/` (Tcl/Tk ships as part of the Python 3.13 bundle; the app itself uses PySide6/Qt and does not require Tcl/Tk), so nothing needs to be installed on the machine that runs it.
 
 ---
 
@@ -378,7 +378,7 @@ runtime\python.exe --version  # bundled interpreter version
 
 ## 🖥️ Running the app on your own machine
 
-This is the full, step-by-step procedure for getting the app running on any Windows 10+ machine — yours, a second PC, or a borrowed hard drive. Nothing needs to be installed on the machine that runs it; the frozen exe already contains Python 3.13, Tcl/Tk, and 7-Zip.
+This is the full, step-by-step procedure for getting the app running on any Windows 10+ machine — yours, a second PC, or a borrowed hard drive. Nothing needs to be installed on the machine that runs it; the frozen exe already contains Python 3.13 and 7-Zip (Tcl/Tk ships as part of the Python 3.13 bundle; the app uses PySide6/Qt and does not require Tcl/Tk).
 
 ### Step 1 — Get the app folder onto the machine
 
@@ -445,7 +445,7 @@ From any game card, click **Extract** to unpack the archive to your chosen extra
 If you add, remove, or rearrange archives outside the app, click **Refresh catalog** so the unpacked badges and game list re-check what is actually on disk now.
 
 > [!TIP]
-> The `runtime/` folder inside the app makes the copy self-contained — Python 3.13, Tcl/Tk, and 7-Zip included. Windows 10 or later is required. The only thing a fresh copy needs is the one-time setup wizard (run automatically on first launch) to point the app at your library and extract folder and to register the `steamgameorganizer://` link so Extract buttons work from your browser.
+> The `runtime/` folder inside the app makes the copy self-contained — Python 3.13 and 7-Zip included (Tcl/Tk ships as part of the Python 3.13 bundle; the app uses PySide6/Qt and does not require Tcl/Tk). Windows 10 or later is required. The only thing a fresh copy needs is the one-time setup wizard (run automatically on first launch) to point the app at your library and extract folder and to register the `steamgameorganizer://` link so Extract buttons work from your browser.
 
 ---
 
@@ -481,7 +481,7 @@ A command-line fallback shows on the catalog page if the protocol never opened.
 
 ## ⌨️ Command-line flags
 
-`steam_game_organizer.py` (and the frozen exe) accepts these flags. CLI mode runs without tkinter.
+`steam_game_organizer.py` (and the frozen exe) accepts these flags. CLI mode runs without a QApplication/window — only the GUI launch creates one.
 
 | Flag | What it does |
 |------|--------------|
@@ -721,7 +721,7 @@ steam-game-organizer/
 ├── app/                   # GUI application layer
 ├── core/                  # Config, constants, models, logger, state, URI actions
 ├── services/              # 13 business services
-├── ui/                    # Tkinter windows, widgets, theme, palette
+├── ui/                    # PySide6/Qt windows, widgets, theme, palette
 ├── utils/                 # Filename utils, formatting, treewalk, desktop
 ├── debug/                 # Diagnostics
 ├── tests/                 # 30+ test modules (739 tests)
@@ -768,7 +768,7 @@ A: No. The app does not support or condone piracy. Use it only for games you own
 A: No. It queries the Steam Store API at runtime for metadata — no Steam client required.
 
 **Q: Can it run on a machine without Python?**
-A: Yes. The frozen exe bundles Python 3.13, Tcl/Tk, and 7-Zip inside `runtime/`.
+A: Yes. The frozen exe bundles Python 3.13 and 7-Zip inside `runtime/` (Tcl/Tk ships as part of the Python 3.13 bundle; the app itself uses PySide6/Qt and does not require Tcl/Tk).
 
 **Q: Will it delete my games?**
 A: No. The app never deletes anything it didn't create. Empty categories and re-categorized leftovers are moved to `Archive/` for review.
@@ -846,7 +846,7 @@ Add a license here if you want others to reuse or modify the code. Without one, 
 
 | Area | File | What it does |
 |------|------|--------------|
-| **Entry point** | [`steam_game_organizer.py`](steam_game_organizer.py) | CLI + GUI launcher. Parses command-line flags (`--setup`, `--uri`, `--version`, `--diagnostics`, `--health`, `--mock`), starts the Tkinter application when no CLI flag is given, and serves as the `steamgameorganizer://` URI handler target. Owns the app project root resolution via `Path(__file__).resolve().parent`. |
+| **Entry point** | [`steam_game_organizer.py`](steam_game_organizer.py) | CLI + GUI launcher. Parses command-line flags (`--setup`, `--uri`, `--version`, `--diagnostics`, `--health`, `--mock`), starts the PySide6/Qt application when no CLI flag is given, and serves as the `steamgameorganizer://` URI handler target. Owns the app project root resolution via `Path(__file__).resolve().parent`. |
 | **Config** | [`core/config.py`](core/config.py) | `AppConfig` dataclass — reads/writes `config/settings.json` atomically (temp-file + `os.replace` with retry on `PermissionError` for OneDrive locks). Derives every path it writes from its project root (library root, extract folders, config/cache/logs/backup roots). Performs drive-letter resolution when the stored library path doesn't exist on the current machine. Detects first-launch (missing `settings.json` or nonexistent library root) to open the setup wizard. |
 | **Constants** | [`core/constants.py`](core/constants.py) | `USER_AGENT`, archive extensions (`.zip`/`.rar`/`.7z`), category list, compression thresholds (`ARCHIVE_APPID_MIN_SCORE`, `MEMORY_HEADROOM` for adaptive 7z compression), artwork cache TTL (10 days), batch size limits, UI palette and theme constants. |
 | **Models** | [`core/models.py`](core/models.py) | Plain-data containers: `GameArchive` (archive path, identity_key, appid, name, category, release_date, metadata), `SteamMatch` (appid, name, score, found flag), `ScanResult` (moved/failed/skipped counts, per-file decisions), `CatalogSummary` (index for categories, genres, developers, archive sizes). |

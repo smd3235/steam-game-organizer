@@ -10,23 +10,36 @@ rebuilt. That is the whole reason the queue is planned up front: a list that app
 you what is still to come, and "how many are left" is the question this window exists to answer.
 
 The window owns no work. It starts a BatchExtractJob on a thread, is handed every transition through a queue,
-and drains that queue on the Tk thread - the same arrangement app/application.py uses for its own jobs, so the
+and drains that queue on the Qt thread - the same arrangement app/application.py uses for its own jobs, so the
 app has one way of doing this rather than two.
+
+Layout is defined in ui/forms/batch_extract_window.ui and widgets are found at runtime via findChild().
+Visual design happens in Qt Designer; behavior (callbacks, data binding, progress updates) lives here.
+
+2026-12-23: Migrated from CustomTkinter to PySide6. Layout now loaded from batch_extract_window.ui via QUiLoader;
+CTkToplevel/CTkFrame/CTkLabel/CTkButton/CTkProgressBar/ttk.Treeview replaced with QDialog/QFrame/QLabel/
+QPushButton/QProgressBar/QTableWidget; grid() replaced with QVBoxLayout/QHBoxLayout/QGridLayout in the .ui file;
+after() replaced with QTimer; protocol() replaced with closeEvent.
 """
 
 from __future__ import annotations
 
-import customtkinter as ctk
+from pathlib import Path
 import queue
 import shutil
 import threading
 import time
-import tkinter as tk
-from pathlib import Path
-from tkinter import ttk
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (
+    QDialog, QFrame, QLabel, QPushButton, QProgressBar, QTableWidget,
+    QTableWidgetItem, QHeaderView, QVBoxLayout,
+)
+from PySide6.QtGui import QColor
 
-from ui.custom_theme import ACCENT, ACCENT_HOVER, BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, Theme, human_duration, human_size, CTkFrame, CTkLabel, CTkButton, CTkProgressBar, CTkScrollbar
+from ui.theme import load_ui, ACCENT, ACCENT_HOVER, BG, BORDER, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, human_duration, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QProgressBar as _QProgressBar  # noqa: F401
 from services.batch_extract_service import CANCELLED, DONE, EXTRACTING, FAILED, QUEUED, SKIPPED, BatchExtractJob
+
+_UI_DIR = Path(__file__).resolve().parent / "forms"
 
 # The word shown for each state. The colour is not here: each state is a tag on the Treeview row,
 # configured once below, so a row cannot be written in a colour that was never declared in the palette.
@@ -39,17 +52,39 @@ STATE_WORD = {
     CANCELLED: "Not done",
 }
 
+STATE_COLOR = {
+    QUEUED: MUTED,
+    EXTRACTING: ACCENT_HOVER,
+    DONE: GREEN,
+    FAILED: RED,
+    SKIPPED: MUTED,
+    CANCELLED: ORANGE,
+}
 
-class BatchExtractWindow(ctk.CTkToplevel):
+
+def _replace_placeholder(placeholder, replacement):
+    """Replace a placeholder widget in its parent layout with *replacement*."""
+    parent = placeholder.parentWidget()
+    layout = parent.layout()
+    if layout is None:
+        return
+    idx = layout.indexOf(placeholder)
+    if idx < 0:
+        return
+    layout.removeWidget(placeholder)
+    placeholder.deleteLater()
+    layout.insertWidget(idx, replacement)
+
+
+class BatchExtractWindow(QDialog):
     """Runs a BatchExtractJob and shows what every game in it is doing.
 
-    A Toplevel rather than the Application's own window because the protocol handler runs with no main window:
+    A QDialog rather than the Application's own window because the protocol handler runs with no main window:
     the batch is started from a link in a browser, and the only thing that has to appear is this.
     """
 
     def __init__(self, master, plan=None, logger=None, password="", on_finished=None, scanning=False):
         super().__init__(master)
-        Theme(master)
         self.config = None  # Will be set by caller if needed
         self.logger = logger
         self.password = password
@@ -57,125 +92,85 @@ class BatchExtractWindow(ctk.CTkToplevel):
         self.scanning = scanning
         self.plan = plan
         self.job = None
-        self._pump = None
+        self._timer = None
         self._closed = False
-        self.rows = {}  # identity_key -> Treeview item id
+        self.rows = {}  # id(item) -> QTableWidget row index
 
-        self.transient(master)
+        self.setWindowTitle("Batch Extract")
+        self.setStyleSheet(f"background-color: {BG};")
+        self.setModal(True)
+        self.setMinimumSize(600, 400)
+        self.resize(900, 600)
 
-        self.title("Batch Extract")
-        self.configure(fg_color=BG)
-        self.resizable(True, True)
-        self.grab_set()
+        # Load the screen layout from the .ui file (designed in Qt Designer).
+        self._screen = load_ui(str(_UI_DIR / "batch_extract_window.ui"), self)
+        self._screen.setStyleSheet(f"background-color: {BG};")
+        # 2026-12-23: BatchExtractWindow is a QDialog with no layout of its own,
+        # so self.layout() was None and addWidget crashed. Give it a layout that
+        # holds the loaded .ui screen.
+        self.setLayout(QVBoxLayout())
+        self.layout().addWidget(self._screen)
 
-        self.columnconfigure(0, weight=1)
-        self.rowconfigure(2, weight=1)
+        # --- references to widgets defined in batch_extract_window.ui ---
+        self.header_count = self._screen.findChild(QLabel, "headerCount")
+        self.header_dest = self._screen.findChild(QLabel, "headerDest")
+        self.cancel_btn = self._screen.findChild(QPushButton, "cancelBtn")
+        self.cancel_btn.clicked.connect(self._stop)
+        self.close_btn = self._screen.findChild(QPushButton, "closeBtn")
+        self.close_btn.clicked.connect(self._on_close)
+        self.bar = self._screen.findChild(QProgressBar, "bar")
+        self.bar.setRange(0, 100)
+        self.bar.setValue(0)
+        self.bar.setFixedHeight(16)
+        self.remaining = self._screen.findChild(QLabel, "remaining")
+        self.metrics = self._screen.findChild(QLabel, "metrics")
+        self.summary = self._screen.findChild(QLabel, "summary")
+        self.summary.setWordWrap(True)
 
-        self._header()
-        self._table()
-        self._footer()
+        # Table widget replaces the list placeholder
+        list_placeholder = self._screen.findChild(QFrame, "tableContainer")
+        self.list = QTableWidget(0, 4)
+        self.list.setHorizontalHeaderLabels(["Game", "Size", "Status", "Detail"])
+        self.list.setStyleSheet(f"background-color: {PANEL2}; color: {TEXT}; border: none;")
+        self.list.verticalHeader().setVisible(False)
+        self.list.setSelectionBehavior(QTableWidget.SelectRows)
+        self.list.setSelectionMode(QTableWidget.NoSelection)
+        self.list.setShowGrid(False)
+        header = self.list.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.Fixed)
+        header.setSectionResizeMode(2, QHeaderView.Fixed)
+        header.setSectionResizeMode(3, QHeaderView.Stretch)
+        self.list.setColumnWidth(1, 130)
+        self.list.setColumnWidth(2, 140)
+        _replace_placeholder(list_placeholder, self.list)
 
-        self.geometry("900x600")
-        self.minsize(600, 400)
-
-        if scanning:
-            self._show_scanning()
-        # start() is called explicitly by run_batch_window() / the caller, not here,
-        # so items stay QUEUED until the caller starts the job.
-
-        self._center_on_screen()
-        self.after(50, lambda: self.lift())
-        self.after_idle(lambda: self.attributes("-topmost", True))
-        self.after_idle(lambda: self.attributes("-topmost", False))
-
-        self.bind("<Escape>", lambda e: self._on_close())
-        self.protocol("WM_DELETE_WINDOW", self._on_close)
-
-    # ------------------------------------------------------------------ layout
-
-    def _header(self):
-        head = CTkFrame(self, fg_color=PANEL, corner_radius=8)
-        head.grid(row=0, column=0, sticky="ew", padx=18, pady=(16, 6))
-        head.columnconfigure(0, weight=1)
-        head.columnconfigure(1, weight=0)
-        head.columnconfigure(2, weight=0)
-
-        CTkLabel(head, text="Batch Extract", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 18, "bold"), anchor="w").grid(row=0, column=0, sticky="w")
-
-        self.header_count = CTkLabel(head, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 12, "bold"), anchor="e")
-        self.header_count.grid(row=0, column=1, sticky="e", padx=(12, 0))
-
-        CTkLabel(head,
-            text="Each archive is extracted once. Accepted games are moved into their category folder; "
-                 "skipped games are left untouched. Failed games stay where they are.",
-            fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11), anchor="w", justify="left",
-            wraplength=620).grid(row=1, column=0, columnspan=3, sticky="w", pady=(4, 12))
         if self.plan:
             count = len(self.plan.items)
             already = getattr(self.plan, "already_done", 0)
             if already:
-                self.header_count.configure(text=f"{already} already unpacked  •  Extracting {count} games")
+                self.header_count.setText(f"{already} already unpacked  •  Extracting {count} games")
             else:
-                self.header_count.configure(text=f"Extracting {count} games")
-            # Keep long Windows paths inside the header at its 600px minimum width.
-            self.header_dest = CTkLabel(head, text=str(self.plan.destination), fg_color=PANEL, text_color=MUTED,
-                font=("TkDefaultFont", 11), anchor="w", justify="left", wraplength=500)
-            self.header_dest.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(0, 6))
+                self.header_count.setText(f"Extracting {count} games")
+            self.header_dest.setText(str(self.plan.destination))
+            self.header_dest.setWordWrap(True)
 
-    def _table(self):
-        table_container = CTkFrame(self, fg_color=PANEL2, corner_radius=8)
-        table_container.grid(row=2, column=0, sticky="nsew", padx=18, pady=(0, 10))
-        table_container.columnconfigure(0, weight=1)
-        table_container.rowconfigure(0, weight=1)
+        self._center_on_screen()
+        QTimer.singleShot(50, lambda: self.raise_())
 
-        self.list = ttk.Treeview(table_container, columns=("size", "status", "detail"),
-                                show="tree headings", height=12, selectmode="none")
-        self.list.column("#0", width=300, minwidth=200, stretch=True)
-        self.list.column("size", width=130, minwidth=70, stretch=False)
-        self.list.column("status", width=140, minwidth=140, stretch=False)
-        self.list.column("detail", width=260, minwidth=150, stretch=True)
-        self.list.heading("#0", text="Game", anchor="w")
-        self.list.heading("size", text="Size", anchor="w")
-        self.list.heading("status", text="Status", anchor="w")
-        self.list.heading("detail", text="Detail", anchor="w")
-        self.list.grid(row=0, column=0, sticky="nsew", padx=(12, 0), pady=12)
-        scroll = CTkScrollbar(table_container, orientation="vertical", command=self.list.yview)
-        scroll.grid(row=0, column=1, sticky="ns", padx=(0, 12), pady=12)
-        self.list.configure(yscrollcommand=scroll.set)
+        # Escape key closes
+        self.installEventFilter(self)
 
-        for state, colour in ((QUEUED, MUTED), (EXTRACTING, ACCENT_HOVER), (DONE, GREEN), (FAILED, RED), (SKIPPED, MUTED), (CANCELLED, ORANGE)):
-            self.list.tag_configure(state, foreground=colour)
+    def eventFilter(self, obj, event):
+        from PySide6.QtCore import QEvent
+        if event.type() == QEvent.KeyPress and event.key() == Qt.Key_Escape:
+            self._on_close()
+            return True
+        return super().eventFilter(obj, event)
 
-    def _footer(self):
-        footer_container = CTkFrame(self, fg_color=BG)
-        footer_container.grid(row=3, column=0, sticky="ew", padx=18, pady=(0, 16))
-        footer_container.columnconfigure(0, weight=1)
-        footer_container.columnconfigure(1, weight=0)
-
-        self.cancel_btn = CTkButton(footer_container, text="STOP RUN", command=self._stop,
-            fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=TEXT, font=("TkDefaultFont", 11, "bold"), height=38)
-        self.cancel_btn.grid(row=0, column=0, sticky="w", padx=(12, 0))
-
-        self.close_btn = CTkButton(footer_container, text="CLOSE", command=self._on_close,
-            fg_color=PANEL3, hover_color=PANEL2, text_color=TEXT, font=("TkDefaultFont", 11, "bold"), height=38)
-        self.close_btn.grid(row=0, column=1, sticky="e")
-
-        self.progress_frame = CTkFrame(footer_container, fg_color=BG)
-        self.progress_frame.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(12, 0))
-        self.progress_frame.columnconfigure(0, weight=1)
-
-        self.bar = CTkProgressBar(self.progress_frame, mode="determinate")
-        self.bar.pack(fill="x", padx=0, pady=(0, 4))
-        self.bar.set(0)
-
-        self.remaining = CTkLabel(self.progress_frame, text="0 of 0 done - 0 remaining", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11))
-        self.remaining.pack(anchor="w", padx=0, pady=(0, 4))
-
-        self.metrics = CTkLabel(self.progress_frame, text="", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11))
-        self.metrics.pack(anchor="w", padx=0, pady=(0, 0))
-
-        self.summary = CTkLabel(self.progress_frame, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 11), justify="left")
-        self.summary.pack(anchor="w", padx=0, pady=(4, 0))
+    def closeEvent(self, event):
+        self._on_close()
+        event.ignore()
 
     # ------------------------------------------------------------------ behaviour
 
@@ -187,11 +182,13 @@ class BatchExtractWindow(ctk.CTkToplevel):
     def _start_job(self):
         self.job = BatchExtractJob(self.plan, self.logger, on_progress=self._on_progress, password=self.password)
         self._refresh_metrics()
-        self._pump = self.after(150, self._tick)
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._tick)
+        self._timer.start(150)
         threading.Thread(target=self.job.run, daemon=True).start()
 
     def _on_progress(self, stage, item, detail=""):
-        """Progress callback from BatchExtractJob (runs on the worker thread). Re-post to the Tk thread."""
+        """Progress callback from BatchExtractJob (runs on the worker thread). Re-post to the Qt thread."""
         if item is not None:
             self.job.queue.put(("progress", item))
 
@@ -209,9 +206,10 @@ class BatchExtractWindow(ctk.CTkToplevel):
                 self._refresh_metrics()
             elif event == "finished":
                 self._finish()
+                self._timer.stop()
                 return
         if not self._closed:
-            self._pump = self.after(150, self._tick)
+            pass  # QTimer continues automatically
 
     def _row_text(self, item):
         size = human_size(item.size) if item.size else "-"
@@ -222,18 +220,32 @@ class BatchExtractWindow(ctk.CTkToplevel):
         return (item.name, size, word, detail)
 
     def _render_all(self):
-        self.list.delete(*self.list.get_children())
+        self.list.setRowCount(0)
         for item in self.plan.items:
-            iid = self.list.insert("", "end", values=self._row_text(item), tags=(item.state, "detail"))
-            self.rows[id(item)] = iid
+            row = self.list.rowCount()
+            self.list.insertRow(row)
+            name, size, word, detail = self._row_text(item)
+            self.list.setItem(row, 0, QTableWidgetItem(name))
+            self.list.setItem(row, 1, QTableWidgetItem(size))
+            status_item = QTableWidgetItem(word)
+            status_item.setForeground(QColor(STATE_COLOR.get(item.state, MUTED)))
+            self.list.setItem(row, 2, status_item)
+            self.list.setItem(row, 3, QTableWidgetItem(detail))
+            self.rows[id(item)] = row
 
     def _update_row(self, item):
-        iid = self.rows.get(id(item))
-        if iid is None:
+        row = self.rows.get(id(item))
+        if row is None:
             return
-        self.list.item(iid, values=self._row_text(item), tags=(item.state, "detail"))
+        name, size, word, detail = self._row_text(item)
+        self.list.setItem(row, 0, QTableWidgetItem(name))
+        self.list.setItem(row, 1, QTableWidgetItem(size))
+        status_item = QTableWidgetItem(word)
+        status_item.setForeground(QColor(STATE_COLOR.get(item.state, MUTED)))
+        self.list.setItem(row, 2, status_item)
+        self.list.setItem(row, 3, QTableWidgetItem(detail))
         if item.state == EXTRACTING:
-            self.list.see(iid)
+            self.list.scrollToItem(self.list.item(row, 0))
 
     def _refresh_metrics(self):
         job = self.job
@@ -241,8 +253,8 @@ class BatchExtractWindow(ctk.CTkToplevel):
             return
         finished = sum(1 for item in job.plan.items if item.finished)
         total = len(job.plan.items)
-        self.bar.set((finished / total * 100) if total else 100)
-        self.remaining.configure(text=f"{finished} of {total} done  -  {total - finished} remaining")
+        self.bar.setValue(int(finished / total * 100) if total else 100)
+        self.remaining.setText(f"{finished} of {total} done  -  {total - finished} remaining")
 
         elapsed = (time.monotonic() - job.started_at) if job.started_at else 0
         parts = [f"{human_size(job.written)} unpacked", human_duration(elapsed)]
@@ -251,7 +263,7 @@ class BatchExtractWindow(ctk.CTkToplevel):
         free = self._free_bytes()
         if free is not None:
             parts.append(f"{human_size(free)} free on the drive")
-        self.metrics.configure(text="  -  ".join(parts))
+        self.metrics.setText("  -  ".join(parts))
 
     def _free_bytes(self):
         probe = Path(self.plan.destination)
@@ -266,47 +278,50 @@ class BatchExtractWindow(ctk.CTkToplevel):
         if not self.job or self.job.done.is_set():
             return
         self.job.cancel()
-        self.cancel_btn.configure(state="disabled", text="STOPPING...")
+        self.cancel_btn.setEnabled(False)
+        self.cancel_btn.setText("STOPPING...")
 
     def _finish(self):
         job = self.job
-        self._pump = None
-        self.bar.set(100)
-        self.cancel_btn.configure(state="disabled", text="STOPPED" if job.cancel_requested else "FINISHED")
-        self.remaining.configure(text=f"{job.plan.count} accounted for  -  0 remaining")
-        self.summary.configure(text=job.summary(), text_color=RED if job.failed else TEXT)
+        self._timer = None
+        self.bar.setValue(100)
+        self.cancel_btn.setEnabled(False)
+        self.cancel_btn.setText("STOPPED" if job.cancel_requested else "FINISHED")
+        self.remaining.setText(f"{job.plan.count} accounted for  -  0 remaining")
+        self.summary.setText(job.summary())
+        self.summary.setStyleSheet(f"color: {RED if job.failed else TEXT}; background-color: {BG}; font-size: 11px;")
         if job.failed:
             names = ", ".join(item.name for item in job.plan.items if item.state == FAILED)
-            self.summary.configure(text=f"{job.summary()}\nFailed: {names}", text_color=RED)
-        self.close_btn.focus_set()
+            self.summary.setText(f"{job.summary()}\nFailed: {names}")
+            self.summary.setStyleSheet(f"color: {RED}; background-color: {BG}; font-size: 11px;")
+        self.close_btn.setFocus()
         if self.on_finished:
             self.on_finished(job)
 
     def _on_close(self):
         if self.job and not self.job.done.is_set():
             self.job.cancel()
-            self.title("Stopping the current game, then closing...")
-            self.cancel_btn.configure(state="disabled", text="STOPPING...")
+            self.setWindowTitle("Stopping the current game, then closing...")
+            self.cancel_btn.setEnabled(False)
+            self.cancel_btn.setText("STOPPING...")
             return
         self._closed = True
-        if self._pump:
-            try:
-                self.after_cancel(self._pump)
-            except (tk.TclError, ValueError):
-                pass
-            self._pump = None
-        self.destroy()
+        if self._timer:
+            self._timer.stop()
+            self._timer = None
+        self.accept()
 
     def _center_on_screen(self):
         """Place the window near the centre of the screen once it has a size."""
-        self.update_idletasks()
-        w = self.winfo_width()
-        h = self.winfo_height()
-        sw = self.winfo_screenwidth()
-        sh = self.winfo_screenheight()
-        x = max(0, (sw - w) // 2)
-        y = max(0, (sh - h) // 2)
-        self.geometry(f"{w}x{h}+{x}+{y}")
+        from PySide6.QtWidgets import QApplication
+        screen = QApplication.primaryScreen()
+        if screen:
+            rect = screen.availableGeometry()
+            w = self.width()
+            h = self.height()
+            x = max(0, rect.x() + (rect.width() - w) // 2)
+            y = max(0, rect.y() + (rect.height() - h) // 2)
+            self.move(x, y)
 
 
 def run_batch_window(master, plan=None, logger=None, password="", on_finished=None, scanning=True):

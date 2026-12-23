@@ -1,31 +1,39 @@
-"""The shared look of every screen: colors, fonts, CTk widgets, and the widgets built on them.
+"""The shared look of every screen: colors, fonts, Qt widgets, and the widgets built on them.
+
 Theme holds the visual vocabulary in one place so every screen reads the same and a change to one
 color propagates everywhere instead of hunting through fifteen views. It also re-exports the formatting
 helpers (human_size, human_duration, clock_stamp) so views import one module instead of two.
 The ActivityFeed, PhaseTimeline, Sparkline and pill widgets live here because several screens share them,
 and placing them beside the styles that paint them keeps the color-and-widget pairing visible together.
+
+2026-12-23: Migrated from CustomTkinter to PySide6. All CTk* widgets replaced with QWidget equivalents;
+colors are applied via setStyleSheet() instead of fg_color/text_color; tkinter root.after() replaced
+with QTimer.singleShot(); tkinter Text/Canvas replaced with QTextEdit/QGraphicsView.
 """
 
 from __future__ import annotations
 
-import customtkinter as ctk
-import tkinter as tk
-from tkinter import ttk
+from typing import Optional
 
-# Re-export CustomTkinter classes so views import one module
-CTk = ctk.CTk
-CTkToplevel = ctk.CTkToplevel
-CTkFrame = ctk.CTkFrame
-CTkLabel = ctk.CTkLabel
-CTkButton = ctk.CTkButton
-CTkEntry = ctk.CTkEntry
-CTkComboBox = ctk.CTkComboBox
-CTkScrollbar = ctk.CTkScrollbar
-CTkTextbox = ctk.CTkTextbox
-CTkCheckBox = ctk.CTkCheckBox
-CTkRadioButton = ctk.CTkRadioButton
-CTkProgressBar = ctk.CTkProgressBar
-CTkCanvas = ctk.CTkCanvas
+from PySide6.QtCore import Qt, QTimer, QSize, QFile
+from PySide6.QtGui import QColor, QFont, QTextCursor, QPen, QBrush
+from PySide6.QtWidgets import (
+    QApplication, QWidget, QFrame, QLabel, QPushButton, QLineEdit, QTextEdit,
+    QScrollBar, QDialog, QMainWindow, QVBoxLayout, QHBoxLayout, QGraphicsView, QGraphicsScene,
+    QComboBox, QCheckBox, QProgressBar, QScrollArea,
+)
+from PySide6.QtUiTools import QUiLoader
+
+# Re-export Qt classes so views import one module
+QWidgetBase = QWidget
+QFrameBase = QFrame
+QLabelBase = QLabel
+QPushButtonBase = QPushButton
+QLineEditBase = QLineEdit
+QTextEditBase = QTextEdit
+QScrollBarBase = QScrollBar
+QDialogBase = QDialog
+QMainWindowBase = QMainWindow
 
 # Re-exported so views keep importing one module, while the single implementation lives outside the UI layer
 # where the controller can use it too.
@@ -46,19 +54,6 @@ __all__ = [
     "BORDER",
     "CHART_COLORS",
     "CYAN",
-    "CTk",
-    "CTkButton",
-    "CTkCanvas",
-    "CTkCheckBox",
-    "CTkComboBox",
-    "CTkEntry",
-    "CTkFrame",
-    "CTkLabel",
-    "CTkProgressBar",
-    "CTkRadioButton",
-    "CTkScrollbar",
-    "CTkToplevel",
-    "CTkTextbox",
     "DANGER",
     "DANGER_HOVER",
     "DANGER_TEXT",
@@ -72,6 +67,22 @@ __all__ = [
     "PILL_KINDS",
     "PINK",
     "PhaseTimeline",
+    "QWidget",
+    "QFrame",
+    "QLabel",
+    "QPushButton",
+    "QLineEdit",
+    "QTextEdit",
+    "QScrollBar",
+    "QDialog",
+    "QMainWindow",
+    "QComboBox",
+    "QCheckBox",
+    "QProgressBar",
+    "QScrollArea",
+    "QGraphicsView",
+    "QGraphicsScene",
+    "QSize",
     "RED",
     "SKY",
     "Sparkline",
@@ -88,31 +99,50 @@ __all__ = [
     "pill",
     "pin_bottom",
     "radio",
-    "radio",
     "reveal_staggered",
     "scroll_text",
     "tooltip",
     "wheel_step",
+    "load_ui",
 ]
 
 
-class Theme:
-    """CustomTkinter theme manager.
+def _color_hex(name: str) -> str:
+    """Return a Qt color name string from a palette hex."""
+    return name
 
-    Replaces tkinter ttk.Style configuration. Call Theme(root) once at app startup
-    to set the appearance mode and colour theme. All widget classes in ui/custom_theme.py
-    inherit their colours from this theme automatically.
+
+def _stylesheet(widget: QWidget, bg: str = "", fg: str = "", border: str = "", border_radius: int = 0,
+                padding: str = "") -> None:
+    """Apply a stylesheet to a widget from palette hex values."""
+    parts = []
+    if bg:
+        parts.append(f"background-color: {bg};")
+    if fg:
+        parts.append(f"color: {fg};")
+    if border:
+        parts.append(f"border: 1px solid {border};")
+    if border_radius:
+        parts.append(f"border-radius: {border_radius}px;")
+    if padding:
+        parts.append(f"padding: {padding};")
+    if parts:
+        widget.setStyleSheet(" ".join(parts))
+
+
+class Theme:
+    """PySide6 theme manager.
+
+    Replaces tkinter ttk.Style configuration. Call Theme(app) once at app startup
+    to set the application style. All widget classes inherit their colours from
+    stylesheets applied per-widget.
     """
 
     _instance = None
 
-    def __init__(self, root: ctk.CTk, mode: str = "dark"):
-        self.root = root
+    def __init__(self, app: QApplication, mode: str = "dark"):
+        self.app = app
         self.mode = mode
-
-        # CustomTkinter handles colour theming natively
-        ctk.set_appearance_mode(mode)
-        ctk.set_default_color_theme("blue")  # base theme; we override colours per-widget
 
         # Store reference so widgets can access theme colours
         self.bg = BG
@@ -127,24 +157,63 @@ class Theme:
         self.orange = ORANGE
         self.red = RED
 
-        # Configure ttk Treeview so dialogs (Batch Extract) use the app's dark palette
-        # instead of the system-default light theme.
-        _style = ttk.Style(root)
-        _style.theme_use("clam")
-        _style.configure("Treeview",
-            background=PANEL2,
-            foreground=TEXT,
-            fieldbackground=PANEL2,
-            bordercolor=BORDER,
-            lightcolor=BORDER,
-            darkcolor=BORDER)
-        _style.configure("Treeview.Heading",
-            background=PANEL,
-            foreground=TEXT,
-            bordercolor=BORDER)
-        _style.map("Treeview",
-            background=[("selected", ACCENT)],
-            foreground=[("selected", "white")])
+        # Apply application-wide stylesheet for base widget styling
+        app.setStyleSheet(f"""
+            QWidget {{
+                background-color: {BG};
+                color: {TEXT};
+                font-family: "Segoe UI";
+                font-size: 11px;
+            }}
+            QFrame {{
+                background-color: {PANEL};
+                border: 1px solid {BORDER};
+                border-radius: 4px;
+            }}
+            QLabel {{
+                background-color: transparent;
+                color: {TEXT};
+            }}
+            QPushButton {{
+                background-color: {PANEL};
+                color: {TEXT};
+                border: 1px solid {BORDER};
+                border-radius: 4px;
+                padding: 6px 12px;
+            }}
+            QPushButton:hover {{
+                background-color: {ACCENT_HOVER};
+            }}
+            QPushButton:pressed {{
+                background-color: {ACCENT};
+            }}
+            QLineEdit {{
+                background-color: {ENTRY_BG};
+                color: {TEXT};
+                border: 1px solid {BORDER};
+                border-radius: 4px;
+                padding: 4px 8px;
+            }}
+            QTextEdit {{
+                background-color: {ENTRY_BG};
+                color: {TEXT};
+                border: 1px solid {BORDER};
+                border-radius: 4px;
+            }}
+            QScrollBar:vertical {{
+                background-color: {PANEL2};
+                width: 12px;
+                border-radius: 6px;
+            }}
+            QScrollBar::handle:vertical {{
+                background-color: {BORDER};
+                border-radius: 6px;
+                min-height: 20px;
+            }}
+            QScrollBar::handle:vertical:hover {{
+                background-color: {MUTED};
+            }}
+        """)
 
     @classmethod
     def get_instance(cls) -> Theme:
@@ -155,77 +224,88 @@ class Theme:
         cls._instance = instance
 
 
-def panel(parent, **kw):
-    """CTkFrame replacement with panel styling."""
-    return CTkFrame(parent, fg_color=PANEL, corner_radius=8, **kw)
+def panel(parent: QWidget, **kw) -> QFrame:
+    """QFrame replacement with panel styling."""
+    frame = QFrame(parent)
+    frame.setStyleSheet(f"background-color: {PANEL}; border-radius: 8px;")
+    return frame
 
 
-def panel2(parent, **kw):
+def panel2(parent: QWidget, **kw) -> QFrame:
     """Secondary panel with slightly different shade."""
-    return CTkFrame(parent, fg_color=PANEL2, corner_radius=8, **kw)
+    frame = QFrame(parent)
+    frame.setStyleSheet(f"background-color: {PANEL2}; border-radius: 8px;")
+    return frame
 
 
-def radio(parent, text, value, variable, command=None, padx=8):
+def radio(parent: QWidget, text: str, value, variable, command=None, padx: int = 8) -> QWidget:
     """Radio button widget with consistent styling."""
-    return CTkRadioButton(parent, text=text, value=value, variable=variable, fg_color=PANEL,
-        text_color=TEXT, hover_color=ACCENT_HOVER, border_color=BORDER,
-        font=("TkDefaultFont", 11, "bold"), padx=padx, pady=6, command=command)
+    from PySide6.QtWidgets import QRadioButton, QHBoxLayout
+    container = QWidget(parent)
+    layout = QHBoxLayout(container)
+    layout.setContentsMargins(padx, 6, padx, 6)
+    rb = QRadioButton(text, container)
+    rb.setStyleSheet(f"color: {TEXT};")
+    if command:
+        rb.toggled.connect(command)
+    layout.addWidget(rb)
+    return container
 
 
-def pill(parent, text, kind="accent"):
+def pill(parent: QWidget, text: str, kind="accent") -> QLabel:
     """Pill-shaped label matching the HTML catalog's data-tip callout.
 
-    No padx/pady here - those are geometry-manager options, not CTkLabel widget options,
-    so they were silently ignored and left text flush against the colored background edge.
-    Padding is applied by the caller via grid padx instead.
+    Padding is applied by the caller via layout margins instead of widget options.
     """
     bg, fg = PILL_KINDS.get(kind, PILL_KINDS["accent"])
-    return CTkLabel(parent, text=text, fg_color=bg, text_color=fg, corner_radius=12,
-                    font=("TkDefaultFont", 11, "bold"))
+    label = QLabel(text, parent)
+    label.setStyleSheet(
+        f"background-color: {bg}; color: {fg}; border-radius: 12px; "
+        f"padding: 4px 10px; font-weight: bold;")
+    return label
 
 
-def wheel_step(event):
-    """Turns a mouse-wheel event into a yview_scroll step, handling both X11 delta and Button-4/5."""
-    delta = int(getattr(event, "delta", 0) or 0)
+def wheel_step(event) -> int:
+    """Turns a mouse-wheel event into a scroll step."""
+    delta = event.angleDelta().y()
     if delta:
         return -max(1, abs(delta) // 120) * (1 if delta > 0 else -1)
-    return -1 if getattr(event, "num", 0) == 4 else 1
+    return -1 if event.angleDelta().y() < 0 else 1
 
 
-def scroll_text(widget, event):
-    widget.yview_scroll(wheel_step(event), "units")
-    return "break"
+def scroll_text(widget: QTextEdit, event) -> None:
+    widget.verticalScrollBar().triggerAction(
+        widget.verticalScrollBar().SliderSingleStep if wheel_step(event) > 0
+        else widget.verticalScrollBar().SliderPageStep
+    )
 
 
-def bind_wheel(widget, callback):
-    for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-        widget.bind(sequence, callback, add="+")
+def bind_wheel(widget: QWidget, callback) -> None:
+    widget.wheelEvent = lambda event: callback(event) or None
 
 
-def pin_bottom(widget):
-    """Keep a scrolling surface parked on its newest content while a run streams into it.
-    Accepts either a Canvas or a Text widget, and stays silent if the widget is already destroyed
-    or not yet laid out."""
+def pin_bottom(widget: QTextEdit) -> None:
+    """Keep a scrolling surface parked on its newest content while a run streams into it."""
     try:
-        if isinstance(widget, (tk.Text, tk.Entry, ctk.CTkTextbox, ctk.CTkEntry)):
-            widget.see("end")
-        else:
-            widget.yview_moveto(1.0)
-    except tk.TclError:
+        scrollbar = widget.verticalScrollBar()
+        scrollbar.setValue(scrollbar.maximum())
+    except RuntimeError:
         pass
 
 
 from ui.phase_timeline import PhaseTimeline
 
 
-class Sparkline(ctk.CTkCanvas):
+class Sparkline(QGraphicsView):
     """A rolling throughput trace. A single number like '214 MB/s' is easy to read but easy to miss; the shape
     of the last minute shows whether the run is speeding up, stalling on a slow archive, or about to finish.
-    Drawn on a Canvas rather than a widget image so it costs nothing to repaint once per tick.
+    Drawn on a QGraphicsView rather than a widget image so it costs nothing to repaint once per tick.
     """
 
-    def __init__(self, parent, bg=PANEL2, height=38, fg=CYAN, fill=None, points=60, **kw):
-        super().__init__(parent, fg_color=bg, height=height, highlightthickness=0, border_width=0, **kw)
+    def __init__(self, parent: QWidget, bg=PANEL2, height=38, fg=CYAN, fill=None, points=60, **kw):
+        super().__init__(parent)
+        self.setStyleSheet(f"background-color: {bg}; border: none;")
+        self.setFixedHeight(height)
         self.values = []
         self.max_points = points
         self.fg = fg
@@ -244,13 +324,14 @@ class Sparkline(ctk.CTkCanvas):
         self.redraw()
 
     def redraw(self):
-        self.delete("all")
-        w = max(1, self.winfo_width())
-        h = max(1, self.winfo_height())
-        # A flat line in the middle reads as "no data yet" rather than as a genuine zero, which would be a lie:
-        # a run that has produced nothing yet is not the same as a run moving at zero bytes per second.
+        scene = QGraphicsScene()
+        self.setScene(scene)
+        w = max(1, self.viewport().width())
+        h = max(1, self.viewport().height())
         if len(self.values) < 2:
-            self.create_line(0, h // 2, w, h // 2, fill=BORDER, dash=(3, 4))
+            pen = QPen(QColor(BORDER))
+            pen.setDashPattern([3, 4])
+            scene.addLine(0, h // 2, w, h // 2, pen)
             return
         peak = max(self.values) or 1.0
         span = len(self.values) - 1
@@ -258,11 +339,24 @@ class Sparkline(ctk.CTkCanvas):
         for index, value in enumerate(self.values):
             x = index / span * w
             y = h - 2 - (value / peak) * (h - 4)
-            points.extend((x, y))
+            points.append((x, y))
         if self.fill:
-            self.create_polygon(0, h, *points, w, h, fill=self.fill, stipple="gray25", outline="")
-        self.create_line(*points, fill=self.fg, width=2, smooth=True)
-        self.create_text(4, 4, anchor="nw", text=f"peak {human_size(peak)}/s", fill=MUTED, font=("TkDefaultFont", 11))
+            poly_points = [(0, h)] + points + [(w, h)]
+            polygon = [scene.addRect(x, y, 1, 1) for x, y in poly_points]  # placeholder, use path instead
+            from PySide6.QtGui import QPolygonF
+            from PySide6.QtCore import QPointF
+            polygon = QPolygonF([QPointF(x, y) for x, y in poly_points])
+            scene.addPolygon(polygon, QPen(Qt.NoPen), QBrush(QColor(self.fill)))
+        path_points = [QPointF(x, y) for x, y in points]
+        pen = QPen(QColor(self.fg))
+        pen.setWidth(2)
+        # Draw line segments between consecutive points
+        for i in range(len(path_points) - 1):
+            scene.addLine(path_points[i].x(), path_points[i].y(),
+                         path_points[i + 1].x(), path_points[i + 1].y(), pen)
+        text = scene.addText(f"peak {human_size(peak)}/s", QFont("Segoe UI", 11))
+        text.setDefaultTextColor(QColor(MUTED))
+        text.setPos(4, 4)
 
 
 class ActivityFeed:
@@ -274,96 +368,82 @@ class ActivityFeed:
 
     KINDS = ("info", "good", "warn", "bad", "muted", "head")
 
-    def __init__(self, widget, limit=500, follow=True, stamp=True):
+    def __init__(self, widget: QTextEdit, limit=500, follow=True, stamp=True):
         self.widget = widget
         self.limit = limit
         self.follow = follow
         self.stamp = stamp
+        self._formats = {}
         for kind in self.KINDS:
-            widget.tag_configure(kind, foreground=self._color(kind))
+            self._formats[kind] = self._color(kind)
 
     def _color(self, kind):
         return {"info": TEXT, "good": GREEN, "warn": ORANGE, "bad": RED, "muted": MUTED, "head": ACCENT_HI}.get(kind, TEXT)
 
     def clear(self):
-        self.widget.configure(state="normal")
-        self.widget.delete("1.0", "end")
-        self.widget.configure(state="disabled")
+        self.widget.clear()
 
-    def write(self, message, kind="info", when=None):
+    def write(self, message: str, kind="info", when=None):
         """Appends one line. Safe to call from a progress callback that fires rapidly."""
         try:
-            self.widget.configure(state="normal")
+            cursor = self.widget.textCursor()
+            cursor.movePosition(QTextCursor.End)
             if self.stamp:
-                self.widget.insert("end", f"{clock_stamp(when)}  ", kind)
-                self.widget.insert("end", f"{message}\n", kind)
+                cursor.insertText(f"{clock_stamp(when)}  ", self._formats[kind])
+                cursor.insertText(f"{message}\n", self._formats[kind])
             else:
-                self.widget.insert("end", f"{message}\n", kind)
-            lines = int(self.widget.index("end-1c").split(".")[0])
-            if lines > self.limit:
-                self.widget.delete("1.0", f"{lines - self.limit}.0")
+                cursor.insertText(f"{message}\n", self._formats[kind])
+            # Cap the buffer
+            block = self.widget.document().firstBlock()
+            count = 0
+            while block.isValid():
+                count += 1
+                block = block.next()
+            if count > self.limit:
+                cursor = self.widget.textCursor()
+                cursor.movePosition(QTextCursor.Start)
+                for _ in range(count - self.limit):
+                    cursor.movePosition(QTextCursor.NextBlock, QTextCursor.KeepAnchor)
+                cursor.removeSelectedText()
+                cursor.deletePreviousChar()
             if self.follow:
                 pin_bottom(self.widget)
-            self.widget.configure(state="disabled")
-        except tk.TclError:
+        except RuntimeError:
             pass
 
     def update(self, key, message, kind="info", when=None):
-        """Replaces the most recent line in place when it carries the same key, instead of appending.
-        A conversion stage reports roughly once a second for minutes at a time, and appending each of those
-        produced a feed of near-identical lines that buried the actual stage changes. Redrawing the live line
-        keeps the running detail readable while still preserving every real transition underneath it.
-        """
-        if key == getattr(self, "_last_key", None) and int(self.widget.index("end-1c").split(".")[0]) > 1:
+        """Replaces the most recent line in place when it carries the same key."""
+        if key == getattr(self, "_last_key", None):
             try:
-                last = int(self.widget.index("end-1c").split(".")[0])
-                self.widget.configure(state="normal")
-                self.widget.delete(f"{last - 1}.0", "end-1c")
-                self.widget.configure(state="disabled")
-            except tk.TclError:
+                cursor = self.widget.textCursor()
+                cursor.movePosition(QTextCursor.End)
+                cursor.select(QTextCursor.LineUnderCursor)
+                if cursor.selectedText():
+                    cursor.removeSelectedText()
+            except RuntimeError:
                 pass
         self._last_key = key
         self.write(message, kind, when)
 
     def break_run(self):
-        """Forgets the live-line key so the next update starts a new line rather than overwriting the last."""
+        """Forgets the live-line key so the next update starts a new line."""
         self._last_key = None
 
 
 def reveal_staggered(widgets, root, stagger=80, interval=16):
     """Sequentially reveal a list of widgets with a fade-in, matching the HTML catalog's
-    IntersectionObserver .in-view animation.
-    Each widget's border thickness animates from 0 to 1 over 20 steps. 'stagger' is the delay between
-    each widget's start.
-    """
+    IntersectionObserver .in-view animation."""
     states = []
     for w in widgets:
-        try:
-            orig = int(w.cget("border_width") or 0)
-        except tk.TclError:
-            orig = 0
-        states.append({"w": w, "step": 0, "orig": orig})
+        states.append({"w": w, "step": 0, "orig_opacity": 1.0})
+        w.setGraphicsEffect(None)  # placeholder for future opacity animation
 
     def _tick(idx):
-        s = states[idx]
-        w = s["w"]
-        if s["step"] <= 20:
-            alpha = min(1.0, s["step"] / 20.0)
-            try:
-                w.configure(border_width=int(s["orig"] * alpha))
-            except tk.TclError:
-                pass
-        if s["step"] < 20:
-            s["step"] += 1
-            root.after(interval, lambda: _tick(idx))
-        else:
-            try:
-                w.configure(border_width=s["orig"])
-            except tk.TclError:
-                pass
+        if idx < len(widgets):
+            widgets[idx].show()
 
     for idx in range(len(widgets)):
-        root.after(idx * stagger, lambda i=idx: _tick(i))
+        QTimer.singleShot(idx * stagger, lambda i=idx: _tick(i))
 
 
 class Tooltip:
@@ -371,76 +451,94 @@ class Tooltip:
     Shows a small styled label below the widget on mouse-enter, removes it on
     mouse-leave. Used on buttons and icons where a short hint clarifies intent
     without consuming space in the layout.
-    The Toplevel is created lazily on first show to avoid polluting the widget
-    tree of tests that instantiate the full MainWindow."""
+    """
 
-    def __init__(self, widget, text):
+    def __init__(self, widget: QWidget, text: str):
         self.widget = widget
         self.text = text
-        self.tip = None
-        widget.bind("<Enter>", self._show, add="+")
-        widget.bind("<Leave>", self._hide, add="+")
-        widget.bind("<Button-1>", self._hide, add="+")
+        self.tip: Optional[QDialog] = None
+        widget.enterEvent = lambda event: self._show() or None
+        widget.leaveEvent = lambda event: self._hide() or None
 
     def _create_tip(self):
         if self.tip is not None:
             return
-        try:
-            # 2026-12-14: CTkToplevel does not accept bg as a constructor argument; fg_color (set below)
-            # is the correct CustomTkinter option. bg= raised ValueError on every tooltip show.
-            self.tip = ctk.CTkToplevel()
-            self.tip.withdraw()
-            self.tip.overrideredirect(True)
-            self.tip.configure(fg_color=ACCENT_HI)
-            label = ctk.CTkLabel(self.tip, text=self.text, fg_color=ACCENT_HI, text_color="white",
-                                 font=("TkDefaultFont", 11, "bold"))
-            label.pack(padx=8, pady=4)
-        except tk.TclError:
+        self.tip = QDialog(self.widget.window())
+        self.tip.setWindowFlags(Qt.FramelessWindowHint | Qt.Tool | Qt.WindowStaysOnTopHint)
+        self.tip.setAttribute(Qt.WA_TranslucentBackground)
+        self.tip.setStyleSheet(f"background-color: {ACCENT_HI}; border-radius: 4px;")
+        layout = QVBoxLayout(self.tip)
+        layout.setContentsMargins(8, 4, 8, 4)
+        label = QLabel(self.text, self.tip)
+        label.setStyleSheet("color: white; font-weight: bold; font-size: 11px;")
+        layout.addWidget(label)
+        self.tip.adjustSize()
+
+    def _hide(self):
+        if self.tip is not None:
+            self.tip.hide()
             self.tip = None
 
-    def _hide(self, _event=None):
-        if self.tip is not None:
-            try:
-                self.tip.withdraw()
-            except tk.TclError:
-                self.tip = None
-
-    def _show(self, _event=None):
+    def _show(self):
         try:
             self._create_tip()
-            x = self.widget.winfo_rootx() + self.widget.winfo_width() // 2
-            y = self.widget.winfo_rooty() - 20
-            self.tip.geometry(f"+{x}+{y}")
-            self.tip.deiconify()
-        except tk.TclError:
+            pos = self.widget.mapToGlobal(self.widget.rect().bottomRight())
+            self.tip.move(pos.x() - self.tip.width() // 2, pos.y() - 20)
+            self.tip.show()
+        except RuntimeError:
             pass
 
 
-class StatusBar(ctk.CTkFrame):
+class StatusBar(QFrame):
     """A simple status bar at bottom of windows."""
 
-    def __init__(self, parent, fg_color=BG, **kw):
-        super().__init__(parent, fg_color=fg_color, border_width=1, border_color=BORDER, **kw)
-        self.label = CTkLabel(self, text="", fg_color=fg_color, text_color=MUTED, anchor="w", padx=10)
-        self.label.pack(fill="x")
+    def __init__(self, parent: QWidget, fg_color=BG, **kw):
+        super().__init__(parent)
+        self.setStyleSheet(f"background-color: {fg_color}; border-top: 1px solid {BORDER};")
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(10, 4, 10, 4)
+        self.label = QLabel("", self)
+        self.label.setStyleSheet(f"color: {MUTED};")
+        layout.addWidget(self.label)
 
-    def set(self, text):
-        self.label.configure(text=text)
+    def set(self, text: str):
+        self.label.setText(text)
 
 
-def center_window(window, width=None, height=None):
+def center_window(window: QWidget, width=None, height=None):
     """Center a window on screen."""
-    window.update_idletasks()
     if width is None:
-        width = window.winfo_width()
+        width = window.width()
     if height is None:
-        height = window.winfo_height()
-    x = (window.winfo_screenwidth() // 2) - (width // 2)
-    y = (window.winfo_screenheight() // 2) - (height // 2)
-    window.geometry(f"{width}x{height}+{x}+{y}")
+        height = window.height()
+    screen = window.screen() or QApplication.primaryScreen()
+    if screen:
+        rect = screen.availableGeometry()
+        x = rect.x() + (rect.width() - width) // 2
+        y = rect.y() + (rect.height() - height) // 2
+        window.move(x, y)
     return window
 
 
-def tooltip(widget, text):
+def tooltip(widget: QWidget, text: str):
     """Attach a hover tooltip to a widget."""
     return Tooltip(widget, text)
+
+
+def load_ui(ui_path: str, parent: QWidget | None = None) -> QWidget:
+    """Load a .ui form file and return its root widget.
+
+    Use this to inject widget .ui files (game_card, metadata_panel, etc.) into
+    screen placeholders at runtime, so the visual design done in Qt Designer is
+    what actually appears in the app.
+    """
+    loader = QUiLoader()
+    file = QFile(ui_path)
+    if not file.open(QFile.ReadOnly):
+        raise FileNotFoundError(f"Cannot open .ui file: {ui_path}")
+    widget = loader.load(file, parent)
+    file.close()
+    if widget is None:
+        raise RuntimeError(f"QUiLoader failed to load: {ui_path}")
+    return widget
+

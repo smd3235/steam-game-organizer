@@ -84,7 +84,7 @@ The app is organized in four layers. Data flows from the entry point into `app/`
 | `--diagnostics` | Runs `debug/diagnostics.py` health output |
 | `--health` | Health check output |
 | `--mock` | Mock Steam backend (no network) |
-| no flags | Launches tkinter `MainWindow`, maximized |
+| no flags | Launches PySide6 `MainWindow`, maximized |
 
 **Composition root:** `app/application.py` builds all services (`catalog`, `extract`, `library`, `organizer`, `rollback`, `setup`) and owns the main window. `app/controller.py` orchestrates the phases (cleanup → dedupe → cross-category duplicate sweep → discover → audit → catalog) and journals every move via `rollback_service.py` so the whole run can be undone. Progress is published on `app/events.py`; cancellable work runs through `app/jobs.py`.
 
@@ -128,10 +128,12 @@ The exe is moved into the bundle folder (not beside it) to restore the source-ch
 
 ## 📦 Bundled runtime
 
-`runtime/` at the project root is a **vendored product, not this project's code**: `tools\bundle_runtime.py` copies Python 3.13 (with Tcl/Tk, so the setup wizard opens) and 7-Zip into it from the machine's own installs. The same tree ships inside the frozen bundle as `dist/steam_game_organizer/runtime/`.
+`runtime/` at the project root is a **vendored product, not this project's code**: `tools\bundle_runtime.py` copies Python 3.13 and 7-Zip into it from the machine's own installs. The same tree ships inside the frozen bundle as `dist/steam_game_organizer/runtime/`.
 
 > [!TIP]
 > **It must ship.** Nothing a user's PC needs is installed, so a `.gitignore` entry or a build step that drops `runtime/` breaks every copied folder. `.gitignore` deliberately has no entry for it.
+
+The application itself no longer depends on Tcl/Tk — all UI is PySide6/Qt — but Tcl/Tk ships as part of the Python 3.13 bundle because `runtime/` is a copy of the machine's Python install.
 
 | Item | Requirement |
 |------|-------------|
@@ -181,15 +183,15 @@ The exe is moved into the bundle folder (not beside it) to restore the source-ch
 
 | Module | Role | Key invariants |
 |--------|------|----------------|
-| [`ui/main_window.py`](ui/main_window.py) | Fixed single-window workflow shell and left nav rail; owns the 5 views + `theme.py` + `palette.py`. | Maximizes itself on start (`state('zoomed')`) — full screen only |
+| [`ui/main_window.py`](ui/main_window.py) | Fixed single-window workflow shell and left nav rail; owns the 5 views + `theme.py` + `palette.py`. | Maximizes itself on start (`window.showMaximized()`) — full screen only |
 | [`ui/scan_view.py`](ui/scan_view.py) | Discover archives — shows live timeline of cleanup, dedupe, repair, discover, audit, catalog. | Hard-coded widget heights avoided — flexible rows with smaller floor |
 | [`ui/review_view.py`](ui/review_view.py) | Accept / override / skip per detected game. | `approve_all()` only approves archives with `steam.found` — skipped archives remain in Incoming |
 | [`ui/organize_view.py`](ui/organize_view.py) | Category moves — progress bar, stage pill, confirm bar. | Fraction calculation accounts for `stage_progress` and `archive_bytes` |
 | [`ui/artwork_view.py`](ui/artwork_view.py) | Download artwork — per-game card with archive info and Open buttons. | Displays folder path and assets status per archive |
 | [`ui/done_view.py`](ui/done_view.py) | Moved / failed / skipped report with Open buttons. | Offers save run report via `filedialog.asksaveasfilename` |
-| [`ui/batch_extract_window.py`](ui/batch_extract_window.py) | Batch extraction queue window (`Toplevel`) — hours of 7z needs a visible queue. | Confirm on evidence (count, archive size, destination) before starting |
-| [`ui/setup_window.py`](ui/setup_window.py) | Three-folder setup wizard (`Toplevel`); the protocol handler runs with no main window so this is the only thing that has to appear. | Prefills text boxes from `steamgameorganizer://setup` URI links |
-| [`ui/theme.py`](ui/theme.py) | ttk theme + shared widgets (`PhaseTimeline`, `ActivityFeed`, `Sparkline`, wheel/scroll helpers); re-exports palette. | Theme colours reach a view only through explicit import — no star imports |
+| [`ui/batch_extract_window.py`](ui/batch_extract_window.py) | Batch extraction queue window (`QDialog`) — hours of 7z needs a visible queue. | Confirm on evidence (count, archive size, destination) before starting |
+| [`ui/setup_window.py`](ui/setup_window.py) | Three-folder setup wizard (`QDialog`); the protocol handler runs with no main window so this is the only thing that has to appear. | Prefills text boxes from `steamgameorganizer://setup` URI links |
+| [`ui/theme.py`](ui/theme.py) | Qt stylesheet theme + shared widgets (`PhaseTimeline`, `ActivityFeed`, `Sparkline`, wheel/scroll helpers); re-exports palette. | Theme colours reach a view only through explicit import — no star imports |
 | [`ui/palette.py`](ui/palette.py) | Colours in one place, outside the UI layer so the controller can use them too. | All colour pairs audited by `tests/test_contrast.py` |
 | [`ui/widgets/`](ui/widgets/) | `game_card`, `game_list`, `artwork_panel`, `metadata_panel`. | Widget state (checked/unchecked, highlighted/dimmed) tracked separately from model |
 
@@ -201,13 +203,13 @@ Design mode is an opt-in visual layout editor for the fixed main-window shell an
 
 The flow is:
 
-1. `MainWindow.build()` registers top-level chrome and the CTk leaf widgets in each view.
+1. `MainWindow.build()` registers top-level chrome and the QWidget leaf widgets in each view.
 2. `MainWindow._enter_design_mode()` calls `DesignModeManager.enter_design_mode()`; saved `ui_layout` coordinates are applied only when design mode starts, never during normal launch.
-3. Selecting a widget captures its geometry, switches it to `place()` geometry, adds the green selection border, and enables drag/resize behavior.
-4. Moving or resizing updates the widget in memory. CTkFrame containers are not registered, so nested view layouts are not detached.
-5. **DESIGN ON** or F12 exits design mode, restores button commands and borders, restores each edited widget to its original grid/pack/place manager, saves the registered widget geometry under `config/settings.json` at `ui_layout`, and logs the result.
+3. Selecting a widget captures its geometry, switches it to absolute positioning, adds the green selection border, and enables drag/resize behavior.
+4. Moving or resizing updates the widget in memory. QFrame containers are not registered, so nested view layouts are not detached.
+5. **DESIGN ON** or F12 exits design mode, restores button commands and borders, restores each edited widget to its original layout manager, saves the registered widget geometry under `config/settings.json` at `ui_layout`, and logs the result.
 
-Malformed `ui_layout` entries are ignored, and normal application launch continues to use the original pack/grid layout.
+Malformed `ui_layout` entries are ignored, and normal application launch continues to use the original layout.
 
 ---
 
@@ -343,7 +345,7 @@ Three mechanisms exist for surfacing problems; use the right one:
 
 | Mechanism | When to use | Where |
 |-----------|-------------|-------|
-| `tkinter.messagebox` | User must see it now (missing library folder, no free space, wrong match) | `ui/review_view.py`, `ui/organize_view.py`, `ui/setup_window.py` |
+| `QMessageBox` | User must see it now (missing library folder, no free space, wrong match) | `ui/review_view.py`, `ui/organize_view.py`, `ui/setup_window.py` |
 | `core/logger.py` `AppLogger` | Background info that belongs in `logs/` (archive skipped, artwork failed, Steam lookup resolved) | All `services/` modules |
 | `raise CancellationError` | User cancelled the run; unwind the worker cleanly | `app/controller.py`, `app/jobs.py`, `services/*` |
 | `raise OrganizerError` | Unexpected but recoverable condition | `core/exceptions.py` |

@@ -65,20 +65,18 @@ def _open_setup(config, logger, prefill=None):
     this is the only thing that has to appear. tkinter is imported here rather than at module scope for the
     same reason the single-extract path avoids it.
     """
-    import tkinter as tk
+    from PySide6.QtWidgets import QApplication
     from ui.setup_window import SetupWindow
 
-    root = tk.Tk()
-    root.withdraw()
-    # The window is the point of the call; the root's mainloop is
+    app = QApplication.instance() or QApplication([])
+    # The window is the point of the call; the app's event loop is
     # what keeps it open until the reader closes it.
-    window = SetupWindow(root, config, logger, prefill=prefill)
-    # Closing the wizard (X button, Escape) must quit the Tk loop so
-    # root.mainloop() below returns and this handler process exits.
-    # Without it the process wedges forever on a hidden root with no visible window.
-    window.protocol("WM_DELETE_WINDOW", lambda: (window.destroy(), root.quit()))
-    root.mainloop()
-    root.destroy()
+    window = SetupWindow(None, config, logger, prefill=prefill)
+    # Closing the wizard (X button, Escape) must quit the app loop so
+    # app.exec() below returns and this handler process exits.
+    # Without it the process wedges forever on a hidden window with no visible window.
+    window.rejected.connect(app.quit)
+    app.exec()
     return None if window.saved else 0
 
 def _handle_open_extracted_uri(uri, config, logger):

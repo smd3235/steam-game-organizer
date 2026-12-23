@@ -1,7 +1,7 @@
 """The setup wizard: the three folders a fresh PC has to be told.
 
 The catalog's "Set up on this PC" button and the --setup command line both open
-this. A CTkToplevel rather than the Application's own window, for the same reason
+this. A QDialog rather than the Application's own window, for the same reason
 the batch window is one: the protocol handler runs with no main window, and
 this is the only thing that has to appear.
 
@@ -11,22 +11,47 @@ where this app lives (the handler is registered to open it), and where games
 are unpacked to. Each has a Browse button, because a path this important is
 not one to type, and the checks below the boxes say what is wrong before
 anything is saved.
+
+Layout is defined in ui/forms/setup_window.ui and widgets are found at runtime via findChild().
+Visual design happens in Qt Designer; behavior (callbacks, data binding) lives here.
+
+2026-12-23: Migrated from CustomTkinter CTkToplevel to PySide6 QDialog.
+Layout now loaded from setup_window.ui via QUiLoader;
+CTkToplevel/CTkFrame/CTkLabel/CTkEntry/CTkButton/CTkTextbox replaced with QDialog/QFrame/QLabel/
+QLineEdit/QPushButton/QTextEdit; grid() replaced with QGridLayout/QVBoxLayout in the .ui file;
+tk.StringVar replaced with direct property access; filedialog replaced with QFileDialog;
+tag_config replaced with QTextCharFormat.
 """
 
 from __future__ import annotations
 
-import customtkinter as ctk
-import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog
+from PySide6.QtWidgets import QDialog, QLabel, QLineEdit, QPushButton, QTextEdit, QFileDialog, QVBoxLayout
+from PySide6.QtGui import QTextCharFormat, QColor
 
 from core.constants import APP_NAME
 from core.uri_actions import SetupRequest
 from services.setup_service import SetupService
-from ui.custom_theme import ACCENT, ACCENT_HI, ACCENT_HOVER, BG, BORDER, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, RED, TEXT, Theme, CTkFrame, CTkLabel, CTkEntry, CTkButton, CTkTextbox
+from .theme import load_ui, ACCENT, ACCENT_HI, ACCENT_HOVER, BG, BORDER, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, RED, TEXT, QFrame as _QFrame, QLabel as _QLabel, QLineEdit as _QLineEdit, QPushButton as _QPushButton, QTextEdit as _QTextEdit  # noqa: F401
+
+_UI_DIR = Path(__file__).resolve().parent / "forms"
 
 
-class SetupWindow(ctk.CTkToplevel):
+def _replace_placeholder(placeholder, replacement):
+    """Replace a placeholder widget in its parent layout with *replacement*."""
+    parent = placeholder.parentWidget()
+    layout = parent.layout()
+    if layout is None:
+        return
+    idx = layout.indexOf(placeholder)
+    if idx < 0:
+        return
+    layout.removeWidget(placeholder)
+    placeholder.deleteLater()
+    layout.insertWidget(idx, replacement)
+
+
+class SetupWindow(QDialog):
     """Sets the game library, the app folder and the extract folder, and saves them.
 
     service is injectable so a test can watch a save without touching settings
@@ -35,12 +60,16 @@ class SetupWindow(ctk.CTkToplevel):
 
     def __init__(self, master, config, logger, prefill=None, service=None):
         super().__init__(master)
-        Theme(master)
         self.config = config
         self.logger = logger
         self.prefill = prefill or SetupRequest()
         self.service = service or SetupService(logger)
         self.saved = False
+        self.setWindowTitle(f"Set up {APP_NAME} on this PC")
+        self.setStyleSheet(f"background-color: {BG};")
+        self.setMinimumSize(560, 440)
+        self.resize(680, 540)
+
         # A box the link did not fill starts on the app's own answer, not empty:
         # an empty box is an error row on open, and the common case - the app's
         # first run on this PC, or --setup from the command line - has no link
@@ -48,9 +77,7 @@ class SetupWindow(ctk.CTkToplevel):
         # that is the one that knows where it lives.
         import sys
 
-        self.library_var = tk.StringVar(value=self.prefill.library or str(config.library_root))
-        # The app folder is where the app itself lives. In a frozen build, that's the folder containing the exe
-        # (bundle root), not _internal. In source, it's the project root.
+        self.library_value = self.prefill.library or str(config.library_root)
         app_default = self.prefill.app or (
             str(Path(sys.executable).resolve().parent)
             if getattr(sys, "frozen", False)
@@ -60,203 +87,107 @@ class SetupWindow(ctk.CTkToplevel):
                 else str(Path(self.prefill.library).expanduser().resolve())
             )
         )
-        self.app_var = tk.StringVar(value=app_default)
-        self.extract_var = tk.StringVar(value=self.prefill.extract or str(config.extract_folder))
+        self.app_value = app_default
+        self.extract_value = self.prefill.extract or str(config.extract_folder)
 
-        self.title(f"Set up {APP_NAME} on this PC")
-        self.configure(fg_color=BG)
-        self.protocol("WM_DELETE_WINDOW", self.destroy)
+        # Load the screen layout from the .ui file (designed in Qt Designer).
+        self._screen = load_ui(str(_UI_DIR / "setup_window.ui"), self)
+        self._screen.setStyleSheet(f"background-color: {BG};")
+        # 2026-12-23: SetupWindow is a QDialog with no layout of its own, so
+        # self.layout() was None and addWidget crashed. Give it a layout that
+        # holds the loaded .ui screen.
+        self.setLayout(QVBoxLayout())
+        self.layout().addWidget(self._screen)
 
-        self.columnconfigure(0, weight=1)
-        self.rowconfigure(2, weight=1)
+        # --- references to widgets defined in setup_window.ui ---
+        self.library_entry = self._screen.findChild(QLineEdit, "libraryEntry")
+        self.app_entry = self._screen.findChild(QLineEdit, "appEntry")
+        self.extract_entry = self._screen.findChild(QLineEdit, "extractEntry")
+        self.report = self._screen.findChild(QTextEdit, "report")
+        self.report.setReadOnly(True)
+        self.status = self._screen.findChild(QLabel, "status")
+        self.save_btn = self._screen.findChild(QPushButton, "saveBtn")
+        self.save_btn.clicked.connect(self.save)
 
-        self._header()
-        self._fields()
-        self._checks()
-        self._footer()
+        # Wire browse buttons
+        browse1 = self._screen.findChild(QPushButton, "browseBtn1")
+        browse1.clicked.connect(lambda *_: self._browse_for(self.library_entry))
+        browse2 = self._screen.findChild(QPushButton, "browseBtn2")
+        browse2.clicked.connect(lambda *_: self._browse_for(self.app_entry))
+        browse3 = self._screen.findChild(QPushButton, "browseBtn3")
+        browse3.clicked.connect(lambda *_: self._browse_for(self.extract_entry))
 
-        self.geometry("680x540")
-        self.minsize(560, 440)
+        # Text formats for the three levels
+        self._fmt_error = QTextCharFormat()
+        self._fmt_error.setForeground(QColor(RED))
+        self._fmt_warn = QTextCharFormat()
+        self._fmt_warn.setForeground(QColor(ORANGE))
+        self._fmt_ok = QTextCharFormat()
+        self._fmt_ok.setForeground(QColor(GREEN))
+
         # The checks describe the machine as it is right now, before any save,
         # which is the state the reader needs to see to know what the save fixes.
         self.refresh_checks()
-        self.deiconify()
-        self.lift(aboveThis=master)
-
-    # ------------------------------------------------------------------ layout
-
-    def _header(self):
-        head = CTkFrame(self, fg_color=PANEL, corner_radius=8)
-        head.grid(row=0, column=0, sticky="ew", padx=18, pady=(16, 6))
-        head.columnconfigure(0, weight=1)
-
-        # Title and description
-        title_label = CTkLabel(head, text=f"Set up {APP_NAME} on this PC", fg_color=PANEL, text_color=TEXT,
-                               font=("TkDefaultFont", 19, "bold"), anchor="w")
-        title_label.grid(row=0, column=0, sticky="w")
-
-        desc_label = CTkLabel(head,
-            text="Three folders decide whether the catalog's Extract buttons work here. Set them "
-                 "once; the choices are saved beside the app.",
-            fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11), anchor="w", justify="left",
-            wraplength=620)
-        desc_label.grid(row=1, column=0, sticky="w", pady=(4, 12))
-
-        # Visual separator
-        separator = CTkFrame(head, fg_color=ACCENT_HI, height=1)
-        separator.grid(row=2, column=0, sticky="ew", pady=(4, 0))
-
-    def _fields(self):
-        body = CTkFrame(self, fg_color=BG, corner_radius=0)
-        body.grid(row=1, column=0, sticky="ew", padx=18, pady=(0, 8))
-        body.columnconfigure(0, weight=1)
-
-        rows = (
-            ("Game library", self.library_var, "The folder the games are in - the whole library, categories and all"),
-            ("App folder", self.app_var, f"Where {APP_NAME} itself lives. The Extract link is registered to open this copy"),
-            ("Extract to", self.extract_var, "Where games are unpacked. Outside the game library: loose files there would be scanned as games"),
-        )
-
-        for index, (label, variable, hint) in enumerate(rows):
-            # Field container for better visual grouping
-            field_container = CTkFrame(body, fg_color=BG, corner_radius=0)
-            field_container.grid(row=index, column=0, sticky="ew", pady=(0, 8))
-            field_container.columnconfigure(0, weight=1)
-
-            # Label
-            label_widget = CTkLabel(field_container, text=label, fg_color=BG, text_color=ACCENT_HI,
-                                    font=("TkDefaultFont", 12, "bold"), anchor="w")
-            label_widget.grid(row=0, column=0, sticky="w")
-
-            # Input frame
-            input_frame = CTkFrame(field_container, fg_color=BG, corner_radius=0)
-            input_frame.grid(row=1, column=0, sticky="ew", pady=(2, 0))
-            input_frame.columnconfigure(0, weight=1)
-
-            entry = CTkEntry(input_frame, textvariable=variable, fg_color=ENTRY_BG, text_color=TEXT,
-                font=("TkDefaultFont", 12), border_width=0, corner_radius=6)
-            entry.grid(row=0, column=0, sticky="ew", padx=(0, 12))
-
-            browse_btn = CTkButton(input_frame, text="Browse…", command=self._browse_for(variable),
-                width=140, height=36)
-            browse_btn.grid(row=0, column=1, sticky="e")
-
-            # Hint text
-            hint_label = CTkLabel(field_container, text=hint, fg_color=BG, text_color=MUTED,
-                font=("TkDefaultFont", 11), anchor="w", justify="left", wraplength=600)
-            hint_label.grid(row=2, column=0, sticky="w", pady=(2, 0))
-
-            # Visual separator between fields (except after the last one)
-            if index < len(rows) - 1:
-                separator = CTkFrame(body, fg_color=BORDER, height=1)
-                separator.grid(row=index + 1, column=0, sticky="ew", pady=(0, 4))
-
-    def _browse_for(self, variable):
-        def browse():
-            chosen = filedialog.askdirectory(parent=self, mustexist=True, title="Choose a folder")
-            if chosen:
-                variable.set(chosen)
-
-        return browse
-
-    def _checks(self):
-        # Container for the checks section with visual framing
-        check_container = CTkFrame(self, fg_color=PANEL2, corner_radius=8)
-        check_container.grid(row=2, column=0, sticky="nsew", padx=18, pady=(0, 8))
-        check_container.columnconfigure(0, weight=1)
-        check_container.rowconfigure(1, weight=1)
-
-        # Header
-        header_frame = CTkFrame(check_container, fg_color=PANEL2, corner_radius=0)
-        header_frame.grid(row=0, column=0, sticky="ew", pady=(8, 8))
-        CTkLabel(header_frame, text="Checks", fg_color=BG, text_color=ACCENT_HI,
-                 font=("TkDefaultFont", 11, "bold"), anchor="w").grid(row=0, column=0, sticky="w")
-
-        # Report area
-        self.report = CTkTextbox(check_container, height=13, fg_color=ENTRY_BG, text_color=TEXT,
-            font=("TkDefaultFont", 11), corner_radius=6, border_width=1, border_color=BORDER,
-            state="disabled")
-        self.report.grid(row=1, column=0, sticky="nsew", padx=(8, 0), pady=(0, 8))
-        # The three levels, each in its own colour so a problem is visible before
-        # the message is read. The palette names the colours; nothing here invents one.
-        self.report.tag_config("error", foreground=RED)
-        self.report.tag_config("warn", foreground=ORANGE)
-        self.report.tag_config("ok", foreground=GREEN)
-
-    def _footer(self):
-        # Container for the footer with better visual grouping
-        footer_container = CTkFrame(self, fg_color=BG, corner_radius=0)
-        footer_container.grid(row=3, column=0, sticky="ew", padx=18, pady=(18, 16))
-        footer_container.columnconfigure(0, weight=1)
-
-        # Separator
-        separator = CTkFrame(footer_container, fg_color=BORDER, height=1)
-        separator.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 12))
-
-        # Status and button section
-        action_frame = CTkFrame(footer_container, fg_color=BG, corner_radius=0)
-        action_frame.grid(row=1, column=0, sticky="ew")
-        action_frame.columnconfigure(0, weight=1)
-
-        self.status = CTkLabel(action_frame, text="", fg_color=BG, text_color=MUTED,
-            font=("TkDefaultFont", 11), anchor="w")
-        self.status.grid(row=0, column=0, sticky="w")
-
-        # Button container for better grouping
-        button_frame = CTkFrame(action_frame, fg_color=BG, corner_radius=0)
-        button_frame.grid(row=0, column=1, sticky="e")
-
-        CTkButton(button_frame, text="Save setup", command=self.save,
-            fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color="white",
-            font=("TkDefaultFont", 11, "bold")).grid(row=0, column=0, sticky="e")
 
     # ------------------------------------------------------------------ behaviour
 
+    def _browse_for(self, entry: QLineEdit):
+        chosen = QFileDialog.getExistingDirectory(self, "Choose a folder")
+        if chosen:
+            entry.setText(chosen)
+
     def refresh_checks(self):
         """Run the checks against the boxes as they stand and show the rows."""
-        rows = self.service.checks(self.library_var.get(), self.app_var.get(), self.extract_var.get())
-        bullets = {"ok": "\u2022", "warn": "\u2022", "error": "\u2022"}
-        self.report.configure(state="normal")
-        self.report.delete("1.0", "end")
+        rows = self.service.checks(self.library_entry.text(), self.app_entry.text(), self.extract_entry.text())
+        self.report.clear()
         for level, message in rows:
-            self.report.insert("end", f"{bullets.get(level, ' ')} ", level)
-            self.report.insert("end", message + "\n", level)
-        self.report.configure(state="disabled")
+            cursor = self.report.textCursor()
+            cursor.movePosition(cursor.End)
+            bullet = "\u2022 "
+            cursor.insertText(bullet + message + "\n", self._fmt_for(level))
+        # Scroll to top
+        cursor = self.report.textCursor()
+        cursor.movePosition(cursor.Start)
+        self.report.setTextCursor(cursor)
+
+    def _fmt_for(self, level):
+        return {"error": self._fmt_error, "warn": self._fmt_warn, "ok": self._fmt_ok}.get(level, self._fmt_ok)
 
     def save(self):
         """Save the three folders and register the link, then show what happened."""
-        saved, rows = self.service.apply(self.config, self.library_var.get(), self.app_var.get(), self.extract_var.get())
+        saved, rows = self.service.apply(self.config, self.library_entry.text(), self.app_entry.text(), self.extract_entry.text())
         errors = [message for level, message in rows if level == "error"]
         if errors:
-            self.status.configure(text="Not saved: " + errors[0], text_color=RED)
+            self.status.setText("Not saved: " + errors[0])
+            self.status.setStyleSheet(f"color: {RED}; background-color: {BG}; font-size: 11px;")
         elif saved:
             self.saved = True
-            self.status.configure(text="Saved. The catalog's Extract buttons now work from this PC.", text_color=GREEN)
+            self.status.setText("Saved. The catalog's Extract buttons now work from this PC.")
+            self.status.setStyleSheet(f"color: {GREEN}; background-color: {BG}; font-size: 11px;")
             self._show_launch_button()
         else:
-            self.status.configure(text="Not saved.", text_color=RED)
-        # The registration row flips from "not registered" to the command that was
-        # written, so the reader sees the button was not the only thing that changed.
+            self.status.setText("Not saved.")
+            self.status.setStyleSheet(f"color: {RED}; background-color: {BG}; font-size: 11px;")
         self.refresh_checks()
 
     def _show_launch_button(self):
         """Show a button to close the wizard and launch the main application."""
         if not hasattr(self, "_launch_btn"):
-            self._launch_btn = CTkButton(self, text="Launch Steam Game Organizer", command=self._launch_app,
-                fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color="white",
-                font=("TkDefaultFont", 11, "bold"))
-            self._launch_btn.grid(row=4, column=0, sticky="ew", padx=18, pady=(0, 16))
+            self._launch_btn = QPushButton("Launch Steam Game Organizer")
+            self._launch_btn.setStyleSheet(f"background-color: {ACCENT}; color: white; border: none; border-radius: 4px; padding: 4px 12px; font-weight: bold; font-size: 11px;")
+            self._launch_btn.clicked.connect(self._launch_app)
+            self.layout().addWidget(self._launch_btn)
         else:
-            self._launch_btn.grid()
+            self._launch_btn.show()
 
     def _launch_app(self):
         """Close the wizard and start the main application window."""
         import subprocess
         import sys
 
-        entry = Path(self.app_var.get()) / "steam_game_organizer.exe"
+        entry = Path(self.app_entry.text()) / "steam_game_organizer.exe"
         if not entry.is_file():
-            entry = Path(self.app_var.get()) / "steam_game_organizer.py"
+            entry = Path(self.app_entry.text()) / "steam_game_organizer.py"
         try:
             if entry.suffix == ".exe":
                 subprocess.Popen([str(entry)], start_new_session=True)
@@ -264,4 +195,4 @@ class SetupWindow(ctk.CTkToplevel):
                 subprocess.Popen([sys.executable, str(entry)], start_new_session=True)
         except OSError as exc:
             self.logger.warning("SETUP", f"LAUNCH_FAILED entry=[{entry}] error={exc}")
-        self.destroy()
+        self.accept()

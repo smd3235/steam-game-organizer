@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <!-- 2026-12-23: Consistency pass. Colours standardised to ui/palette.py (#1e2430 PANEL2, #303949 BORDER,
+      #ffb454 ORANGE, #9aa6b7 MUTED). Note: artwork_panel.py builds its UI programmatically, so this .ui
+      is a design reference, not rendered at runtime. -->
+ <class>ArtworkPanel</class>
+ <widget class="QFrame" name="ArtworkPanel">
+  <property name="minimumSize">
+   <size>
+    <width>150</width>
+    <height>190</height>
+   </size>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">background-color: #1e2430; border: 2px solid #303949; border-radius: 6px;</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <property name="leftMargin">
+   <number>0</number>
+   </property>
+   <property name="topMargin">
+   <number>0</number>
+   </property>
+   <property name="rightMargin">
+   <number>0</number>
+   </property>
+   <property name="bottomMargin">
+   <number>0</number>
+   </property>
+   <property name="spacing">
+   <number>0</number>
+   </property>
+  </layout>
+  <item>
+   <widget class="QLabel" name="titleLabel">
+    <property name="text">
+     <string>ARTWORK</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #ffb454; font-weight: bold; font-size: 11px; background-color: #1e2430;</string>
+    </property>
+   </widget>
+  </item>
+  <item>
+   <widget class="QLabel" name="label">
+    <property name="text">
+     <string>[Cyberpunk 2077 hero artwork]</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #1e2430;</string>
+    </property>
+    <property name="alignment">
+     <set>Qt::AlignCenter</set>
+    </property>
+    <property name="wordWrap">
+     <bool>true</bool>
+    </property>
+   </widget>
+  </item>
+</widget>
+ <resources/>
+ <connections/>
+</ui>

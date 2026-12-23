@@ -4,21 +4,36 @@ ScanView shows the live timeline of cleanup, dedupe, repair, discover, audit and
 progress bar split into extract/compress/verify slices keyed off SCAN_STAGE_SPAN; and renders the
 activity feed as work completes. It owns the library, scan-mode, conversion, artwork, preview, and
 SteamGridDB controls that MainWindow wires to the scan and settings services.
+
+Layout is defined in ui/forms/scan_view.ui and widgets are found at runtime via findChild().
+Visual design happens in Qt Designer; behavior (callbacks, data binding, progress updates) lives here.
+
+2026-12-23: Migrated from CustomTkinter to PySide6. Layout now loaded from scan_view.ui via QUiLoader;
+CTkFrame/CTkLabel/CTkButton/CTkComboBox/CTkCheckBox/CTkEntry/CTkTextbox/CTkProgressBar replaced with
+QFrame/QLabel/QPushButton/QComboBox/QCheckBox/QLineEdit/QTextEdit/QProgressBar; grid()/pack() replaced
+with QGridLayout/QVBoxLayout/QHBoxLayout in the .ui file; tk.StringVar/ctk.StringVar/ctk.BooleanVar
+replaced with widget value access + signals; configure() replaced with setStyleSheet()/setText()/setEnabled();
+after() replaced with QTimer.singleShot(); tk.TclError replaced with RuntimeError.
 """
 
 from __future__ import annotations
 
-import customtkinter as ctk
-import tkinter as tk
-import threading
+from pathlib import Path
 import os
 import shutil
-from pathlib import Path
+import threading
 from urllib.request import Request, urlopen
 from urllib.parse import urlparse
-from .custom_theme import CTkFrame, CTkLabel, CTkButton, CTkTextbox, CTkCheckBox, CTkComboBox, CTkEntry, CTkProgressBar, panel
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (
+    QFrame, QLabel, QPushButton, QComboBox, QCheckBox, QLineEdit,
+    QTextEdit, QProgressBar, QVBoxLayout,
+)
+
 from .phase_timeline import PhaseTimeline
-from .theme import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ACCENT, RED, GREEN, ORANGE, ENTRY_BG, human_size
+from .theme import load_ui, BG, BORDER, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ACCENT, RED, GREEN, ORANGE, ENTRY_BG, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton  # noqa: F401
+from .custom_theme import panel  # noqa: F401
 
 # 2026-11-20: Bandit B310 — validate URL scheme before urlopen to prevent
 # file:// or custom scheme attacks. The SteamGridDB URL is hardcoded https,
@@ -41,41 +56,45 @@ SCAN_PHASES = (("cleanup", "Cleanup"), ("dedupe", "Dedupe"), ("repair", "Repair"
 # shared the name STAGE_SPAN while holding different numbers, so editing one silently left the other alone.
 SCAN_STAGE_SPAN = {"extracting": (0.0, 0.25), "compressing": (0.25, 0.92), "verifying": (0.92, 1.0)}
 
-# 2026-11-24: repaired after the CustomTkinter migration — ScanView lost the methods MainWindow pumps
-# during a run (progress_update, repair_update, artwork_update, verification_update, finish_artwork_scan,
-# set_result) and the artwork button was renamed art_btn -> artwork_scan_btn. A stray copy-paste of
-# MainWindow's _start() (referencing self.views / self.status / self.runtime, which do not exist on a
-# ScanView) was removed so the class can no longer raise AttributeError on it.
-# 2026-12-11: restored the library browse, API key entry/save/test, plan label, and metrics label that the
-# migration dropped, and fixed cancel_run (referenced a non-existent self.status) and set_elapsed (compared
-# a CTkLabel widget to the string "scan", so the elapsed timer never painted).
+_UI_DIR = Path(__file__).resolve().parent / "forms"
 
 
-class ScanView(ctk.CTkFrame):
+def _replace_placeholder(placeholder, replacement):
+    """Replace a placeholder widget in its parent layout with *replacement*."""
+    parent = placeholder.parentWidget()
+    layout = parent.layout()
+    if layout is None:
+        return
+    idx = layout.indexOf(placeholder)
+    if idx < 0:
+        return
+    layout.removeWidget(placeholder)
+    placeholder.deleteLater()
+    layout.insertWidget(idx, replacement)
+
+
+class ScanView(QFrame):
     def __init__(self, parent, on_scan, on_choose=None, on_cancel=None, on_scan_artwork=None, scan_summary=None, on_save_api=None):
-        super().__init__(parent, fg_color=BG)
+        super().__init__(parent)
+        self.setStyleSheet(f"background-color: {BG}; border: none;")
         self.on_scan = on_scan
         self.on_choose = on_choose
         self.on_cancel = on_cancel
         self.on_scan_artwork = on_scan_artwork
         self.on_save_api = on_save_api
-        self.api_var = tk.StringVar(master=self, value="")
+        self.api_text = ""
         self.api_status = None
-        self.mode_var = ctk.StringVar(value="New Only")
+        self.mode_text = "New Only"
         self.scanning = False
         self.config = None
         self.library_root = None
-        # Attached by MainWindow.build() once the view exists. The convert_var trace below fires on the
-        # initial `set()` that shows the saved setting, which happens before there is a controller to
-        # write to, so the callback has to tolerate its absence - it used to dereference self.controller
-        # from a lambda and raise AttributeError into Tk on every launch.
+        # Attached by MainWindow.build() once the view exists. The convert checkbox stateChanged below fires on the
+        # initial `setChecked()` that shows the saved setting, which happens before there is a controller to
+        # write to, so the callback has to tolerate its absence.
         self.controller = None
-        # What the previous scan found, read once at construction. Shown while this one has not started, which is
-        # when the activity panel below has nothing in it: the panel is about 840px tall at idle and its content is
-        # 212px, so it is either holding the running run's telemetry or holding nothing at all.
+        # What the previous scan found, read once at construction.
         self.scan_summary = scan_summary or {}
-        # Live conversion telemetry. The repair pass can run for an hour over a large library, and none of
-        # this was recorded, so the panel could only ever name the file it was on.
+        # Live conversion telemetry.
         self.repair_done = 0
         self.repair_free = 0
         self.repair_total = 0
@@ -89,161 +108,85 @@ class ScanView(ctk.CTkFrame):
         self.archive_queue = []
         self.pending_lookups = {}
         self._scan_state = "idle"
-        self.columnconfigure(0, weight=1)
-        self.rowconfigure(2, weight=1)
-        CTkLabel(self, text="COMMAND CENTER", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 13, "bold")).grid(row=0, column=0, sticky="w")
-        CTkLabel(self, text="Game Archive Scanner", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 28, "bold")).grid(row=1, column=0, sticky="nw", pady=(2, 0))
-        body = CTkFrame(self, fg_color=BG)
-        body.grid(row=2, column=0, sticky="nsew", pady=(10, 0))
-        body.columnconfigure(0, weight=1, minsize=550)
-        body.columnconfigure(1, weight=0, minsize=350)
-        body.rowconfigure(0, weight=0)
-        body.rowconfigure(1, weight=0)
-        body.rowconfigure(2, weight=0)
-        body.rowconfigure(3, weight=0)
-        body.rowconfigure(4, weight=1)
-        body.rowconfigure(5, weight=0)
-        cfg = panel(body)
-        cfg.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 6))
-        cfg.columnconfigure(1, weight=1)
-        cfg.columnconfigure(3, weight=1)
 
-        # Keep the active library visible beside its chooser; a hidden path made scans hard to verify.
-        CTkLabel(cfg, text="GAMES DIRECTORY", fg_color=PANEL, text_color=MUTED,
-                 font=("TkDefaultFont", 13, "bold")).grid(row=0, column=0, sticky="w", padx=(14, 6), pady=(8, 2))
-        self.library_label = CTkLabel(cfg, text="Choose a Games folder", fg_color=PANEL, text_color=TEXT,
-                                      font=("TkDefaultFont", 12), anchor="w", justify="left", wraplength=600)
-        self.library_label.grid(row=0, column=1, columnspan=2, sticky="ew", pady=(8, 2))
-        self.browse_btn = CTkButton(cfg, text="Browse…", command=self._choose_library,
-                                    fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                                    font=("TkDefaultFont", 12), height=38, width=140)
-        self.browse_btn.grid(row=0, column=3, sticky="e", padx=(6, 14), pady=(6, 2))
+        # Load the screen layout from the .ui file (designed in Qt Designer).
+        self._screen = load_ui(str(_UI_DIR / "scan_view.ui"), self)
+        self._screen.setStyleSheet(f"background-color: {BG}; border: none;")
+        # 2026-12-23: ScanView is a plain QFrame with no layout of its own, so
+        # self.layout() was None and addWidget crashed. Give it a layout that
+        # holds the loaded .ui screen.
+        self.setLayout(QVBoxLayout())
+        self.layout().addWidget(self._screen)
 
-        self.library_stats = CTkLabel(cfg, text="Library totals unavailable", fg_color=PANEL, text_color=MUTED,
-                                      font=("TkDefaultFont", 11), anchor="w")
-        self.library_stats.grid(row=1, column=0, columnspan=2, sticky="ew", padx=14, pady=(0, 4))
-        self.last_scan_label = CTkLabel(cfg, text="", fg_color=PANEL, text_color=MUTED,
-                                        font=("TkDefaultFont", 11), anchor="e", justify="right")
-        self.last_scan_label.grid(row=1, column=2, columnspan=2, sticky="ew", padx=(6, 14), pady=(0, 4))
-
-        options = CTkFrame(cfg, fg_color=PANEL)
-        options.grid(row=2, column=0, columnspan=4, sticky="ew", padx=14, pady=(2, 4))
-        CTkLabel(options, text="MODE", fg_color=PANEL, text_color=MUTED,
-                 font=("TkDefaultFont", 12, "bold")).pack(side="left", padx=(0, 10))
-        self.mode_menu = CTkComboBox(options, values=["New Only", "All Archives"], variable=self.mode_var,
-                                     state="readonly", width=150, height=38, command=self._refresh_plan)
-        self.mode_menu.pack(side="left", padx=(0, 10))
-        # MainWindow applies the persisted value after construction; do not shadow CTk's config() method.
-        self.convert_var = ctk.BooleanVar(value=False)
-        self.convert_var.trace_add("write", self._on_convert_change)
-        self.art_var = ctk.BooleanVar(value=True)
-        self.convert_cb = CTkCheckBox(options, text="Convert Archives", variable=self.convert_var,
-                                      fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
-                                      font=("TkDefaultFont", 12))
-        self.convert_cb.pack(side="left", padx=(0, 16))
-        self.art_cb = CTkCheckBox(options, text="Download Artwork", variable=self.art_var,
-                                  fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
-                                  font=("TkDefaultFont", 12))
-        self.art_cb.pack(side="left", padx=(0, 16))
-        self.preview_var = ctk.BooleanVar(value=False)
-        self.preview_cb = CTkCheckBox(options, text="Preview Only", variable=self.preview_var,
-                                      fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER,
-                                      font=("TkDefaultFont", 12))
-        self.preview_cb.pack(side="left", padx=(0, 0))
-        for variable in (self.mode_var, self.convert_var, self.art_var, self.preview_var):
-            variable.trace_add("write", self._refresh_plan)
-
-        actions = CTkFrame(cfg, fg_color=PANEL)
-        actions.grid(row=3, column=0, columnspan=4, sticky="ew", padx=14, pady=(0, 2))
-        self.scan_btn = CTkButton(actions, text="Scan Library", command=self.on_scan,
-                                  fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=TEXT,
-                                  font=("TkDefaultFont", 12, "bold"), height=38, width=160)
-        self.scan_btn.pack(side="left", padx=(0, 12))
-        self.artwork_scan_btn = CTkButton(actions, text="Scan + Artwork", command=self.on_scan_artwork,
-                                          fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                                          font=("TkDefaultFont", 12), height=38, width=160)
-        self.artwork_scan_btn.pack(side="left")
-        self.plan_label = CTkLabel(cfg, text="", fg_color=PANEL, text_color=ACCENT_HI,
-                                   font=("TkDefaultFont", 11), anchor="w", justify="left", wraplength=900)
-        self.plan_label.grid(row=4, column=0, columnspan=4, sticky="ew", padx=14, pady=(2, 6))
-        self._refresh_plan()
-
-        # API settings were stored by MainWindow but the migrated view had no entry or save/test buttons.
-        api_row = CTkFrame(cfg, fg_color=PANEL)
-        api_row.grid(row=5, column=0, columnspan=4, sticky="ew", padx=14, pady=(0, 8))
-        CTkLabel(api_row, text="STEAMGRIDDB API", fg_color=PANEL, text_color=MUTED,
-                 font=("TkDefaultFont", 12, "bold")).pack(side="left", padx=(0, 12))
-        self.api_entry = CTkEntry(api_row, textvariable=self.api_var, show="•", fg_color=ENTRY_BG,
-                                  text_color=TEXT, border_width=0, corner_radius=6, width=260, height=38)
-        self.api_entry.pack(side="left", padx=(0, 10))
-        self.save_api_btn = CTkButton(api_row, text="Save API", command=self._save_api,
-                                      fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                                      font=("TkDefaultFont", 11), height=38, width=140)
-        self.save_api_btn.pack(side="left", padx=(0, 10))
-        self.test_api_btn = CTkButton(api_row, text="Test API", command=self.test_api,
-                                      fg_color=PANEL2, hover_color=PANEL3, text_color=TEXT,
-                                      font=("TkDefaultFont", 11), height=38, width=140)
-        self.test_api_btn.pack(side="left", padx=(0, 12))
-        self.api_status = CTkLabel(api_row, text="API key not configured", fg_color=PANEL,
-                                   text_color=MUTED, font=("TkDefaultFont", 13), anchor="w")
-        self.api_status.pack(side="left", fill="x", expand=True)
+        # --- references to widgets defined in scan_view.ui ---
+        self.library_label = self._screen.findChild(QLabel, "libraryLabel")
+        self.browse_btn = self._screen.findChild(QPushButton, "browseBtn")
+        self.browse_btn.clicked.connect(self._choose_library)
+        self.library_stats = self._screen.findChild(QLabel, "libraryStats")
+        self.last_scan_label = self._screen.findChild(QLabel, "lastScanLabel")
+        self.mode_menu = self._screen.findChild(QComboBox, "modeMenu")
+        self.mode_menu.currentTextChanged.connect(self._refresh_plan)
+        self.convert_var = self._screen.findChild(QCheckBox, "convertVar")
+        self.convert_var.setChecked(False)
+        self.convert_var.stateChanged.connect(self._on_convert_change)
+        self.convert_var.stateChanged.connect(self._refresh_plan)
+        self.art_var = self._screen.findChild(QCheckBox, "artVar")
+        self.art_var.setChecked(True)
+        self.art_var.stateChanged.connect(self._refresh_plan)
+        self.preview_var = self._screen.findChild(QCheckBox, "previewVar")
+        self.preview_var.setChecked(False)
+        self.preview_var.stateChanged.connect(self._refresh_plan)
+        self.scan_btn = self._screen.findChild(QPushButton, "scanBtn")
+        self.scan_btn.clicked.connect(self.on_scan)
+        self.artwork_scan_btn = self._screen.findChild(QPushButton, "artworkScanBtn")
+        self.artwork_scan_btn.clicked.connect(self.on_scan_artwork)
+        self.plan_label = self._screen.findChild(QLabel, "planLabel")
+        self.api_entry = self._screen.findChild(QLineEdit, "apiEntry")
+        self.api_entry.setEchoMode(QLineEdit.Password)
+        self.save_api_btn = self._screen.findChild(QPushButton, "saveApiBtn")
+        self.save_api_btn.clicked.connect(self._save_api)
+        self.test_api_btn = self._screen.findChild(QPushButton, "testApiBtn")
+        self.test_api_btn.clicked.connect(self.test_api)
+        self.api_status = self._screen.findChild(QLabel, "apiStatus")
 
         # The previous summary is useful at idle; live counts take its place while work is running.
         self._render_last_scan(self.scan_summary)
         self._refresh_library_summary()
+        self._refresh_plan()
 
-        # Phase timeline strip under the options card.
-        row_frame = CTkFrame(body, fg_color=BG)
-        row_frame.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 8))
-        CTkLabel(row_frame, text="PHASES", fg_color=MUTED, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).pack(side="left", pady=(0, 4))
-        self.timeline = PhaseTimeline(row_frame, SCAN_PHASES)
-        self.timeline.pack(side="left", expand=True, fill="x")
+        # Phase timeline: replace the .ui placeholder with the real PhaseTimeline widget.
+        timeline_placeholder = self._screen.findChild(QFrame, "timeline")
+        self.timeline = PhaseTimeline(self._screen, SCAN_PHASES)
+        _replace_placeholder(timeline_placeholder, self.timeline)
 
         # Progress bar
-        prog_frame = CTkFrame(body, fg_color=BG)
-        prog_frame.grid(row=2, column=0, sticky="ew", padx=14, pady=(2, 8))
-        self.progress = CTkProgressBar(prog_frame, width=500, height=20)
-        self.progress.pack(side="left", fill="x", expand=True, padx=(0, 12))
-        self.progress.set(0)
-        self.stage_label = CTkLabel(prog_frame, text="Idle", fg_color=BG, text_color=MUTED, font=("TkDefaultFont", 11))
-        self.stage_label.pack(side="left")
-        self.metrics_label = CTkLabel(body, text="Archives: 0  •  Total size: 0 B  •  Supported: 0  •  Skipped: 0  •  Elapsed: 00:00",
-                                      fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11), anchor="w")
-        self.metrics_label.grid(row=3, column=0, sticky="ew", padx=14, pady=(0, 6))
+        self.progress = self._screen.findChild(QProgressBar, "progress")
+        self.stage_label = self._screen.findChild(QLabel, "stageLabel")
+        self.metrics_label = self._screen.findChild(QLabel, "metricsLabel")
 
         # Right column: activity feed
-        right = CTkFrame(body, fg_color=BG)
-        right.grid(row=1, column=1, rowspan=5, sticky="nsew", padx=(8, 0))
-        right.columnconfigure(0, weight=1)
-        right.rowconfigure(1, weight=1)
-        CTkLabel(right, text="SCAN ACTIVITY", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 12, "bold")).pack(anchor="w", padx=10, pady=(8, 4))
-        self.activity = CTkTextbox(right, width=280, height=200, fg_color=ENTRY_BG, text_color=TEXT,
-                                   font=("TkDefaultFont", 11), corner_radius=6, border_width=0)
-        self.activity.pack(fill="both", expand=True, padx=10, pady=(0, 10))
-        self.activity.configure(state="disabled")
+        self.activity = self._screen.findChild(QTextEdit, "activity")
+        self.activity.setReadOnly(True)
 
         # Keep the current operation details in a visible, expanding panel below the telemetry.
-        self.current = CTkLabel(body, text="Ready to scan.", fg_color=PANEL2, text_color=TEXT,
-                                font=("TkDefaultFont", 12), anchor="nw", justify="left", wraplength=600)
-        self.current.grid(row=4, column=0, sticky="nsew", padx=14, pady=(2, 6))
+        self.current = self._screen.findChild(QLabel, "current")
+        self.current.setWordWrap(True)
 
         # The cancel row is mapped by MainWindow._start and removed again by MainWindow._end.
-        self._run_controls = CTkFrame(body, fg_color=BG)
-        self._run_controls.grid(row=5, column=0, sticky="ew", padx=14, pady=(0, 12))
-        self._run_controls.grid_remove()
-        self.cancel_btn = CTkButton(self._run_controls, text="Cancel Run", command=self.cancel_run,
-                                    fg_color=RED, hover_color="#c0392b", text_color="white",
-                                    font=("TkDefaultFont", 12, "bold"), height=38)
-        self.cancel_btn.pack(side="left")
-        self.cancel_btn.configure(state="disabled")
+        self._run_controls = self._screen.findChild(QFrame, "runControls")
+        self.cancel_btn = self._screen.findChild(QPushButton, "cancelBtn")
+        self.cancel_btn.clicked.connect(self.cancel_run)
+        self.cancel_btn.setEnabled(False)
+        self._run_controls.hide()
+
         self._render_metrics()
 
-    def _on_convert_change(self, *_args):
+    def _on_convert_change(self, state):
         """Persist the setting through the same config object the scan controller reads."""
         if self.controller is None:
             return
         config = self.controller.config
-        config.convert_archives = bool(self.convert_var.get())
+        config.convert_archives = bool(state == Qt.Checked)
         config.save()
 
     def _choose_library(self):
@@ -253,11 +196,11 @@ class ScanView(ctk.CTkFrame):
     def _refresh_library_summary(self):
         """Show cheap top-level counts and available space without recursively walking the library."""
         if self.library_root is None:
-            self.library_stats.configure(text="Choose a Games folder to see library totals")
+            self.library_stats.setText("Choose a Games folder to see library totals")
             return
         root = Path(self.library_root)
         if not root.is_dir():
-            self.library_stats.configure(text="Library folder is unavailable")
+            self.library_stats.setText("Library folder is unavailable")
             return
         try:
             folders = 0
@@ -270,41 +213,37 @@ class ScanView(ctk.CTkFrame):
                         archives += 1
             free = shutil.disk_usage(root).free
         except OSError as exc:
-            self.library_stats.configure(
-                text=f"Library totals unavailable: {type(exc).__name__}: {exc}",
-                text_color=ORANGE,
-            )
+            self.library_stats.setText(f"Library totals unavailable: {type(exc).__name__}: {exc}")
+            self.library_stats.setStyleSheet(f"color: {ORANGE}; font-size: 11px; background-color: {PANEL};")
             return
-        self.library_stats.configure(
-            text=f"{folders:,} folders  |  {archives:,} root archives  |  {human_size(free)} free"
-        )
+        self.library_stats.setText(f"{folders:,} folders  |  {archives:,} root archives  |  {human_size(free)} free")
+        self.library_stats.setStyleSheet(f"color: {MUTED}; font-size: 11px; background-color: {PANEL};")
 
     def _render_last_scan(self, summary):
         if not summary:
-            self.last_scan_label.configure(text="No previous scan summary")
+            self.last_scan_label.setText("No previous scan summary")
             return
         archives = summary.get("archives", 0)
         matched = summary.get("matched", 0)
         artwork = summary.get("artwork", 0)
         errors = summary.get("errors", 0)
-        self.last_scan_label.configure(
-            text=f"Last scan: {archives} archives  •  {matched} matched  •  {artwork} with artwork"
-            + (f"  •  {errors} issue(s)" if errors else "")
-        )
+        text = f"Last scan: {archives} archives  •  {matched} matched  •  {artwork} with artwork"
+        if errors:
+            text += f"  •  {errors} issue(s)"
+        self.last_scan_label.setText(text)
 
     def _refresh_plan(self, *_args):
-        mode = self.mode_var.get()
+        mode = self.mode_menu.currentText()
         scope = "New Only" if mode == "New Only" else "All Archives"
-        if self.preview_var.get():
+        if self.preview_var.isChecked():
             details = "Preview only — no files will be moved or converted"
         else:
-            conversion = "ZIP/RAR → 7z" if self.convert_var.get() else "conversion off"
-            artwork = "artwork enabled" if self.art_var.get() else "artwork off"
+            conversion = "ZIP/RAR → 7z" if self.convert_var.isChecked() else "conversion off"
+            artwork = "artwork enabled" if self.art_var.isChecked() else "artwork off"
             details = f"{conversion}  •  {artwork}"
-        self.plan_label.configure(
-            text=f"Next scan: {scope}  •  {details}",
-            text_color=ORANGE if self.preview_var.get() else ACCENT_HI,
-        )
+        color = ORANGE if self.preview_var.isChecked() else ACCENT_HI
+        self.plan_label.setText(f"Next scan: {scope}  •  {details}")
+        self.plan_label.setStyleSheet(f"color: {color}; font-size: 11px; background-color: {PANEL};")
 
     # ------------------------------------------------------------------ behaviour
 
@@ -339,92 +278,81 @@ class ScanView(ctk.CTkFrame):
         self.repair_index = 0
         self.repair_grown = 0
         self.timeline.reset()
-        self.progress.set(0)
-        self.stage_label.configure(text="Preparing scan", text_color=MUTED)
-        self.metrics_label.configure(
-            text="Archives: 0  •  Total size: 0 B  •  Supported: 0  •  Skipped: 0  •  Elapsed: 00:00"
-        )
+        self.progress.setValue(0)
+        self.stage_label.setText("Preparing scan")
+        self.stage_label.setStyleSheet(f"color: {MUTED}; font-size: 11px; background-color: {BG};")
+        self.metrics_label.setText("Archives: 0  •  Total size: 0 B  •  Supported: 0  •  Skipped: 0  •  Elapsed: 00:00")
         self.discovered_count = 0
         self.discovered_size = 0
         self.supported_count = 0
         self.skipped_count = 0
         self.elapsed_text = "00:00"
-        self.current.configure(text="Preparing scan…", text_color=TEXT)
-        self.last_scan_label.configure(text="Scan in progress…")
-        self.activity.configure(state="normal")
-        self.activity.delete("1.0", "end")
-        self.activity.configure(state="disabled")
+        self.current.setText("Preparing scan…")
+        self.current.setStyleSheet(f"color: {TEXT}; font-size: 12px; background-color: {PANEL2};")
+        self.last_scan_label.setText("Scan in progress…")
+        self.activity.setReadOnly(False)
+        self.activity.clear()
+        self.activity.setReadOnly(True)
 
     def scanning(self):
         return self._scan_state == "scanning"
 
     def set_library(self, path):
         self.library_root = path
-        self.library_label.configure(text=str(path) if path else "Choose a Games folder")
+        self.library_label.setText(str(path) if path else "Choose a Games folder")
         self._refresh_library_summary()
         self._refresh_plan()
 
     def load_api(self, key):
         value = (key or "").strip()
-        self.api_var.set(value)
-        self.api_status.configure(
-            text="API key configured" if value else "API key not configured",
-            text_color=GREEN if value else MUTED,
-        )
+        self.api_text = value
+        self.api_entry.setText(value)
+        self.api_status.setText("API key configured" if value else "API key not configured")
+        self.api_status.setStyleSheet(f"color: {GREEN if value else MUTED}; font-size: 13px; background-color: {PANEL};")
 
     def _save_api(self):
         if self.on_save_api is None:
-            self.api_status.configure(text="API save is unavailable", text_color=RED)
+            self.api_status.setText("API save is unavailable")
+            self.api_status.setStyleSheet(f"color: {RED}; font-size: 13px; background-color: {PANEL};")
             return
         self.on_save_api()
-        self.api_status.configure(
-            text="API key saved" if self.api_var.get().strip() else "API key cleared",
-            text_color=GREEN if self.api_var.get().strip() else MUTED,
-        )
+        self.api_status.setText("API key saved" if self.api_entry.text().strip() else "API key cleared")
+        self.api_status.setStyleSheet(f"color: {GREEN if self.api_entry.text().strip() else MUTED}; font-size: 13px; background-color: {PANEL};")
 
     def test_api(self):
-        """Validate the SteamGridDB API key on a worker thread, then post the result to the UI thread.
-
-        The response body is drained before the response is closed so the SSL socket releases cleanly. The
-        result is posted back with after(0); when there is no mainloop to land on, RuntimeError is swallowed
-        so the worker thread cannot die with an uncaught traceback.
-        """
-        key = self.api_var.get().strip()
+        """Validate the SteamGridDB API key on a worker thread, then post the result to the UI thread."""
+        key = self.api_entry.text().strip()
         if not key:
-            self.api_status.configure(text="Enter an API key first", text_color=ORANGE)
+            self.api_status.setText("Enter an API key first")
+            self.api_status.setStyleSheet(f"color: {ORANGE}; font-size: 13px; background-color: {PANEL};")
             return
-        self.api_status.configure(text="Testing SteamGridDB API…", text_color=ACCENT_HI)
+        self.api_status.setText("Testing SteamGridDB API…")
+        self.api_status.setStyleSheet(f"color: {ACCENT_HI}; font-size: 13px; background-color: {PANEL};")
 
         def _worker():
             ok = False
             try:
                 api_url = "https://www.steamgriddb.com/api/v2/auth/me"
-                # Bandit B310: urlopen with a variable URL could accept any scheme. Validate the
-                # scheme is explicitly https before opening, so a fixed SteamGridDB endpoint is
-                # the only target this worker ever contacts.
                 if urlparse(api_url).scheme != "https":
                     ok = False
                 else:
                     req = Request(api_url, headers={"Authorization": f"Bearer {key}"})
                     with _safe_urlopen(req, timeout=12) as response:
-                        response.read()  # drain the body so the socket releases cleanly
+                        response.read()
                         ok = 200 <= getattr(response, "status", 200) < 300
             except Exception:
                 ok = False
 
             def _post():
                 try:
-                    self.api_status.configure(
-                        text="API key: successful" if ok else "API key: failed",
-                        text_color=GREEN if ok else RED,
-                    )
-                except tk.TclError:
+                    self.api_status.setText("API key: successful" if ok else "API key: failed")
+                    self.api_status.setStyleSheet(f"color: {GREEN if ok else RED}; font-size: 13px; background-color: {PANEL};")
+                except RuntimeError:
                     pass
 
             try:
-                self.after(0, _post)
+                QTimer.singleShot(0, _post)
             except RuntimeError:
-                # No mainloop to deliver the cross-thread update; swallow rather than kill the worker.
                 pass
 
         threading.Thread(target=_worker, daemon=True).start()
@@ -438,7 +366,7 @@ class ScanView(ctk.CTkFrame):
         if self.on_cancel is not None:
             self.on_cancel()
         else:
-            self.current.configure(text="Cancel requested — stopping safely…")
+            self.current.setText("Cancel requested — stopping safely…")
 
     def accept_archive(self, archive):
         pass
@@ -447,16 +375,11 @@ class ScanView(ctk.CTkFrame):
         pass
 
     def phase_update(self, event):
-        """Advance the phase timeline for a pipeline-stage event.
-
-        A bare phase name ("repair", "discover", …) marks that chip active; a
-        "*_done" event ("repair_done", "discover_done") marks it done. The
-        event's message is echoed into the activity feed so a long run stays
-        legible without scrolling.
-        """
+        """Advance the phase timeline for a pipeline-stage event."""
         stage = event.get("stage", "")
         message = event.get("message", "")
         key = stage[:-5] if stage.endswith("_done") else stage
+
         if key in self.timeline.states:
             if stage.endswith("_done") or stage == "artwork":
                 self.timeline.done(key)
@@ -466,29 +389,24 @@ class ScanView(ctk.CTkFrame):
             self._feed(message)
 
     def _feed(self, text):
-        self.activity.configure(state="normal")
-        self.activity.insert("end", text + "\n")
-        self.activity.see("end")
-        self.activity.configure(state="disabled")
+        self.activity.setReadOnly(False)
+        self.activity.append(text)
+        self.activity.setReadOnly(True)
+        scrollbar = self.activity.verticalScrollBar()
+        scrollbar.setValue(scrollbar.maximum())
 
     def _render_metrics(self):
         repair = ""
         if self.repair_total:
             grown = f"  •  Grown: {self.repair_grown}" if self.repair_grown else ""
             repair = f"  •  Converted: {self.repair_done}/{self.repair_total}  •  Space: {human_size(self.repair_free)}{grown}"
-        self.metrics_label.configure(
-            text=(
-                f"Archives: {self.discovered_count:,}  •  Total size: {human_size(self.discovered_size)}"
-                f"  •  Supported: {self.supported_count:,}  •  Skipped: {self.skipped_count:,}"
-                f"{repair}  •  Elapsed: {self.elapsed_text}"
-            )
+        self.metrics_label.setText(
+            f"Archives: {self.discovered_count:,}  •  Total size: {human_size(self.discovered_size)}"
+            f"  •  Supported: {self.supported_count:,}  •  Skipped: {self.skipped_count:,}"
+            f"{repair}  •  Elapsed: {self.elapsed_text}"
         )
 
     # ------------------------------------------------------------------ live telemetry from the run
-    # These are the sinks MainWindow pumps during a scan. Discovery, repair,
-    # verification and artwork each report on their own cadence, and every line
-    # lands in the activity feed so the user can see what the run is actually
-    # doing instead of watching a frozen progress bar.
 
     def progress_update(self, *event):
         """Discovery progress: seven positional values (candidates, index, total,
@@ -507,11 +425,12 @@ class ScanView(ctk.CTkFrame):
         if name:
             msg += f"  •  {name}"
         self._feed(msg)
-        self.current.configure(text=f"Discovering {index} of {total}: {name}" if name else "Discovering…")
-        self.stage_label.configure(text=f"Discovering {index}/{total}" if total else "Discovering")
+        self.current.setText(f"Discovering {index} of {total}: {name}" if name else "Discovering…")
+        self.current.setStyleSheet(f"color: {TEXT}; font-size: 12px; background-color: {PANEL2};")
+        self.stage_label.setText(f"Discovering {index}/{total}" if total else "Discovering")
         try:
-            self.progress.set((index / total) if total else 0)
-        except tk.TclError:
+            self.progress.setValue(int((index / total) if total else 0))
+        except RuntimeError:
             pass
 
     def repair_update(self, event):
@@ -574,17 +493,18 @@ class ScanView(ctk.CTkFrame):
             details.append(f"extracted {human_size(extracted_bytes)}")
         if target_bytes:
             details.append(f"output {human_size(target_bytes)}")
-        self.current.configure(text="  •  ".join(details), text_color=RED if stage == "failed" else TEXT)
-        self.stage_label.configure(text=f"Repair: {stage.replace('_', ' ').title()}")
+        self.current.setText("  •  ".join(details))
+        self.current.setStyleSheet(f"color: {RED if stage == 'failed' else TEXT}; font-size: 12px; background-color: {PANEL2};")
+        self.stage_label.setText(f"Repair: {stage.replace('_', ' ').title()}")
         try:
             if total and stage in SCAN_STAGE_SPAN:
                 start, end = SCAN_STAGE_SPAN[stage]
                 fraction = min(1.0, max(0.0, float(percent or 0) / 100))
                 completed = max(0, index - 1) + start + (end - start) * fraction
-                self.progress.set(min(1.0, completed / total))
+                self.progress.setValue(min(100, int(completed / total * 100)))
             elif total and index:
-                self.progress.set(min(1.0, index / total))
-        except tk.TclError:
+                self.progress.setValue(min(100, int(index / total * 100)))
+        except RuntimeError:
             pass
 
     def artwork_update(self, index, total, archive, asset_event):
@@ -594,12 +514,12 @@ class ScanView(ctk.CTkFrame):
         name = getattr(archive, "display_name", None) or str(archive.path.name)
         if message:
             self._feed(f"Artwork [{index} of {total}] {name}: {message}")
-        self.current.configure(text=f"Artwork {index} of {total}: {name}")
-        self.stage_label.configure(text=f"Artwork {index}/{total}" if total else "Artwork")
+        self.current.setText(f"Artwork {index} of {total}: {name}")
+        self.stage_label.setText(f"Artwork {index}/{total}" if total else "Artwork")
         try:
             if total:
-                self.progress.set(index / total)
-        except tk.TclError:
+                self.progress.setValue(int(index / total * 100))
+        except RuntimeError:
             pass
 
     def verification_update(self, index, total, archive, steam_match):
@@ -610,12 +530,12 @@ class ScanView(ctk.CTkFrame):
             self._feed(f"Verified [{index} of {total}] {name} → {steam.name} (AppID {steam.appid})")
         else:
             self._feed(f"Verified [{index} of {total}] {name} → no Steam match")
-        self.current.configure(text=f"Verifying {index} of {total}: {name}")
-        self.stage_label.configure(text=f"Verifying {index}/{total}" if total else "Verifying")
+        self.current.setText(f"Verifying {index} of {total}: {name}")
+        self.stage_label.setText(f"Verifying {index}/{total}" if total else "Verifying")
         try:
             if total:
-                self.progress.set(index / total)
-        except tk.TclError:
+                self.progress.setValue(int(index / total * 100))
+        except RuntimeError:
             pass
 
     def finish_artwork_scan(self, archives):
@@ -624,10 +544,10 @@ class ScanView(ctk.CTkFrame):
         self.timeline.done("artwork")
         count = len(archives or [])
         self._feed(f"Artwork scan complete — {count} archive(s) processed")
-        self.current.configure(text=f"Artwork scan complete — {count} archive(s)")
+        self.current.setText(f"Artwork scan complete — {count} archive(s)")
         try:
-            self.progress.set(1.0)
-        except tk.TclError:
+            self.progress.setValue(100)
+        except RuntimeError:
             pass
 
     def set_elapsed(self, text):
@@ -644,13 +564,11 @@ class ScanView(ctk.CTkFrame):
         errors = list(getattr(result, "errors", []) or [])
         self._render_last_scan({"archives": total, "matched": matched, "artwork": artwork, "errors": len(errors)})
         self._feed(f"Scan complete — {total} archive(s) found, {matched} matched on Steam")
-        self.current.configure(
-            text=f"Scan complete — {total} archive(s), {matched} matched, {artwork} with artwork"
-            + (f", {len(errors)} issue(s)" if errors else ""),
-            text_color=ORANGE if errors else TEXT,
-        )
-        self.stage_label.configure(text="Scan complete", text_color=GREEN)
+        self.current.setText(f"Scan complete — {total} archive(s), {matched} matched, {artwork} with artwork" + (f", {len(errors)} issue(s)" if errors else ""))
+        self.current.setStyleSheet(f"color: {ORANGE if errors else TEXT}; font-size: 12px; background-color: {PANEL2};")
+        self.stage_label.setText("Scan complete")
+        self.stage_label.setStyleSheet(f"color: {GREEN}; font-size: 11px; background-color: {BG};")
         try:
-            self.progress.set(1.0)
-        except tk.TclError:
+            self.progress.setValue(100)
+        except RuntimeError:
             pass

@@ -1,12 +1,18 @@
 """A single game card in the Review list — shows category, Steam match status,
 category badge, confidence pill, and category decision. Clicking toggles selection
-and triggers an accept/skip review on the parent screen."""
+and triggers an accept/skip review on the parent screen.
+
+2026-12-23: Migrated from CustomTkinter to PySide6. CTkFrame/CTkLabel replaced
+with QFrame/QLabel; pack() replaced with QVBoxLayout/QHBoxLayout; configure()
+replaced with setStyleSheet(); bind() replaced with event filters; after()
+replaced with QTimer.singleShot().
+"""
 
 from __future__ import annotations
 
-import customtkinter as ctk
-import tkinter as tk
-from ui.theme import PANEL, PANEL3, TEXT, MUTED, ACCENT, ACCENT_HI, GREEN, ORANGE, CYAN, BORDER, CHART_COLORS, CTkFrame, CTkLabel  # CTkFrame/CTkLabel were used but never imported, which raised NameError at widget build time
+from PySide6.QtCore import QTimer, QEvent
+from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QHBoxLayout
+from ui.theme import PANEL, PANEL3, TEXT, MUTED, ACCENT, ACCENT_HI, GREEN, ORANGE, CYAN, BORDER, CHART_COLORS, QFrame as _QFrame, QLabel as _QLabel  # noqa: F401
 from core.constants import ALL_CATEGORIES
 
 # Category-to-color mapping for the left accent strip. Cycles through CHART_COLORS
@@ -18,39 +24,52 @@ for _i, _cat in enumerate(ALL_CATEGORIES):
 _CATEGORY_COLORS["Unsorted"] = MUTED
 
 
-class GameCard(ctk.CTkFrame):
+class GameCard(QFrame):
     def __init__(self, parent, archive, on_select, selected=False):
-        super().__init__(parent, fg_color=PANEL, border_color=BORDER, border_width=1)
+        super().__init__(parent)
         self.archive = archive
         self.on_select = on_select
         self.selected = selected
-        self._pulse_id = None
+        self._pulse_timer = None
+        self._pulse_state = {"i": 0, "run": True}
+        self.setStyleSheet(f"background-color: {PANEL}; border: 1px solid {BORDER}; border-radius: 4px;")
+        self.setFrameStyle(QFrame.StyledPanel)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(4)
+
         # Left accent strip: a thin colored bar showing the matched category at a glance.
-        # Matches the HTML catalog's category-colored card headers. The strip is hidden
-        # when no category has been assigned yet (Unsorted), since every card being grey
-        # says nothing.
         cat = archive.decision.category or "Unsorted"
         strip_color = _CATEGORY_COLORS.get(cat, MUTED)
-        self._strip = ctk.CTkFrame(self, fg_color=strip_color, height=14)
-        self._strip.pack(anchor="w", fill="x", pady=(0, 4))
-        top = CTkFrame(self, fg_color=PANEL)
-        top.pack(fill="x")
-        self.title = CTkLabel(top, text=(archive.steam.name or archive.display_name), fg_color=PANEL, text_color=TEXT, anchor="w", justify="left", wraplength=260, font=("TkDefaultFont", 12, "bold"))
-        self.title.pack(side="left", fill="x", expand=True)
-        self.badge = CTkLabel(top, text="NEW", fg_color=ACCENT, text_color="white", font=("TkDefaultFont", 11, "bold"))
-        self.badge._fixed_bg = True
-        self.badge.pack(side="right", padx=(6, 3))
-        # How sure the match is, as a pill rather than a word in the meta line. It used to be there as text -
-        # "Medium confidence" in the same grey as the file extension beside it - so a match the app itself was
-        # unsure of looked exactly as settled as one it was sure of, and the only way to notice was to read the
-        # small print. Amber next to green is the whole point of showing it.
-        self.conf = CTkLabel(top, text="", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold"))
-        self.conf._fixed_bg = True
-        self.conf.pack(side="right", padx=(0, 9))
-        self.status = CTkLabel(self, text="Steam match pending", fg_color=PANEL, text_color=MUTED, anchor="w", font=("TkDefaultFont", 11))
-        self.status.pack(fill="x", pady=(6, 0))
-        self.meta = CTkLabel(self, text=archive.extension.upper().lstrip(".") + "  •  " + archive.path.name, fg_color=PANEL, text_color=MUTED, anchor="w", font=("TkDefaultFont", 11))
-        self.meta.pack(fill="x", pady=(4, 0))
+        self._strip = QFrame(self)
+        self._strip.setFixedHeight(14)
+        self._strip.setStyleSheet(f"background-color: {strip_color}; border: none; border-radius: 2px;")
+        layout.addWidget(self._strip)
+
+        top = QFrame(self)
+        top.setStyleSheet(f"background-color: {PANEL}; border: none;")
+        top_layout = QHBoxLayout(top)
+        top_layout.setContentsMargins(0, 0, 0, 0)
+        top_layout.setSpacing(6)
+        self.title = QLabel(archive.steam.name or archive.display_name, top)
+        self.title.setStyleSheet(f"color: {TEXT}; font-weight: bold; font-size: 12px; background-color: {PANEL};")
+        self.title.setWordWrap(True)
+        top_layout.addWidget(self.title, stretch=1)
+        self.badge = QLabel("NEW", top)
+        self.badge.setStyleSheet(f"background-color: {ACCENT}; color: white; border-radius: 4px; padding: 2px 6px; font-weight: bold; font-size: 11px;")
+        top_layout.addWidget(self.badge)
+        self.conf = QLabel("", top)
+        self.conf.setStyleSheet(f"color: {MUTED}; background-color: {PANEL}; font-weight: bold; font-size: 11px;")
+        top_layout.addWidget(self.conf)
+        layout.addWidget(top)
+
+        self.status = QLabel("Steam match pending", self)
+        self.status.setStyleSheet(f"color: {MUTED}; background-color: {PANEL}; font-size: 11px;")
+        layout.addWidget(self.status)
+        self.meta = QLabel(archive.extension.upper().lstrip(".") + "  •  " + archive.path.name, self)
+        self.meta.setStyleSheet(f"color: {MUTED}; background-color: {PANEL}; font-size: 11px;")
+        layout.addWidget(self.meta)
+
         self._overlay = None
         self._make_overlay()
         self._bind_widgets(self)
@@ -58,68 +77,69 @@ class GameCard(ctk.CTkFrame):
         self.update_status()
 
     def _make_overlay(self):
-        """Hover overlay showing genre and release date metadata, matching the HTML catalog's .card-hover.
-        Shown on mouse-enter / mouse-leave; hidden by default."""
-        self._overlay = CTkLabel(self, fg_color=PANEL3, text_color=TEXT, font=("TkDefaultFont", 11), justify="left", anchor="w", corner_radius=0)
-        self._overlay.pack_forget()
-        self.bind("<Enter>", self._on_enter, add="+")
-        self.bind("<Leave>", self._on_leave, add="+")
+        """Hover overlay showing genre and release date metadata."""
+        self._overlay = QLabel("", self)
+        self._overlay.setStyleSheet(f"color: {TEXT}; background-color: {PANEL3}; border: none; font-size: 11px;")
+        self._overlay.setWordWrap(True)
+        self._overlay.hide()
+        self.enterEvent = lambda event: self._on_enter() or None
+        self.leaveEvent = lambda event: self._on_leave() or None
 
-    def _on_enter(self, _event=None):
+    def _on_enter(self):
         self._show_overlay()
         if not self.selected:
             self._set_bg_recursive(self, PANEL3)
 
-    def _on_leave(self, _event=None):
+    def _on_leave(self):
         self._hide_overlay()
         if not self.selected:
             self._set_bg_recursive(self, PANEL)
 
-    def _set_bg_recursive(self, widget, bg):
-        """Apply a background colour to this card and every child, so a hover or
-        selection change never leaves a stale strip behind.
-
-        Two children carry a semantic colour that must survive a hover or
-        selection change — the badge and the confidence pill — so they are marked
-        _fixed_bg and skipped, which keeps their green/amber/accent fills intact
-        instead of painting them the card's panel colour."""
+    def _set_bg_recursive(self, widget: QFrame, bg: str):
+        """Apply a background colour to this card and every child."""
         if getattr(widget, "_fixed_bg", False):
             return
         try:
-            widget.configure(fg_color=bg)
-        except tk.TclError:
+            widget.setStyleSheet(f"background-color: {bg};")
+        except RuntimeError:
             pass
-        for c in widget.winfo_children():
-            self._set_bg_recursive(c, bg)
+        for c in widget.findChildren(QFrame):
+            if getattr(c, "_fixed_bg", False):
+                continue
+            try:
+                c.setStyleSheet(f"background-color: {bg};")
+            except RuntimeError:
+                pass
 
     def _start_badge_pulse(self):
         """Animate the badge background with a subtle breathing effect."""
-        badge = self.badge
+        self._pulse_state = {"i": 0, "run": True}
+        self._pulse_step()
+
+    def _pulse_step(self):
+        if not self._pulse_state["run"]:
+            return
         colors = [ACCENT, ACCENT_HI]
-        state = {"i": 0, "run": True}
-
-        def _step():
-            if not state["run"]:
-                return
-            state["i"] = (state["i"] + 1) % len(colors)
-            try:
-                badge.configure(fg_color=colors[state["i"]])
-                self._pulse_id = self.after(800, _step)
-            except tk.TclError:
-                state["run"] = False
-
-        self._pulse_id = self.after(0, _step)
+        self._pulse_state["i"] = (self._pulse_state["i"] + 1) % len(colors)
+        try:
+            self.badge.setStyleSheet(
+                f"background-color: {colors[self._pulse_state['i']]}; color: white; "
+                f"border-radius: 4px; padding: 2px 6px; font-weight: bold; font-size: 11px;")
+            self._pulse_timer = QTimer.singleShot(800, self._pulse_step)
+        except RuntimeError:
+            self._pulse_state["run"] = False
 
     def _stop_badge_pulse(self):
         """Stop the badge breathing animation if it is running."""
-        if self._pulse_id:
+        self._pulse_state["run"] = False
+        if self._pulse_timer:
             try:
-                self.after_cancel(self._pulse_id)
-            except tk.TclError:
+                self._pulse_timer.stop()
+            except RuntimeError:
                 pass
-            self._pulse_id = None
+            self._pulse_timer = None
 
-    def _show_overlay(self, _event=None):
+    def _show_overlay(self):
         s = self.archive.steam
         lines = []
         if getattr(s, "release_date", ""):
@@ -130,69 +150,74 @@ class GameCard(ctk.CTkFrame):
             lines.append(f"Dev: {s.developer}")
         if self.archive.decision.category:
             lines.append(f"Category: {self.archive.decision.category}")
-        self._overlay.configure(text="\n".join(lines) if lines else "No preview metadata")
-        self._overlay.pack(fill="x", pady=(6, 0))
+        self._overlay.setText("\n".join(lines) if lines else "No preview metadata")
+        self._overlay.adjustSize()
+        self._overlay.show()
+        self._overlay.raise_()
 
-    def _hide_overlay(self, _event=None):
-        self._overlay.pack_forget()
+    def _hide_overlay(self):
+        self._overlay.hide()
 
     def _bind_widgets(self, w):
-        w.bind("<Button-1>", lambda e: self.on_select(self.archive), add="+")
-        for c in w.winfo_children():
-            self._bind_widgets(c)
+        w.installEventFilter(self)
+        for c in w.findChildren(QFrame):
+            c.installEventFilter(self)
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.MouseButtonPress:
+            self.on_select(self.archive)
+            return True
+        return super().eventFilter(obj, event)
 
     def select(self, value):
         self.selected = value
         bg = PANEL3 if value else PANEL
         border = ACCENT_HI if value else BORDER
-        self.configure(fg_color=bg, border_color=border, border_width=2 if value else 1)
+        self.setStyleSheet(f"background-color: {bg}; border: 2px solid {border}; border-radius: 4px;" if value else f"background-color: {bg}; border: 1px solid {BORDER}; border-radius: 4px;")
         self._stop_badge_pulse()
         self._set_bg_recursive(self, bg)
         self.update_status()
 
     def update_status(self):
         s = self.archive.steam
-        self.conf.configure(text="")
+        self.conf.setText("")
         self._stop_badge_pulse()
         if s.found:
-            self.title.configure(text=s.name or self.archive.display_name)
-            self.status.configure(text=f"✓  {s.name}  •  AppID {s.appid}", text_color=GREEN)
-            self.badge.configure(text="MATCHED", fg_color=GREEN, text_color="#071b12")
+            self.title.setText(s.name or self.archive.display_name)
+            self.status.setText(f"✓  {s.name}  •  AppID {s.appid}")
+            self.status.setStyleSheet(f"color: {GREEN}; background-color: {PANEL}; font-size: 11px;")
+            self.badge.setText("MATCHED")
+            self.badge.setStyleSheet(f"background-color: {GREEN}; color: #071b12; border-radius: 4px; padding: 2px 6px; font-weight: bold; font-size: 11px;")
             self._show_confidence(s)
         else:
-            self.status.configure(text="!  Steam match not found", text_color=ORANGE if s.reason else MUTED)
-            self.badge.configure(text="REVIEW", fg_color=ORANGE, text_color="#211505")
+            self.status.setText("!  Steam match not found")
+            self.status.setStyleSheet(f"color: {ORANGE if s.reason else MUTED}; background-color: {PANEL}; font-size: 11px;")
+            self.badge.setText("REVIEW")
+            self.badge.setStyleSheet(f"background-color: {ORANGE}; color: #211505; border-radius: 4px; padding: 2px 6px; font-weight: bold; font-size: 11px;")
         if self.archive.decision.skipped:
-            self.status.configure(text="↷  Skipped — archive will remain untouched", text_color=MUTED)
-            self.badge.configure(text="SKIPPED", fg_color=PANEL3, text_color=MUTED)
-            # _show_confidence ran a line ago, inside the `if s.found` branch, and this branch runs after it,
-            # so a skipped archive that had matched Steam was left showing SKIPPED beside an amber "Medium
-            # 0.70". A skipped archive is not being filed under anything, so there is no match to be unsure
-            # of and the pill goes - colour as well as text, because an emptied pill that keeps the warning
-            # fill paints a warning badge-shaped hole next to the badge. Reset to the construction values.
-            self.conf.configure(text="", fg_color=PANEL, text_color=MUTED)
+            self.status.setText("↷  Skipped — archive will remain untouched")
+            self.status.setStyleSheet(f"color: {MUTED}; background-color: {PANEL}; font-size: 11px;")
+            self.badge.setText("SKIPPED")
+            self.badge.setStyleSheet(f"background-color: {PANEL3}; color: {MUTED}; border-radius: 4px; padding: 2px 6px; font-weight: bold; font-size: 11px;")
+            self.conf.setText("")
+            self.conf.setStyleSheet(f"color: {MUTED}; background-color: {PANEL}; font-weight: bold; font-size: 11px;")
         elif s.found:
             edited = " • edited" if self.archive.decision.changed_from_suggestion else ""
-            self.meta.configure(text=f"{self.archive.decision.category}{edited}  •  {self.archive.path.name}", text_color=CYAN if edited else MUTED)
+            self.meta.setText(f"{self.archive.decision.category}{edited}  •  {self.archive.path.name}")
+            self.meta.setStyleSheet(f"color: {CYAN if edited else MUTED}; background-color: {PANEL}; font-size: 11px;")
         elif not self.archive.decision.skipped:
-            # Badge pulse for unreviewed cards: a subtle breathing animation
-            # that draws attention to archives needing a decision.
             self._start_badge_pulse()
 
     def _show_confidence(self, s):
-        """The confidence pill: a colour, and the score when there is one.
-
-        Only "High" earns green. Anything else - a Medium match, or one whose confidence was never set at all -
-        is amber, because the pill's job is to make a doubtful match look doubtful before it is filed under the
-        wrong name. The score is shown when it exists because "Medium" on its own does not say how close the call
-        was, and a reader deciding whether to trust it is deciding on exactly that.
-        """
+        """The confidence pill: a colour, and the score when there is one."""
         level = (s.confidence or "").strip().casefold()
         score = getattr(s, "score", 0) or 0
         text = level.title() if level else "Unscored"
         if score:
             text = f"{text} {score:.2f}"
         if level == "high":
-            self.conf.configure(text=text, fg_color=GREEN, text_color="#071b12")
+            self.conf.setText(text)
+            self.conf.setStyleSheet(f"color: #071b12; background-color: {GREEN}; border-radius: 4px; padding: 2px 6px; font-weight: bold; font-size: 11px;")
         else:
-            self.conf.configure(text=text, fg_color=ORANGE, text_color="#211505")
+            self.conf.setText(text)
+            self.conf.setStyleSheet(f"color: #211505; background-color: {ORANGE}; border-radius: 4px; padding: 2px 6px; font-weight: bold; font-size: 11px;")

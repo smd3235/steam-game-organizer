@@ -4,18 +4,32 @@ writes artwork and catalog pages, and shows a live per-file progress bar with pe
 OrganizeView displays the batch organization run with a per-file timeline (Move/Extract/Compress/Verify),
 a progress bar split across stages, and a live activity feed. It owns the on_done callback that MainWindow
 wires to show the Done screen once organization completes.
+
+Layout is defined in ui/forms/organize_view.ui and widgets are found at runtime via findChild().
+Visual design happens in Qt Designer; behavior (callbacks, data binding, progress updates) lives here.
+
+2026-12-23: Migrated from CustomTkinter to PySide6. Layout now loaded from organize_view.ui via QUiLoader;
+CTkFrame/CTkLabel/CTkButton/CTkCheckBox/CTkTextbox/panel/pill replaced with QFrame/QLabel/QPushButton/
+QCheckBox/QTextEdit; grid()/pack() replaced with QGridLayout/QVBoxLayout/QHBoxLayout in the .ui file;
+ctk.BooleanVar replaced with QCheckBox.isChecked(); after() replaced with QTimer.singleShot();
+grid_remove()/grid() replaced with hide()/show(); messagebox replaced with QMessageBox;
+winfo_toplevel() replaced with self.window().
 """
 
 from __future__ import annotations
 
-import customtkinter as ctk
-import tkinter as tk
-import time
 import ctypes
+import time
 from pathlib import Path
-from .custom_theme import CTkFrame, CTkLabel, CTkTextbox, CTkButton, CTkCheckBox, panel, pill
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import (
+    QFrame, QLabel, QPushButton, QCheckBox, QTextEdit,
+    QVBoxLayout, QHBoxLayout, QGridLayout, QMessageBox,
+)
+
 from .phase_timeline import PhaseTimeline
-from .theme import ACCENT_HI, ACCENT_HOVER, BG, BORDER, CYAN, DANGER, DANGER_HOVER, DANGER_TEXT, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, RED, TEXT, human_size
+from .theme import load_ui, ACCENT_HI, ACCENT_HOVER, BG, BORDER, CYAN, DANGER, DANGER_HOVER, DANGER_TEXT, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, RED, TEXT, human_size, pill, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QCheckBox as _QCheckBox, QTextEdit as _QTextEdit  # noqa: F401
+from ui.theme import Tooltip  # noqa: F401
 
 # Visual treatment per processing stage. 'failed' is deliberately the loudest color so a conversion that
 # did not happen is impossible to miss while scrolling past.
@@ -42,14 +56,27 @@ PHASE_KIND = {"extracting": "info", "compressing": "info", "verifying": "info", 
 # the scan bar weighs the same stages differently and the two used to share one name with different numbers.
 ORGANIZE_STAGE_SPAN = {"extracting": (0.00, 0.30), "compressing": (0.30, 0.85), "verifying": (0.85, 1.00), "organizing": (0.00, 0.10)}
 
-# 2026-11-24: rebuilt OrganizeView so it is actually usable. Added a Start Organize button that kicks off
-# the run through the controller, a plan list showing accepted archives, and wired the live work panel to
-# render per-file progress. The run_ended() hook MainWindow calls on finish/fail/cancel resets the live panel.
+_UI_DIR = Path(__file__).resolve().parent / "forms"
 
 
-class OrganizeView(ctk.CTkFrame):
+def _replace_placeholder(placeholder, replacement):
+    """Replace a placeholder widget in its parent layout with *replacement*."""
+    parent = placeholder.parentWidget()
+    layout = parent.layout()
+    if layout is None:
+        return
+    idx = layout.indexOf(placeholder)
+    if idx < 0:
+        return
+    layout.removeWidget(placeholder)
+    placeholder.deleteLater()
+    layout.insertWidget(idx, replacement)
+
+
+class OrganizeView(QFrame):
     def __init__(self, parent, controller, state, on_done, on_cancel=None, on_start=None):
-        super().__init__(parent, fg_color=BG)
+        super().__init__(parent)
+        self.setStyleSheet(f"background-color: {BG}; border: none;")
         self.controller = controller
         self.state = state
         self.on_done = on_done
@@ -65,101 +92,92 @@ class OrganizeView(ctk.CTkFrame):
         self.convert_seen = set()
         self.current = None
         self._reset_live_state()
-        self.columnconfigure(0, weight=1)
-        self.rowconfigure(3, weight=1)
-        CTkLabel(self, text="ORGANIZE", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).grid(row=0, column=0, sticky="w")
-        CTkLabel(self, text="Organize accepted games", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 26, "bold")).grid(row=1, column=0, sticky="nw")
 
-        # Toolbar: plan summary, start/cancel buttons, preview toggle.
-        toolbar = CTkFrame(self, fg_color=PANEL, corner_radius=8)
-        toolbar.grid(row=2, column=0, sticky="ew", pady=(12, 8))
-        toolbar.columnconfigure(1, weight=1)
+        # Load the screen layout from the .ui file (designed in Qt Designer).
+        self._screen = load_ui(str(_UI_DIR / "organize_view.ui"), self)
+        self._screen.setStyleSheet(f"background-color: {BG}; border: none;")
+        # 2026-12-23: OrganizeView is a plain QFrame with no layout of its own,
+        # so self.layout() was None and addWidget crashed. Give it a layout that
+        # holds the loaded .ui screen.
+        self.setLayout(QVBoxLayout())
+        self.layout().addWidget(self._screen)
 
-        self.plan_label = CTkLabel(toolbar, text="No accepted games yet. Review games on the Review page, then return here.", fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11), anchor="w")
-        self.plan_label.grid(row=0, column=0, sticky="w", padx=14, pady=(10, 4))
+        # --- references to widgets defined in organize_view.ui ---
+        self.plan_label = self._screen.findChild(QLabel, "planLabel")
+        self.start_btn = self._screen.findChild(QPushButton, "startBtn")
+        self.start_btn.clicked.connect(self.start_organize)
+        self.cancel_btn = self._screen.findChild(QPushButton, "cancelBtn")
+        self.cancel_btn.clicked.connect(self.cancel_run)
+        self.cancel_btn.setEnabled(False)
+        self.preview_var = self._screen.findChild(QCheckBox, "previewVar")
+        self.preview_var.setChecked(self.preview_only)
+        self.preview_var.stateChanged.connect(self._toggle_preview)
 
-        btn_row = CTkFrame(toolbar, fg_color=PANEL)
-        btn_row.grid(row=1, column=0, columnspan=2, sticky="ew", padx=14, pady=(0, 10))
-        btn_row.columnconfigure(0, weight=1)
+        # Plan text area
+        self.list = self._screen.findChild(QTextEdit, "list")
+        self.list.setReadOnly(True)
 
-        self.start_btn = CTkButton(btn_row, text="Start Organize", command=self.start_organize, fg_color=ACCENT_HI, text_color="white",
-            font=("TkDefaultFont", 11, "bold"), hover_color=ACCENT_HOVER, height=38, width=150, cursor="hand2")
-        self.start_btn.pack(side="left", padx=(0, 12))
-
-        self.cancel_btn = CTkButton(btn_row, text="Stop Run", command=self.cancel_run, fg_color=DANGER, text_color=DANGER_TEXT,
-            font=("TkDefaultFont", 11, "bold"), hover_color=DANGER_HOVER, height=38, width=140, cursor="hand2", state="disabled")
-        self.cancel_btn.pack(side="left", padx=(0, 12))
-
-        self.preview_var = ctk.BooleanVar(value=self.preview_only)
-        self.preview_cb = CTkCheckBox(btn_row, text="Preview Only (no files moved)", variable=self.preview_var, command=self._toggle_preview,
-            fg_color=PANEL2, text_color=TEXT, hover_color=ACCENT_HOVER, font=("TkDefaultFont", 11))
-        self.preview_cb.pack(side="right")
-
-        # Plan: list of accepted archives ready to organize.
-        self.card = panel(self)
-        self.card.grid(row=3, column=0, sticky="nsew", pady=(0, 0))
-        self.card.rowconfigure(1, weight=1)
-        self.card.columnconfigure(0, weight=1)
-
-        CTkLabel(self.card, text="PLAN", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold")).grid(row=0, column=0, sticky="w", padx=18, pady=(14, 6))
-        self.list = CTkTextbox(self.card, fg_color=ENTRY_BG, text_color=TEXT, font=("TkDefaultFont", 11), corner_radius=6, border_width=0, width=1, height=11)
-        self.list.grid(row=1, column=0, sticky="nsew", padx=18, pady=(0, 10))
-        self.list.configure(state="disabled")
-
-        # Live per-file panel: stage timeline, progress bar, running totals, timestamped feed, stop button.
-        # Organized into three visual zones: HEADER (stage + file), BODY (bar + timeline + feed), FOOTER (metrics + space).
-        self.work = CTkFrame(self.card, fg_color=PANEL2, border_color=BORDER, border_width=1)
-        self.work.grid(row=2, column=0, sticky="ew", padx=18, pady=(0, 14))
-        # work expands to fill card width (sticky="ew"), but without columnconfigure/rowconfigure its
-        # children (header_frame, timeline, feed_frame) stay at natural width, leaving empty space on
-        # the right side of the bordered panel. Weight column 0 and row 2 so header/timeline/feed
-        # expand to fill work's full width at every window size.
-        self.work.columnconfigure(0, weight=1)
-        self.work.rowconfigure(2, weight=1)
-        self.work.grid_remove()
+        # Live per-file panel (replaces work placeholder)
+        work_placeholder = self._screen.findChild(QFrame, "work")
+        self.work = QFrame(self._screen)
+        self.work.setStyleSheet(f"background-color: {PANEL2}; border: 1px solid {BORDER}; border-radius: 4px;")
+        work_layout = QGridLayout(self.work)
+        work_layout.setContentsMargins(0, 0, 0, 0)
+        work_layout.setSpacing(0)
+        work_layout.setColumnStretch(0, 1)
+        work_layout.setRowStretch(2, 1)
+        self.work.hide()
+        _replace_placeholder(work_placeholder, self.work)
 
         # ── HEADER ── Stage pill + file name + game name
-        header_frame = CTkFrame(self.work, fg_color=PANEL2)
-        header_frame.grid(row=0, column=0, sticky="ew", padx=(12, 0), pady=(10, 0))
-        header_frame.columnconfigure(1, weight=1)
+        header_frame = QFrame(self.work)
+        header_frame.setStyleSheet(f"background-color: {PANEL2}; border: none;")
+        header_layout = QHBoxLayout(header_frame)
+        header_layout.setContentsMargins(0, 0, 0, 0)
+        header_layout.setSpacing(10)
+        work_layout.addWidget(header_frame, 0, 0)
+
         self.stage_pill = pill(header_frame, "WORKING", "muted")
-        self.stage_pill.grid(row=0, column=0, padx=(0, 10), pady=0, sticky="w")
-        self.file_label = CTkLabel(header_frame, text="", fg_color=PANEL2, text_color=TEXT, font=("TkDefaultFont", 12, "bold"), anchor="w")
-        self.file_label.grid(row=0, column=1, sticky="ew")
+        header_layout.addWidget(self.stage_pill)
+
+        self.file_label = self._screen.findChild(QLabel, "fileLabel")
+        self.file_label.setStyleSheet(f"color: {TEXT}; font-weight: bold; font-size: 12px; background-color: {PANEL2};")
+        header_layout.addWidget(self.file_label, stretch=1)
 
         # Per-file stage timeline and live feed
         self.timeline = PhaseTimeline(self.work, STAGE_PHASES)
-        self.timeline.grid(row=1, column=0, sticky="ew", padx=12, pady=(10, 0))
-        self.timeline.columnconfigure(0, weight=1)
-        feed_frame = CTkFrame(self.work, fg_color=PANEL2)
-        feed_frame.grid(row=2, column=0, sticky="nsew", padx=12, pady=(6, 10))
-        feed_frame.rowconfigure(0, weight=1)
-        feed_frame.columnconfigure(0, weight=1)
-        self.feed = CTkTextbox(feed_frame, fg_color=ENTRY_BG, text_color=TEXT, font=("TkDefaultFont", 11), corner_radius=6, border_width=0, height=105)
-        self.feed.grid(row=0, column=0, sticky="nsew")
-        self.feed.configure(state="disabled")
-        self.feed.clear = self._clear_feed
+        work_layout.addWidget(self.timeline, 1, 0)
+
+        feed_frame = QFrame(self.work)
+        feed_frame.setStyleSheet(f"background-color: {PANEL2}; border: none;")
+        feed_layout = QVBoxLayout(feed_frame)
+        feed_layout.setContentsMargins(0, 0, 0, 0)
+        feed_layout.setSpacing(0)
+        work_layout.addWidget(feed_frame, 2, 0)
+
+        self.feed = self._screen.findChild(QTextEdit, "feed")
+        self.feed.setReadOnly(True)
+        self.feed.setMaximumHeight(105)
+        feed_layout.addWidget(self.feed)
 
         # Footer: live metrics (stage progress) and pressure (level + current entry + RAM/swap).
-        footer = CTkFrame(self.work, fg_color=PANEL2)
-        footer.grid(row=3, column=0, sticky="ew", padx=12, pady=(0, 10))
-        footer.columnconfigure(0, weight=1)
-        footer.columnconfigure(1, weight=1)
-        self.pressure = CTkLabel(footer, text="", fg_color=PANEL2, text_color=MUTED, font=("TkDefaultFont", 10), anchor="w")
-        self.pressure.grid(row=0, column=0, sticky="w", padx=(0, 10))
-        self.metrics = CTkLabel(footer, text="", fg_color=PANEL2, text_color=TEXT, font=("TkDefaultFont", 10, "bold"), anchor="e")
-        self.metrics.grid(row=0, column=1, sticky="e")
+        footer = QFrame(self.work)
+        footer.setStyleSheet(f"background-color: {PANEL2}; border: none;")
+        footer_layout = QHBoxLayout(footer)
+        footer_layout.setContentsMargins(0, 0, 0, 0)
+        footer_layout.setSpacing(0)
+        work_layout.addWidget(footer, 3, 0)
+
+        self.pressure = self._screen.findChild(QLabel, "pressure")
+        self.metrics = self._screen.findChild(QLabel, "metrics")
 
     def _clear_feed(self):
-        self.feed.configure(state="normal")
-        self.feed.delete("1.0", "end")
-        self.feed.configure(state="disabled")
+        self.feed.clear()
 
     def _feed(self, text):
-        self.feed.configure(state="normal")
-        self.feed.insert("end", text + "\n")
-        self.feed.see("end")
-        self.feed.configure(state="disabled")
+        self.feed.append(text)
+        scrollbar = self.feed.verticalScrollBar()
+        scrollbar.setValue(scrollbar.maximum())
 
     def progress_update(self, event):
         """Render one per-file pipeline event into the timeline and feed."""
@@ -199,7 +217,10 @@ class OrganizeView(ctk.CTkFrame):
         # Update the stage pill so the left edge of the panel always names the current phase.
         stage_label = STAGE_TO_PHASE.get(stage, stage)
         if stage_label:
-            self.stage_pill.configure(text=stage_label.upper())
+            self.stage_pill.setText(stage_label.upper())
+            bg, fg = STAGE_STYLE.get(stage, (ACCENT_HI, "white"))
+            self.stage_pill.setStyleSheet(
+                f"background-color: {bg}; color: {fg}; border-radius: 12px; padding: 4px 10px; font-weight: bold;")
         # Live pressure line: level + current entry + RAM/swap.
         level = event.get("level")
         tool_file = event.get("tool_file")
@@ -212,11 +233,11 @@ class OrganizeView(ctk.CTkFrame):
             ram, swap = self._read_ram_swap()
             if ram is not None and swap is not None:
                 parts.append(f"RAM {human_size(ram)} free / swap {human_size(swap)}")
-            self.pressure.configure(text=" • ".join(parts))
+            self.pressure.setText(" • ".join(parts))
         # Live metrics: stage progress percent.
         tool_percent = event.get("tool_percent")
         if tool_percent is not None:
-            self.metrics.configure(text=f"{tool_percent}%")
+            self.metrics.setText(f"{tool_percent}%")
 
     def _read_ram_swap(self):
         """Read available RAM and swap/page-file bytes from the Windows kernel, or (None, None)."""
@@ -248,10 +269,10 @@ class OrganizeView(ctk.CTkFrame):
     def set_preview_only(self, value):
         """Remember whether this run is preview-only (no files are actually moved or written)."""
         self.preview_only = bool(value)
-        self.preview_var.set(self.preview_only)
+        self.preview_var.setChecked(self.preview_only)
 
-    def _toggle_preview(self):
-        self.preview_only = self.preview_var.get()
+    def _toggle_preview(self, state):
+        self.preview_only = self.preview_var.isChecked()
 
     def refresh(self):
         """Rebuild the organize plan text from the current scan result and render it into the list."""
@@ -273,15 +294,15 @@ class OrganizeView(ctk.CTkFrame):
             artwork = getattr(archive, "artwork", None)
             has_art = artwork is not None and len(getattr(artwork, "files", lambda: [])()) > 0
             lines.append(f"{name}  •  {steam_name}  •  {category}  •  {size:,} bytes  •  {'artwork included' if has_art else 'artwork unavailable'}")
-        self.list.configure(state="normal")
-        self.list.delete("1.0", "end")
+        self.list.setReadOnly(False)
+        self.list.clear()
         if lines:
-            self.list.insert("end", "\n".join(lines))
+            self.list.setPlainText("\n".join(lines))
         else:
-            self.list.insert("end", "No accepted games yet. Review games on the Review page, then return here.")
-        self.list.configure(state="disabled")
-        self.plan_label.configure(text=f"{len(accepted)} game(s) accepted and ready to organize" if accepted else "No accepted games yet — review games first.")
-        self.start_btn.configure(state="normal" if accepted else "disabled")
+            self.list.setPlainText("No accepted games yet. Review games on the Review page, then return here.")
+        self.list.setReadOnly(True)
+        self.plan_label.setText(f"{len(accepted)} game(s) accepted and ready to organize" if accepted else "No accepted games yet — review games first.")
+        self.start_btn.setEnabled(bool(accepted))
 
     def start_organize(self):
         """Kick off the organize run: mark busy, gather accepted archives, and call the controller."""
@@ -301,28 +322,28 @@ class OrganizeView(ctk.CTkFrame):
         if config is not None:
             destination = str(config.library_root or "")
         if not destination or not Path(destination).is_dir():
-            from tkinter import messagebox
-            messagebox.showinfo("Library folder required", "Choose a valid Games library folder before organizing.", parent=self.winfo_toplevel())
+            QMessageBox.information(
+                self.window(),
+                "Library folder required",
+                "Choose a valid Games library folder before organizing.",
+            )
             return
         if self.on_start is not None:
             self.on_start("Organizing…")
         self.started_at = time.monotonic()
-        self.work.grid()
-        self.start_btn.configure(state="disabled")
-        self.cancel_btn.configure(state="normal")
+        self.work.show()
+        self.start_btn.setEnabled(False)
+        self.cancel_btn.setEnabled(True)
         self.timeline.reset()
         self._clear_feed()
-        self.file_label.configure(text="")
-        self.stage_pill.configure(text="WORKING")
+        self.file_label.setText("")
+        self.stage_pill.setText("WORKING")
 
         def done(result_archives):
             self._organize_done(result_archives)
 
         def on_progress(event):
-            try:
-                self.after(0, lambda: self.progress_update(event))
-            except tk.TclError:
-                pass
+            QTimer.singleShot(0, lambda: self.progress_update(event))
 
         self.ctx = self.controller.organize(archives, destination, done, on_progress=on_progress)
 
@@ -335,20 +356,22 @@ class OrganizeView(ctk.CTkFrame):
                 pass
         if self.on_cancel is not None:
             self.on_cancel()
-        self.cancel_btn.configure(state="disabled", text="Stopping…")
+        self.cancel_btn.setEnabled(False)
+        self.cancel_btn.setText("Stopping…")
 
     def show_cancel_requested(self, message):
         # The footer is outside the active view, so mirror cancellation in the live organize panel.
-        self.stage_pill.configure(text="STOPPING")
+        self.stage_pill.setText("STOPPING")
         self._feed(message)
 
     def _organize_done(self, archives):
         """Called by the controller when the organize run completes."""
         self.ctx = None
         self.started_at = 0.0
-        self.start_btn.configure(state="normal")
-        self.cancel_btn.configure(state="disabled", text="Stop Run")
-        self.work.grid_remove()
+        self.start_btn.setEnabled(True)
+        self.cancel_btn.setEnabled(False)
+        self.cancel_btn.setText("Stop Run")
+        self.work.hide()
         if self.on_done is not None:
             self.on_done(archives or [])
 
@@ -360,11 +383,12 @@ class OrganizeView(ctk.CTkFrame):
         """
         self._reset_live_state()
         try:
-            self.work.grid_remove()
+            self.work.hide()
         except Exception:
             pass
-        self.start_btn.configure(state="normal")
-        self.cancel_btn.configure(state="disabled", text="Stop Run")
+        self.start_btn.setEnabled(True)
+        self.cancel_btn.setEnabled(False)
+        self.cancel_btn.setText("Stop Run")
         self.refresh()
 
     @staticmethod

@@ -3,7 +3,7 @@ import os
 import shutil
 import tempfile
 import time
-import tkinter.messagebox as messagebox
+from PySide6.QtWidgets import QMessageBox
 from pathlib import Path
 
 from app.events import Event
@@ -736,7 +736,7 @@ class AppController:
                     f"Free up at least {needed_gb - free_gb:.1f} GB on the destination drive, "
                     f"or organize fewer games at once."
                 )
-                self.dispatch(lambda: messagebox.showerror("Not enough disk space", msg, parent=None))
+                self.dispatch(lambda: QMessageBox.critical(None, "Not enough disk space", msg))
                 done([])
                 return None
             groups = {}

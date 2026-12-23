@@ -23,6 +23,31 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-23 20:55 — docs: overhaul AGENTS.md, ARCHITECTURE.md, project_overview.md, README.md for PySide6/Qt state
+- Removed Tkinter/CustomTkinter rules and references; all UI is now PySide6/Qt (`QApplication`, `QMainWindow`, `showMaximized()`, `QTimer`, `QUiLoader`) loaded from `ui/forms/*.ui` via Qt Designer.
+- Bundled runtime: Tcl/Tk ships as part of the Python 3.13 bundle, but the app no longer requires or uses it.
+- Testing: isolated GUI tests (`@pytest.mark.isolated`) deselected by default; run one file at a time with `--run-isolated`; `tests/tk_support.py:sandbox_app` roots `AppConfig` in a temp tree so tests never write real `config/`/`cache/`/`logs/`.
+- Platform: app maximizes via `showMaximized()` (full screen only); no POSIX branch kept.
+
+### 2026-12-23 20:30 — fix: frozen exe no longer opens after PySide6/Qt Designer migration
+- `ui/forms/*.ui`: every runtime-loaded `.ui` form had its `<item>` content placed as direct children of the enclosing widget instead of inside its `<layout>`, so `QUiLoader` raised "Unable to open/read ui device" and the frozen exe crashed on launch; reparented all `<item>` elements into their `<layout>` in `scan_view`, `review_view`, `artwork_view`, `organize_view`, `done_view`, `setup_window`, `batch_extract_window`, and `extract_result_window`.
+- `ui/forms/review_view.ui`: removed an unsupported `stretch` attribute on an `<item>` that `QUiLoader` rejected.
+- `ui/scan_view.py`, `ui/review_view.py`, `ui/done_view.py`, `ui/organize_view.py`, `ui/artwork_view.py`, `ui/batch_extract_window.py`, `ui/setup_window.py`, `ui/extract_result_window.py`: each view called `self.layout().addWidget(self._screen)` without `setLayout()` first, so `self.layout()` returned `None` and the app crashed with `AttributeError: 'NoneType' object has no attribute 'addWidget'`; added `self.setLayout(QVBoxLayout())` before `addWidget()` in all eight views.
+
+### 2026-12-23 — refactor: UI layout overhaul across all .ui forms
+- `ui/forms/review_view.ui`: replaced flat vertical stack with a real master-detail shell (fixed-width game list left, stretchy scrollable detail right); added the seven widgets `review_view.py` looks up but the form lacked (`categoryCombo`, `acceptDetailBtn`, `skipDetailBtn`, `wrongMatchDetailBtn`, `useAllBtn`, `approveAllButton`, `continueButton`) which previously returned `None` from `findChild()` and crashed; detail panels now live inside `detailScroll` so they are found; colours standardised to `ui/palette.py`; `fixedSize` replaced with `minimumHeight` + stretch.
+- `ui/forms/scan_view.ui`: added every widget `scan_view.py` looks up via `findChild()` (library label/browse/stats, mode menu, convert/art/preview checkboxes, scan/artwork buttons, plan label, API key row, timeline placeholder, progress bar, stage/metrics labels, activity feed, current label, run controls, cancel button); body is now a two-panel grid (controls left, telemetry right).
+- `ui/forms/game_list.ui`: removed the duplicate orphaned `scrollAreaWidgetContents`.
+- `ui/forms/done_view.ui`: facts key/value pairs moved inside the facts grid; action bar buttons right-aligned in one row instead of spacer-separated.
+- `ui/forms/organize_view.ui`: removed empty unreferenced placeholder frames; start/cancel buttons in one aligned control row.
+- `ui/forms/setup_window.ui`, `ui/forms/batch_extract_window.ui`, `ui/forms/artwork_view.ui`, `ui/forms/extract_result_window.ui`: colours standardised to `ui/palette.py`; fixed button sizes replaced with `minimumHeight`; empty frames removed.
+- `ui/forms/phase_timeline.ui`, `ui/forms/metadata_panel.ui`, `ui/forms/category_evidence_panel.ui`, `ui/forms/game_card.ui`, `ui/forms/artwork_panel.ui`: colours standardised to `ui/palette.py` (design-time references; the matching Python widgets build programmatically).
+- All forms: background `#0f1117`, panels `#171b24`/`#1e2430`, entries `#11151c`, border `#303949`, accent `#7353f5`, orange `#ffb454`, text `#f4f7fb`, muted `#9aa6b7`.
+
+### 2026-12-23 — feat: Qt Designer .ui forms for all screens
+- `ui/forms/*.ui`: Added Qt Designer form files for every screen (setup_window, scan_view, review_view, organize_view, artwork_view, done_view, batch_extract_window, extract_result_window). Open in `runtime\Scripts\pyside6-designer.exe` for drag-and-drop visual editing; load at runtime with `QUiLoader`. Widget behavior still lives in the matching Python view class under `ui/`.
+- `AGENTS.md`, `ARCHITECTURE.md`: Replaced CustomTkinter widget rules with Qt Widget Rules; documented the `.ui` forms workflow.
+
 ### 2026-12-23 — fix: protocol handler no longer wedges on extract
 - `core/handle_uri.py`, `core/handle_batch_uri.py`, `core/handle_multi_uri.py`: the extract/batch/multi protocol handlers passed `on_finished` to `run_batch_window()` only after it had already called `start()` and launched the job thread. A job that completed before that assignment left `root.quit()` uncalled, so the handler wedged on `root.mainloop()` and the Extract button appeared dead. The callback is now passed in before `start()`, so it fires on every outcome and the handler process exits.
 

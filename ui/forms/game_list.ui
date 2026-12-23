@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <!-- 2026-12-23: Removed the duplicate, orphaned scrollAreaWidgetContents that was declared both
+      inside the QScrollArea and as a standalone unconnected item; only the one owned by the
+      scrollArea remains. Colours standardised to ui/palette.py. -->
+ <class>GameList</class>
+ <widget class="QFrame" name="GameList">
+  <property name="styleSheet">
+   <string notr="true">background-color: #1a1a1a; border: none;</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <property name="leftMargin">
+   <number>0</number>
+   </property>
+   <property name="topMargin">
+   <number>0</number>
+   </property>
+   <property name="rightMargin">
+   <number>0</number>
+   </property>
+   <property name="bottomMargin">
+   <number>0</number>
+   </property>
+   <property name="spacing">
+   <number>0</number>
+   </property>
+  </layout>
+  <item>
+   <widget class="QFrame" name="header">
+    <property name="styleSheet">
+     <string notr="true">background-color: #1a1a1a; border: none;</string>
+    </property>
+    <layout class="QHBoxLayout" name="horizontalLayout">
+     <property name="leftMargin">
+     <number>0</number>
+     </property>
+     <property name="topMargin">
+     <number>0</number>
+     </property>
+     <property name="rightMargin">
+     <number>0</number>
+     </property>
+     <property name="bottomMargin">
+     <number>0</number>
+     </property>
+     <property name="spacing">
+     <number>8</number>
+     </property>
+    </layout>
+   </widget>
+  </item>
+  <item>
+   <widget class="QLabel" name="titleLabel">
+    <property name="text">
+     <string>GAME QUEUE</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #ff8c00; font-weight: bold; font-size: 11px; background-color: #1a1a1a;</string>
+    </property>
+   </widget>
+  </item>
+  <item>
+   <spacer name="horizontalSpacer">
+    <property name="orientation">
+     <enum>Qt::Horizontal</enum>
+    </property>
+    <property name="sizeHint" stdset="0">
+     <size>
+      <width>40</width>
+      <height>20</height>
+     </size>
+    </property>
+   </spacer>
+  </item>
+  <item>
+   <widget class="QLabel" name="count">
+    <property name="text">
+     <string>38 / 38</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #b0b0b0; font-weight: bold; font-size: 11px; background-color: #1a1a1a;</string>
+    </property>
+   </widget>
+  </item>
+  <item>
+   <widget class="QScrollArea" name="scrollArea">
+    <property name="styleSheet">
+     <string notr="true">background-color: #1a1a1a; border: none;</string>
+    </property>
+    <property name="widgetResizable">
+     <bool>true</bool>
+    </property>
+    <property name="frameShape">
+     <enum>QFrame::NoFrame</enum>
+    </property>
+    <widget class="QWidget" name="scrollAreaWidgetContents">
+     <layout class="QVBoxLayout" name="verticalLayout_2">
+      <property name="leftMargin">
+      <number>0</number>
+      </property>
+      <property name="topMargin">
+      <number>0</number>
+      </property>
+      <property name="rightMargin">
+      <number>0</number>
+      </property>
+      <property name="bottomMargin">
+      <number>0</number>
+      </property>
+      <property name="spacing">
+      <number>0</number>
+      </property>
+     </layout>
+    </widget>
+   </widget>
+  </item>
+   <item>
+    <widget class="QLabel" name="emptyPlaceholder">
+    <property name="text">
+     <string>[Game cards render here - one per archive]</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #b0b0b0; font-size: 11px; background-color: #1a1a1a;</string>
+    </property>
+    <property name="alignment">
+     <set>Qt::AlignCenter</set>
+    </property>
+   </widget>
+  </item>
+</widget>
+ <resources/>
+ <connections/>
+</ui>

@@ -68,29 +68,13 @@ These are the non-negotiable rules. Every change to this project must satisfy al
 
 ---
 
-> [!IMPORTANT]
-> **Frozen exe required — MANDATORY.** If you change ANY source code, you MUST rebuild with `python tools\build_frozen.py` before considering the task complete. The user runs ONLY the frozen exe in `dist/steam_game_organizer/`, never from source. Source changes without a rebuilt exe do not reach the user. Source changes without a rebuilt exe do not reach the user.
-
----
-
-> [!IMPORTANT]
-> **Push the full project to GitHub — MANDATORY.** After ANY change (source, docs, tools, changelog), you MUST:
-> 1. **Update ALL affected markdown docs** (`AGENTS.md`, `ARCHITECTURE.md`, `project_overview.md`, `README.md`, `CHANGELOG.md`) BEFORE pushing. Docs that describe behavior must match the code — if behavior changed, docs changed too, in the same commit.
-> 2. **`git add -A`** the entire project — source, docs, changelog, everything. Never push only selected files.
-> 3. **Commit** with a descriptive conventional message.
-> 4. **`git push origin main`** so GitHub always reflects the current state.
-> 
-> Never leave work committed locally only. Never push source changes without updated docs. Never push docs without source changes. The public repository must always match what runs on your machine.
-
----
-
 ## 🛠️ Prerequisites & Setup
 
 ### What you need
 
 | You want to… | What you need | How to get it |
 |--------------|---------------|---------------|
-| **Run the frozen exe** (`dist\steam_game_organizer\steam_game_organizer.exe`) | **Nothing.** Ships with Python 3.13, Tcl/Tk, and 7-Zip bundled inside `runtime/`. | Download latest release from GitHub, or build it yourself. |
+| **Run the frozen exe** (`dist\steam_game_organizer\steam_game_organizer.exe`) | **Nothing.** Ships with Python 3.13 and 7-Zip bundled inside `runtime/`. | Download latest release from GitHub, or build it yourself. |
 | **Run from source** (`runtime\python.exe steam_game_organizer.py`) | Python 3.13 (the bundled runtime works if already built). | [python.org](https://www.python.org/downloads/windows/) — install for all users, check "Add Python to PATH". |
 | **Develop / change code** | Python 3.13 + `ruff` + `PyInstaller`. | See Development toolchain below. |
 | **Build frozen exe / bundle runtime** | Python 3.13 + 7-Zip + PyInstaller. | See [🏗️ Build](#-build--frozen-exe-pipeline) and [📦 Bundled Runtime](#-the-bundled-runtime). |
@@ -101,7 +85,7 @@ These are the non-negotiable rules. Every change to this project must satisfy al
 2. **ruff** — `pip install ruff`
 3. **PyInstaller** — `runtime\python.exe -m pip install pyinstaller` (installed inside the bundled runtime)
 4. **7-Zip** — [7-zip.org](https://www.7-zip.org/download.html). Required for `runtime\7z.exe` and for building the frozen exe. Install to the default location (`C:\Program Files\7-Zip`) so `tools\bundle_runtime.py` can find it automatically.
-5. **customtkinter** — `pip install customtkinter`. Required to import `ui.*` modules (including `ui.theme`, `ui.main_window`, `ui.custom_theme`) and to run tests against system Python. The bundled `runtime\python.exe` already ships it; system Python does not.
+5. **PySide6** — `pip install pyside6` (or PyQt6). Required to import `ui.*` modules (including `ui.theme`, `ui.main_window`, `ui.custom_theme`) and to run tests against system Python. The bundled `runtime\python.exe` already ships it; system Python does not. Qt Designer (`pyside6-designer` or `pyuic6`) is used for visual layout editing — `.ui` files load into Python via `QUiLoader`.
 
 ### Verify your setup
 
@@ -187,9 +171,6 @@ runtime\python.exe tools\log_audit.py --report json
 
 ---
 
-
----
-
 ## 🔄 The Change Workflow
 
 Before modifying any module, read `AGENTS.md`, `ARCHITECTURE.md`, and `project_overview.md` for relevant context. Understand the frozen build, logging, and test hygiene rules first.
@@ -202,10 +183,10 @@ Work through this checklist in order:
 | 2 | **Changelog** | Add a dated entry under `CHANGELOG.md` (newest first). |
 | 3 | **Docs** | Update `AGENTS.md`, `ARCHITECTURE.md`, `project_overview.md`, or `README.md` if behavior changed. |
 | 4 | **Lint** | `ruff check .` — must pass. See [🧹 Lint](#-lint). |
-| 5 | **Tests** | `runtime\python.exe -m pytest tests/ -q -p no:xdist --ignore=tests/test_frozen_build.py --ignore=tests/test_lifecycle.py --ignore=tests/test_artwork_render.py --ignore=tests/test_displayed_data.py --ignore=tests/test_category_evidence_panel_tests.py --ignore=tests/test_review_context_panels.py --ignore=tests/test_render_integrity.py --ignore=tests/test_real_workflow.py --ignore=tests/test_artwork_arriving_as_assets_is_still_artwork.py --ignore=tests/test_ui_geometry.py --ignore=tests/test_worker_updates_reach_the_ui_thread.py --ignore=tests/test_workflow_smoke.py --ignore=tests/test_empty_tags_row_is_suppressed.py --cov=core --cov=services --cov=ui --cov=app --cov=utils` — must report `OK` with no new skips. See [🧪 Testing](#-testing). |
+| 5 | **Tests** | `runtime\python.exe -m pytest tests/ -q -p no:xdist --ignore=tests/test_frozen_build.py --cov=core --cov=services --cov=ui --cov=app --cov=utils` — must report `OK` with no new skips. See [🧪 Testing](#-testing). |
 | 6 | **Quality Gate** | `runtime\python.exe tools\quality_gate.py` — runs ruff, bandit, pip-audit, vulture, mypy, pytest, and OCR tests. |
 | 7 | **Build** | `python tools\build_frozen.py` — verify `dist/steam_game_organizer/runtime/7z.exe` exists. See [🏗️ Build](#-build--frozen-exe-pipeline). |
-| 7 | **Commit + push** | `git add -A` the changed source, docs, and changelog; commit with a descriptive conventional message; push to GitHub. **Update all affected markdown docs BEFORE pushing.** See [🔀 Git / GitHub Workflow](#-git--github-workflow). |
+| 8 | **Commit + push** | `git add -A` the changed source, docs, and changelog; commit with a descriptive conventional message; push to GitHub. **Update all affected markdown docs BEFORE pushing.** See [🔀 Git / GitHub Workflow](#-git--github-workflow). |
 
 ---
 
@@ -222,7 +203,6 @@ python tools\build_frozen.py
 
 `tools\build_frozen.py` runs PyInstaller on `steam_game_organizer.spec`, then moves `core/`, `services/`, `ui/`, `utils/`, `app/`, `debug/`, `tools/`, `assets/`, `runtime/` out of `_internal/` into the bundle root — because `steam_game_organizer.py` resolves its project root as `Path(__file__).resolve().parent` and walks it for those siblings. Leaving them in `_internal/` puts `runtime/7z.exe` one folder out of reach and every extraction reports no archiver.
 
-<!-- 2026-12-11: The post-build backup gate now shares the quality gate's pytest selection, preventing excluded GUI tests from making a valid exe look failed. -->
 - Before wiping the old bundle it backs up `config/`, `cache/`, `logs/` into a temp dir and restores them after, so user settings, artwork cache, and logs survive a rebuild. If there was no previous bundle it seeds `config/settings.json` from the source tree.
 - It retries `rmtree` up to 5 times because Windows Defender or an indexer can hold a DLL open long enough to fail the first pass, and clears read-only attributes on locked files. It verifies `runtime/7z.exe` exists in the bundle before reporting success.
 - After validating the bundle, it runs the same pytest command and Tcl/Tk environment as the quality gate before creating an automatic backup. Test output is visible; a failed or timed-out backup check warns but does not invalidate the already-built exe.
@@ -232,10 +212,12 @@ python tools\build_frozen.py
 
 ## 📦 The Bundled Runtime
 
-`runtime/` at the project root is a **vendored product, not this project's code**: `tools\bundle_runtime.py` copies Python 3.13 (with Tcl/Tk) and a 7-Zip into it from the machine's own installs. The same tree ships inside the frozen bundle as `dist/steam_game_organizer/runtime/`.
+`runtime/` at the project root is a **vendored product, not this project's code**: `tools\bundle_runtime.py` copies Python 3.13 and 7-Zip into it from the machine's own installs. The same tree ships inside the frozen bundle as `dist/steam_game_organizer/runtime/`.
 
 > [!TIP]
 > **It must ship.** Nothing a user's PC needs is installed, so a `.gitignore` entry or a build step that drops `runtime/` breaks every copied folder. `.gitignore` deliberately has no entry for it.
+
+The application itself no longer depends on Tcl/Tk — all UI is PySide6/Qt — but Tcl/Tk ships as part of the Python 3.13 bundle because `runtime/` is a copy of the machine's Python install.
 
 | Item | Requirement |
 |------|-------------|
@@ -255,9 +237,9 @@ Each launch writes its own timestamped log file under `logs/` (`organizer-<YYYYM
 
 ## 🪟 Platform
 
-**Full screen only.** The app maximizes itself on start (`MainWindow._maximize()` uses `state('zoomed')`), and the user runs it full screen.
+**Full screen only.** The app maximizes itself on start (`MainWindow._maximize()` uses `showMaximized()`), and the user runs it full screen.
 
-The geometry tests intentionally run at fixed non-fullscreen sizes (`1280x800`, `1100x680`) — that is how they verify the app works at `minsize()`, which is reachable. They unzoom the window first (`root.state('normal')`) because on Windows the zoomed state sticks and `geometry()` is otherwise ignored. **Do not remove those fixed sizes from the geometry tests; they are the point.** The "full screen only" rule is about production behavior, not about the geometry tests.
+The geometry tests intentionally run at fixed non-fullscreen sizes (`1280x800`, `1100x680`) — that is how they verify the app works at `minsize()`, which is reachable. They unzoom the window first because on Windows the maximized state sticks and `geometry()` is otherwise ignored. **Do not remove those fixed sizes from the geometry tests; they are the point.** The "full screen only" rule is about production behavior, not about the geometry tests.
 
 There is no second environment to keep green. Anything that branches on platform should now raise or return a refusal rather than keep a second implementation.
 
@@ -268,18 +250,13 @@ There is no second environment to keep green. Anything that branches on platform
 ### Test result
 
 > [!IMPORTANT]
-> **Expected:** `OK` with no skips. PyInstaller is installed in the bundled runtime (`runtime\Lib\site-packages`) so the frozen-build layout check runs. A skip that is *not* expected is a bug: find the dependency it cannot satisfy and make it report the condition deterministically, or fail with a message naming the cause. A missing tkinter is a broken install and `tests/test_ui_geometry.py` raises rather than skips.
+> **Expected:** `OK` with no skips. PyInstaller is installed in the bundled runtime (`runtime\Lib\site-packages`) so the frozen-build layout check runs. A skip that is *not* expected is a bug: find the dependency it cannot satisfy and make it report the condition deterministically, or fail with a message naming the cause. A missing PySide6 is a broken install and `tests/test_ui_geometry.py` raises rather than skips.
 
 ### Test hygiene
 
 #### A test must be able to fail
 
 A safety net that is collected but not executed is worse than none, because it is reported as present. When adding a check, confirm it actually ran — `Ran 0 tests` in a module you just wrote is a bug. Every regression is proved by reverting its fix and watching the test fail, then restoring and watching it pass. Record the failure count, not just that it failed.
-
-Two traps this project has hit:
-
-- **A colour option that the widget never paints.** Tk leaves every widget carrying `SystemButtonFace` for `highlightbackground` and `SystemDisabledText` for `disabledforeground`. Read `highlightthickness` before flagging a highlight, and skip state colours on a widget class that has no such state.
-- **A check that reads the wrong thing.** Asserting on a widget's text when the value lives in a tag will never see it. `tag_names()` is where a Tk colour lives.
 
 Assert on the parsed code (`ast`), not the file text: comments are not in the AST, which is the point.
 
@@ -299,15 +276,14 @@ A fake `7z` written as a shebang script with no extension is invisible to `shuti
 
 #### Isolated GUI tests
 
-Some GUI tests must never run in the same process as other tests. On Windows, creating and destroying multiple `tk.Tk()` roots in one process corrupts the Tcl interpreter ("couldn't read init.tcl" or "invalid command name `tcl_findLibrary`"). These tests are marked `@pytest.mark.isolated` and are **deselected by default**:
+Some GUI tests must never run in the same process as other tests. On Windows, creating and destroying window roots in one process corrupts the toolkit interpreter. These tests are marked `@pytest.mark.isolated` and are **deselected by default**:
 
-- `tests/test_ui_geometry.py` — window geometry and layout measurements (references CustomTkinter view attributes lost during migration)
-- `tests/test_real_workflow.py` / `tests/test_workflow_smoke.py` — full workflow through real Tk and MainWindow
-- `tests/test_api_regressions.py` — API-key status behavior using a fresh Tk root for each test
-- `tests/test_open_folder_is_not_linux_only.py` — button-wiring checks that each create a fresh Tk root
-- `tests/test_the_populated_review_screen_tests.py` — populated review-panel behavior with a fresh Tk root per test
-<!-- The image-backed render check needs a clean Tcl image context and runs separately. -->
-- `tests/test_render_integrity.py::RenderIntegrityTests::test_local_artwork_loads_without_pillow_or_ffmpeg` — image-backed CTk label rendering with a fresh Tcl image context
+- `tests/test_ui_geometry.py` — window geometry and layout measurements
+- `tests/test_real_workflow.py` / `tests/test_workflow_smoke.py` — full workflow through real MainWindow
+- `tests/test_api_regressions.py` — API-key status behavior using a fresh root for each test
+- `tests/test_open_folder_is_not_linux_only.py` — button-wiring checks that each create a fresh root
+- `tests/test_the_populated_review_screen_tests.py` — populated review-panel behavior with a fresh root per test
+- `tests/test_render_integrity.py::RenderIntegrityTests::test_local_artwork_loads_without_pillow_or_ffmpeg` — image-backed label rendering
 
 Run them **one file at a time**, never as a batch:
 
@@ -317,9 +293,6 @@ runtime\python.exe -m pytest tests/test_ui_geometry.py -v
 
 # To actually run isolated tests, use --run-isolated (then run each file alone):
 runtime\python.exe -m pytest tests/test_ui_geometry.py --run-isolated -v
-
-# The image-backed label check uses its own interpreter-level image state:
-runtime\python.exe -m pytest tests/test_render_integrity.py::RenderIntegrityTests::test_local_artwork_loads_without_pillow_or_ffmpeg --run-isolated -v
 ```
 
 Never run two isolated test files in the same `pytest` invocation.
@@ -349,8 +322,7 @@ runtime\python.exe tools\layout_audit.py                     # clipping, off-win
 runtime\python.exe tools\capture_screens.py                  # one PNG per app screen into docs/screenshots/
 ```
 
-<!-- 2026-12-11: The capture tool now maximizes every Tk top-level before grabbing it; --size is only the catalog viewport. -->
-`tools\capture_screens.py` is the exception to the delete rule: its output is the README's screen gallery, so those PNGs are kept under `docs/screenshots/` and committed. It builds the real windows over a temp library (under `temp/`, never `%TEMP%`), maximizes every Tk window (main screen and dialogs), never writes the developer's `config/`, `cache/` or `logs/`, and refuses to save a flat/blank capture. It needs an interactive desktop because `ImageGrab` reads composited pixels. The catalog page is HTML, so that one screenshot is rendered by headless Microsoft Edge (`--screenshot`), which every Windows 10/11 machine already has; `--size` controls only this browser viewport. Re-run it whenever a screen changes; a stale gallery is the same defect as a stale screenshot, only published.
+`tools\capture_screens.py` is the exception to the delete rule: its output is the README's screen gallery, so those PNGs are kept under `docs/screenshots/` and committed. It builds the real windows over a temp library (under `temp/`, never `%TEMP%`), maximizes every `QMainWindow`/`QDialog` (main screen and dialogs), never writes the developer's `config/`, `cache/` or `logs/`, and refuses to save a flat/blank capture. It needs an interactive desktop because `ImageGrab` reads composited pixels. The catalog page is HTML, so that one screenshot is rendered by headless Microsoft Edge (`--screenshot`), which every Windows 10/11 machine already has; `--size` controls only this browser viewport. Re-run it whenever a screen changes; a stale gallery is the same defect as a stale screenshot, only published.
 
 Run both at every window size the app permits — the minimum included, because `minsize()` makes small sizes reachable. `tests/test_contrast.py` reports WCAG contrast ratios for every colour pair the app paints; run it after any theme change.
 
@@ -379,11 +351,9 @@ This project lives on GitHub at `https://github.com/smd3235/steam-game-organizer
 > [!IMPORTANT]
 > **Update GitHub on every change.** After any file is changed, committed locally, and verified, push to GitHub so the public repository always reflects the current state. Never leave work committed locally only.
 
----
-
 > [!IMPORTANT]
 > **Push the full project — never selected files.** Before you push:
-> 1. **Update ALL affected markdown docs** (`AGENTS.md`, `ARCHITECTURE.md`, `project_overview.md`, `README.md`, `CHANGELOG.md`) **BEFORE pushing**. If behavior changed, docs changed too — in the same commit.
+> 1. **Update ALL affected markdown docs** (`AGENTS.md`, `ARCHITECTURE.md`, `project_overview.md`, `README.md`) **BEFORE pushing**. If behavior changed, docs changed too — in the same commit.
 > 2. **`git add -A`** the entire project — source, docs, changelog, everything. Never push only selected files.
 > 3. **Commit** with a descriptive conventional message.
 > 4. **`git push origin main`** so GitHub always reflects the current state.
@@ -434,59 +404,12 @@ Before considering any task complete, verify every rule in [**Rules at a Glance*
 - [ ] `CHANGELOG.md` has a new dated entry under `CHANGELOG.md` (newest first).
 - [ ] `AGENTS.md`, `ARCHITECTURE.md`, `project_overview.md`, or `README.md` updated if behavior, architecture, commands, test counts, or frozen build layout changed.
 - [ ] `ruff check .` passes.
-- [ ] `runtime\python.exe -m pytest tests/ -q -p no:xdist` reports `OK` with no new skips (PyInstaller is installed in the bundled runtime so the frozen-build test runs).
+- [ ] `runtime\python.exe -m pytest tests/ -q -p no:xdist --ignore=tests/test_frozen_build.py` reports `OK` with no new skips (PyInstaller is installed in the bundled runtime so the frozen-build test runs).
 - [ ] If any source code changed, rebuilt the exe with `python tools\build_frozen.py`.
 - [ ] No `*.png` screenshots left in repo root; no writes to real `config/`, `cache/`, or `logs/` (use `tests/tk_support.py:sandbox_app` in tests).
 - [ ] Committed and pushed to GitHub so the public repository reflects the change.
 
 **Quick verification after any change:** `ruff check .` passes, `runtime\python.exe -m pytest tests/ -q -p no:xdist --ignore=tests/test_frozen_build.py` reports `OK` with no new skips (PyInstaller is installed in the bundled runtime so the frozen-build test runs), each doc still describes what the code actually does, and `CHANGELOG.md` has a new dated entry for the change.
-
----
-
-## 📝 Operational notes
-
-These are details that trip up new contributors. Read them before your first change.
-
-### Tkinter tests excluded from the quality gate
-
-Several GUI tests (`test_lifecycle.py`, `test_artwork_render.py`, `test_displayed_data.py`, `test_category_evidence_panel_tests.py`, `test_review_context_panels.py`, `test_render_integrity.py`, `test_real_workflow.py`, `test_artwork_arriving_as_assets_is_still_artwork.py`, `test_ui_geometry.py`, `test_worker_updates_reach_the_ui_thread.py`) are **intentionally excluded** from the quality gate's pytest step (`--ignore=...` in `tools\quality_gate.py` and the CI workflow).
-
-**Reason:** On Windows, creating and destroying `tk.Tk()` windows repeatedly in the same process corrupts the Tcl interpreter ("couldn't read init.tcl"). These tests pass when run individually but crash when run together in the suite. Do **not** remove them from the ignore list — instead, run them individually if you need to verify them:
-
-```powershell
-runtime\python.exe -m pytest tests/test_lifecycle.py -v
-```
-
-### Pre-commit hooks
-
-`.pre-commit-config.yaml` is configured with hooks for **ruff**, **mypy**, **bandit**, **pytest**, and **OCR tests**. Install them once:
-
-```powershell
-runtime\Scripts\pre-commit install
-```
-
-After that, every `git commit` runs the hooks automatically. If a hook fails, the commit is rejected.
-
-### OCR testing
-
-`tools\ocr_test.py` captures every application screen via `capture_screens.py`, runs Tesseract OCR with multiple PSM modes on each image, and verifies expected UI text is present. It also detects Python error dialogs / traceback windows via `pywinauto` UI Automation and analyzes UI layout via `OpenCV`. It's part of the quality gate — if OCR finds missing button text or a Python error window, the gate fails.
-
-### Comment examples
-
-**Good** (explains *why*, not *what*):
-
-```python
-# 2026-11-20: Removed '.*$' from RELEASE_TAG — it ate everything after the tag name,
-# so 'tenoke-ball.x.pit.risen.ballbylon' lost its game title and returned empty.
-value = RELEASE_TAG.sub("", value)
-```
-
-**Bad** (just restates the code):
-
-```python
-# Add 1 to i
-i = i + 1
-```
 
 ---
 
@@ -503,7 +426,7 @@ i = i + 1
 
 Adding a screen means four things:
 
-1. **Create the view class** in `ui/` (e.g., `ui/my_view.py`), subclassing `CTkFrame`.
+1. **Create the view class** in `ui/` (e.g., `ui/my_view.py`), subclassing `QWidget` (or `QMainWindow` for top-level windows).
 2. **Register it in `app/application.py`** — add it to the screen registry and wire its navigation button.
 3. **Wire navigation** in `ui/main_window.py` — add a tab/button that switches to the new screen.
 4. **Add OCR expectations** in `tools/ocr_test.py` (`SCREEN_EXPECTATIONS`) so the screen's header text is verified in CI.
@@ -512,30 +435,69 @@ Before adding a new screen, check whether an existing screen can absorb the feat
 
 ---
 
-## 🎨 CustomTkinter Widget Rules
+## 🎨 Qt Widget Rules
 
-All UI widgets must use CustomTkinter (`customtkinter` / `CTk*`) instead of tkinter/ttk widgets. CustomTkinter does not accept geometry-manager arguments (`padx`, `pady`, `ipadx`, `ipady`) in widget constructors — set padding through `pack/grid/place` options instead.
+All UI widgets must use PySide6 (`PySide6.QtWidgets`) instead of CustomTkinter. Qt widgets are laid out with `QGridLayout`, `QVBoxLayout`, `QHBoxLayout`, and `QFormLayout` — padding and spacing are set on the layout, not on individual widgets. Visual layout is designed in Qt Designer (`pyside6-designer`) and saved as `.ui` files, loaded at runtime via `QUiLoader`.
 
-| tkinter/ttk widget | CustomTkinter replacement | Notes |
+| tkinter/ttk widget | PySide6 replacement | Notes |
 |---|---|---|
-| `tk.Frame` | `CTkFrame` | Uses `fg_color` instead of `bg` |
-| `tk.Label` | `CTkLabel` | Uses `text_color` instead of `fg` |
-| `tk.Button` | `CTkButton` | Uses `fg_color`, `text_color`, `hover_color` |
-| `tk.Entry` | `CTkEntry` | Uses `fg_color`, `text_color`, `border_color` |
-| `tk.Text` | `CTkTextbox` | Use `.get("1.0", "end-1c")` for text; no `.widget` attribute |
-| `tk.Canvas` | `CTkCanvas` | From `ui.custom_theme` |
-| `ttk.Scrollbar` | `CTkScrollbar` | Uses `orientation=` instead of `orient=` |
-| `ttk.Treeview` | (keep) | No CustomTkinter equivalent yet |
-| `tk.StringVar` | (keep) | Works with CTk widgets |
-| `tk.Toplevel` | `CTkToplevel` | For dialog windows |
+| `tk.Frame` / `CTkFrame` | `QWidget` / `QFrame` | Uses `setStyleSheet()` for colors instead of `fg_color` |
+| `tk.Label` / `CTkLabel` | `QLabel` | Uses `setStyleSheet("color: ...")` instead of `text_color` |
+| `tk.Button` / `CTkButton` | `QPushButton` | Uses `setStyleSheet()` for hover/pressed states |
+| `tk.Entry` / `CTkEntry` | `QLineEdit` | Uses `setStyleSheet()` for border/focus colors |
+| `tk.Text` / `CTkTextbox` | `QTextEdit` / `QPlainTextEdit` | Use `.toPlainText()` for text |
+| `tk.Canvas` / `CTkCanvas` | `QGraphicsView` / `QWidget` | Custom painting via `paintEvent` |
+| `ttk.Scrollbar` / `CTkScrollbar` | `QScrollBar` | Built into `QScrollArea` |
+| `ttk.Treeview` | `QTreeWidget` / `QTableWidget` | Native Qt equivalent |
+| `tk.StringVar` | `QVariant` / Python properties | Bound via signals/slots |
+| `tk.Toplevel` / `CTkToplevel` | `QDialog` / `QMainWindow` | For dialog windows |
 
-**`cget()` restrictions:** CTk widgets do not support `cget("bg")`, `cget("fg")`, `cget("background")`, or `cget("foreground")`. Use `cget("fg_color")` and `cget("text_color")` instead. `configure(fg=...)` is invalid — use `configure(text_color=...)`.
+**`cget()` replacements:** PySide6 widgets do not have `cget()`. Query properties via `widget.property("name")` or `widget.styleSheet()`.
 
-**`winfo_children()` recursion:** When recursing through widget children, skip CustomTkinter widgets (`type(widget).__module__.startswith("customtkinter")`) when calling tkinter-only `cget()` options.
+**Layout recursion:** When recursing through widget children, use `widget.children()` or `widget.findChildren()` — Qt widgets are always `QObject` subclasses.
 
-**Image handling:** `CTkImage` has no `.width()` method — use `._size[0]` / `._size[1]` instead.
+**Image handling:** `QPixmap` / `QImage` — use `.width()` / `.height()` directly (no `._size` attribute).
 
-**`pin_bottom()` helper:** `ui/theme.py:pin_bottom()` accepts `tk.Text`, `tk.Entry`, `ctk.CTkTextbox`, and `ctk.CTkEntry` — call `.see("end")` for text-like widgets, `.yview_moveto(1.0)` for canvases.
+**`pin_bottom()` helper:** `ui/theme.py:pin_bottom()` accepts `QTextEdit`, `QLineEdit`, and `QPlainTextEdit` — call `.moveCursor(QTextCursor.End)` for text-like widgets.
+
+**Image handling:** `QPixmap` / `QImage` — use `.width()` / `.height()` directly (no `._size` attribute).
+
+**`pin_bottom()` helper:** `ui/theme.py:pin_bottom()` accepts `QTextEdit`, `QLineEdit`, and `QPlainTextEdit` — call `.moveCursor(QTextCursor.End)` for text-like widgets.
+
+---
+
+## 🎨 Qt Designer `.ui` Forms
+
+Visual layout editing is done with **Qt Designer** (`runtime\Scripts\pyside6-designer.exe`), installed with PySide6. Forms live under `ui/forms/` as `.ui` XML files and are loaded at runtime with `QUiLoader`:
+
+```python
+from PySide6.QtUiTools import QUiLoader
+from PySide6.QtCore import QFile
+
+loader = QUiLoader()
+file = QFile("ui/forms/scan_view.ui")
+file.open(QFile.ReadOnly)
+widget = loader.load(file, None)
+file.close()
+```
+
+Workflow:
+1. Open `runtime\Scripts\pyside6-designer.exe`.
+2. Open a `.ui` file from `ui/forms/`.
+3. Drag/drop widgets, edit colors via `styleSheet`, adjust layouts, save.
+4. The Python view class loads the `.ui` and connects signals (`btn.clicked.connect(...)`) in code.
+
+Existing `.ui` forms:
+- `setup_window.ui` — Setup wizard
+- `scan_view.ui` — Scan / command center
+- `review_view.ui` — Review screen
+- `organize_view.ui` — Organize screen
+- `artwork_view.ui` — Artwork review
+- `done_view.ui` — Done summary
+- `batch_extract_window.ui` — Batch extract
+- `extract_result_window.ui` — Single extract progress/result
+
+A `.ui` file is the visual source of truth for layout; widget behavior (callbacks, data binding, progress updates) still lives in the matching Python view class under `ui/`.
 
 ---
 
@@ -570,5 +532,3 @@ When you're ready to cut a release:
 4. **Start a fresh `## Unreleased` section** in `CHANGELOG.md` for new changes.
 
 Note: version numbers (`9.33` etc.) have been removed from the codebase; releases are identified by date tag only.
-
----

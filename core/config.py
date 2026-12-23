@@ -220,17 +220,17 @@ class AppConfig:
 
     @property
     def ui_layout(self) -> dict:
-        """Saved widget positions from design mode, keyed by screen then widget name.
+        """Saved widget positions, keyed by screen then widget name.
 
         Each value is {"x": int, "y": int, "w": int, "h": int} in place() coordinates.
-        Populated on exit and applied only when entering design mode, never on normal launch.
+        Populated when the layout is saved and applied on load.
         """
         return self.settings.get("ui_layout", {})
 
     @ui_layout.setter
     def ui_layout(self, value: dict):
-        # 2026-12-16: Keep layout assignment single-write; save_layout() owns the
-        # config save so design-mode edits do not write settings twice.
+        # Keep layout assignment single-write; save_layout() owns the
+        # config save so layout edits do not write settings twice.
         self.settings["ui_layout"] = value
 
     @property

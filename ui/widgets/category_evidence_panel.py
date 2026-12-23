@@ -6,29 +6,52 @@ decision replaces `category` while `suggested_category` keeps the freshly comput
 and the whole point of the panel is that a person can see the two disagree. Labelling
 the winner "(suggested: <the same name>)" made the disagreement invisible, which is the
 one thing this panel exists to prevent.
+
+2026-12-23: Migrated from CustomTkinter to PySide6. CTkFrame/CTkLabel replaced with
+QFrame/QLabel; pack() replaced with QVBoxLayout; winfo_children()/destroy() replaced
+with findChildren()/deleteLater().
 """
 
 from __future__ import annotations
 
-import customtkinter as ctk
-from ui.theme import ACCENT_HI, MUTED, ORANGE, PANEL, TEXT, CTkFrame, CTkLabel
+from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
+from PySide6.QtCore import Qt
+from ui.theme import ACCENT_HI, MUTED, ORANGE, PANEL, TEXT, QFrame as _QFrame, QLabel as _QLabel  # noqa: F401
 from core.constants import CategoryEvidence
 
 
-class CategoryEvidencePanel(ctk.CTkFrame):
+class CategoryEvidencePanel(QFrame):
     def __init__(self, parent, **kw):
-        super().__init__(parent, fg_color=PANEL, **kw)
-        self.heading = CTkLabel(self, text="WHY THIS CATEGORY", fg_color=PANEL, text_color=ACCENT_HI, font=("TkDefaultFont", 11, "bold"), anchor="w")
-        self.heading.pack(anchor="w", padx=14, pady=(10, 4))
-        self.body = CTkFrame(self, fg_color=PANEL)
-        self.body.pack(fill="x", padx=14, pady=(0, 6))
+        super().__init__(parent)
+        self.setStyleSheet(f"background-color: {PANEL}; border: none;")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self._layout = layout
+
+        self.heading = QLabel("WHY THIS CATEGORY", self)
+        self.heading.setStyleSheet(f"color: {ACCENT_HI}; font-weight: bold; font-size: 11px; background-color: {PANEL};")
+        self.heading.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        self._layout.addWidget(self.heading)
+
+        self.body = QFrame(self)
+        self.body.setStyleSheet(f"background-color: {PANEL}; border: none;")
+        body_layout = QVBoxLayout(self.body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(0)
+        self._body_layout = body_layout
+        self._layout.addWidget(self.body)
 
     def _line(self, text, fg=TEXT, bold=False, pady=0):
-        CTkLabel(self.body, text=text, fg_color=PANEL, text_color=fg, font=("TkDefaultFont", 11, "bold" if bold else "normal"), justify="left", anchor="w").pack(fill="x", pady=pady)
+        label = QLabel(text, self.body)
+        label.setStyleSheet(f"color: {fg}; font-weight: {'bold' if bold else 'normal'}; font-size: 11px; background-color: {PANEL};")
+        label.setWordWrap(True)
+        label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        self._body_layout.addWidget(label)
 
     def show(self, decision, genres=()):
-        for w in self.body.winfo_children():
-            w.destroy()
+        for w in [c for c in self.body.children() if isinstance(c, QLabel)]:
+            w.deleteLater()
         evidence = getattr(decision, "evidence", None)
         remembered = getattr(decision, "category", "") or ""
         suggested = getattr(decision, "suggested_category", "") or ""
@@ -37,12 +60,12 @@ class CategoryEvidencePanel(ctk.CTkFrame):
             return
         self._line(f"{suggested or evidence.chosen}  ·  {self._reason(evidence, genres)}", bold=True)
         if suggested and remembered and remembered != suggested:
-            self._line(f"Remembered as {remembered} instead. The suggestion is recomputed from this game, and the remembered value is what an earlier decision stored.", fg=ORANGE, pady=(2, 0))
+            self._line(f"Remembered as {remembered} instead. The suggestion is recomputed from this game, and the remembered value is what an earlier decision stored.", fg=ORANGE, pady=0)
         if evidence.runners_up:
             tied = {name for name, points in evidence.runners_up if points == evidence.score}
-            self._line("Also considered: " + ", ".join(f"{name} (tied)" if name in tied else name for name, _ in evidence.runners_up), fg=MUTED, pady=(2, 0))
+            self._line("Also considered: " + ", ".join(f"{name} (tied)" if name in tied else name for name, _ in evidence.runners_up), fg=MUTED)
         if not evidence.considered:
-            self._line("No other category scored at all.", fg=MUTED, pady=(2, 0))
+            self._line("No other category scored at all.", fg=MUTED)
 
     @staticmethod
     def _reason(evidence, genres):

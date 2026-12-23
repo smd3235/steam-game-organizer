@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <!-- 2026-12-23: Consistency pass. Colours standardised to ui/palette.py (#171b24 PANEL, #ffb454 ORANGE,
+      #9aa6b7 MUTED, #f4f7fb TEXT) replacing #2d2d2d/#ff8c00/#b0b0b0/#ffffff so this design-time
+      reference matches the palette. Note: category_evidence_panel.py builds its UI programmatically,
+      so this .ui is a design reference, not rendered at runtime. -->
+ <class>CategoryEvidencePanel</class>
+ <widget class="QFrame" name="CategoryEvidencePanel">
+  <property name="styleSheet">
+   <string notr="true">background-color: #171b24; border: none;</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <widget class="QLabel" name="heading">
+     <property name="text">
+      <string>WHY THIS CATEGORY</string>
+     </property>
+     <property name="styleSheet">
+      <string notr="true">color: #ffb454; font-weight: bold; font-size: 11px; background-color: #171b24;</string>
+     </property>
+     <property name="alignment">
+      <set>Qt::AlignLeft|Qt::AlignTop</set>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="body">
+     <property name="styleSheet">
+      <string notr="true">background-color: #171b24; border: none;</string>
+     </property>
+     <layout class="QVBoxLayout" name="verticalLayout_2">
+      <item>
+       <widget class="QLabel" name="line1">
+        <property name="text">
+         <string>RPG · matched "RPG" in the description</string>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">color: #f4f7fb; font-weight: bold; font-size: 11px; background-color: #171b24;</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="alignment">
+         <set>Qt::AlignLeft|Qt::AlignTop</set>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="line2">
+        <property name="text">
+         <string>Also considered: Action</string>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #171b24;</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="alignment">
+         <set>Qt::AlignLeft|Qt::AlignTop</set>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

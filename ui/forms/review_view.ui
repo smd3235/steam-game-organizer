@@ -1,0 +1,524 @@
+<?xml version="1.0" ?><ui version="4.0">
+ <!-- 2026-12-23: Layout overhaul. Real master-detail shell: header meta row, search/controls bar, then
+      a body split into a fixed-width game list (left) and a stretchy scrollable detail pane (right).
+      All widgets are now nested inside their containers: searchFrame holds searchLabel/searchEntry;
+      body holds listContainer + detailScroll; detailScroll contents hold the three detail panel
+      placeholders + subtitle + statusBadge; edit holds titleLabel2/titleEntry/categoryCombo/researchBtn;
+      actionBar holds the six action buttons. The seven widgets review_view.py looks up via findChild()
+      but the old .ui lacked (categoryCombo, acceptDetailBtn, skipDetailBtn, wrongMatchDetailBtn,
+      useAllBtn, approveAllButton, continueButton) are present. Colours standardised to ui/palette.py;
+      fixedSize replaced with minimumHeight + stretch so the screen responds to window size. -->
+ <class>ReviewView</class>
+ <widget class="QFrame" name="ReviewView">
+  <property name="minimumSize">
+   <size>
+    <width>1400</width>
+    <height>900</height>
+   </size>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">background-color: #0f1117; border: none;</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <property name="leftMargin">
+    <number>16</number>
+   </property>
+   <property name="topMargin">
+    <number>16</number>
+   </property>
+   <property name="rightMargin">
+    <number>16</number>
+   </property>
+   <property name="bottomMargin">
+    <number>16</number>
+   </property>
+   <property name="spacing">
+    <number>12</number>
+   </property>
+  <item>
+   <widget class="QFrame" name="head">
+    <property name="styleSheet">
+     <string notr="true">background-color: #0f1117; border: none;</string>
+    </property>
+    <layout class="QHBoxLayout" name="horizontalLayout">
+     <property name="leftMargin">
+     <number>0</number>
+     </property>
+     <property name="topMargin">
+     <number>0</number>
+     </property>
+     <property name="rightMargin">
+     <number>0</number>
+     </property>
+     <property name="bottomMargin">
+     <number>0</number>
+     </property>
+     <property name="spacing">
+     <number>8</number>
+     </property>
+    </layout>
+   </widget>
+  </item><item>
+   <widget class="QLabel" name="titleLabel">
+    <property name="text">
+     <string>GAME REVIEW</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #ffb454; font-weight: bold; font-size: 11px; letter-spacing: 1px; background-color: #0f1117;</string>
+    </property>
+   </widget>
+  </item><item>
+   <widget class="QLabel" name="progress">
+    <property name="text">
+     <string>Verification idle</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 12px; background-color: #0f1117;</string>
+    </property>
+   </widget>
+  </item><item>
+   <widget class="QLabel" name="summary">
+    <property name="text">
+     <string/>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #f4f7fb; font-weight: bold; font-size: 12px; background-color: #0f1117;</string>
+    </property>
+   </widget>
+  </item><item>
+   <widget class="QFrame" name="searchFrame">
+    <property name="styleSheet">
+     <string notr="true">background-color: #1e2430; border: 1px solid #303949; border-radius: 8px;</string>
+    </property>
+    <layout class="QHBoxLayout" name="horizontalLayout_3">
+     <property name="leftMargin">
+     <number>12</number>
+     </property>
+     <property name="topMargin">
+     <number>8</number>
+     </property>
+     <property name="rightMargin">
+     <number>12</number>
+     </property>
+     <property name="bottomMargin">
+     <number>8</number>
+     </property>
+     <property name="spacing">
+     <number>10</number>
+     </property>
+    <item>
+     <widget class="QLabel" name="searchLabel">
+      <property name="text">
+       <string>SEARCH</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 11px; background-color: #1e2430;</string>
+      </property>
+     </widget>
+    </item><item>
+     <widget class="QLineEdit" name="searchEntry">
+      <property name="styleSheet">
+       <string notr="true">background-color: #11151c; color: #f4f7fb; border: 1px solid #303949; border-radius: 6px; padding: 6px 10px; font-size: 12px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>220</width>
+        <height>38</height>
+       </size>
+      </property>
+     </widget>
+    </item><item>
+     <spacer name="horizontalSpacer">
+      <property name="orientation">
+       <enum>Qt::Horizontal</enum>
+      </property>
+      <property name="sizeHint" stdset="0">
+       <size>
+        <width>40</width>
+        <height>20</height>
+       </size>
+      </property>
+     </spacer>
+    </item></layout>
+    
+    
+    
+   </widget>
+  </item><item>
+   <widget class="QFrame" name="body">
+    <property name="styleSheet">
+     <string notr="true">background-color: #0f1117; border: none;</string>
+    </property>
+    <layout class="QHBoxLayout" name="horizontalLayout_4">
+     <property name="leftMargin">
+     <number>0</number>
+     </property>
+     <property name="topMargin">
+     <number>0</number>
+     </property>
+     <property name="rightMargin">
+     <number>0</number>
+     </property>
+     <property name="bottomMargin">
+     <number>0</number>
+     </property>
+     <property name="spacing">
+     <number>16</number>
+     </property>
+    <item>
+     <widget class="QFrame" name="listContainer">
+      <property name="styleSheet">
+       <string notr="true">background-color: #1e2430; border: 1px solid #303949; border-radius: 8px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>340</width>
+        <height>0</height>
+       </size>
+      </property>
+      <layout class="QVBoxLayout" name="verticalLayout_2">
+       <property name="leftMargin">
+       <number>10</number>
+       </property>
+       <property name="topMargin">
+       <number>10</number>
+       </property>
+       <property name="rightMargin">
+       <number>10</number>
+       </property>
+       <property name="bottomMargin">
+       <number>10</number>
+       </property>
+       <property name="spacing">
+       <number>0</number>
+       </property>
+      <item>
+       <widget class="QFrame" name="gameListPlaceholder">
+        <property name="styleSheet">
+         <string notr="true">background-color: #0f1117; border: none;</string>
+        </property>
+       </widget>
+      </item></layout>
+      
+     </widget>
+    </item><item>
+     <widget class="QScrollArea" name="detailScroll">
+      <property name="styleSheet">
+       <string notr="true">background-color: #0f1117; border: none;</string>
+      </property>
+      <property name="widgetResizable">
+       <bool>true</bool>
+      </property>
+      <property name="frameShape">
+       <enum>QFrame::NoFrame</enum>
+      </property>
+      <widget class="QWidget" name="scrollAreaWidgetContents">
+       <layout class="QVBoxLayout" name="verticalLayout_4">
+        <property name="leftMargin">
+        <number>0</number>
+        </property>
+        <property name="topMargin">
+        <number>0</number>
+        </property>
+        <property name="rightMargin">
+        <number>0</number>
+        </property>
+        <property name="bottomMargin">
+        <number>0</number>
+        </property>
+        <property name="spacing">
+        <number>12</number>
+        </property>
+       <item>
+        <widget class="QFrame" name="artworkPanelPlaceholder">
+         <property name="styleSheet">
+          <string notr="true">background-color: #0f1117; border: none;</string>
+         </property>
+        </widget>
+       </item><item>
+        <widget class="QFrame" name="metaPanelPlaceholder">
+         <property name="styleSheet">
+          <string notr="true">background-color: #0f1117; border: none;</string>
+         </property>
+        </widget>
+       </item><item>
+        <widget class="QFrame" name="evidencePanelPlaceholder">
+         <property name="styleSheet">
+          <string notr="true">background-color: #0f1117; border: none;</string>
+         </property>
+        </widget>
+       </item><item>
+        <widget class="QLabel" name="subtitle">
+         <property name="text">
+          <string>Select a game to review it.</string>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">color: #9aa6b7; font-size: 14px; font-weight: bold; background-color: #0f1117;</string>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item><item>
+        <widget class="QLabel" name="statusBadge">
+         <property name="text">
+          <string/>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 12px; background-color: #1e2430; border-radius: 8px; padding: 6px 12px;</string>
+         </property>
+        </widget>
+       </item></layout>
+       <!-- detail panels live inside detailScroll contents, replaced at runtime by review_view.py -->
+       
+       
+       
+       
+       
+      </widget>
+     </widget>
+    </item></layout>
+    
+    
+   </widget>
+  </item><item>
+   <widget class="QFrame" name="edit">
+    <property name="styleSheet">
+     <string notr="true">background-color: #0f1117; border: none;</string>
+    </property>
+    <layout class="QHBoxLayout" name="horizontalLayout_5">
+     <property name="leftMargin">
+     <number>0</number>
+     </property>
+     <property name="topMargin">
+     <number>0</number>
+     </property>
+     <property name="rightMargin">
+     <number>0</number>
+     </property>
+     <property name="bottomMargin">
+     <number>0</number>
+     </property>
+     <property name="spacing">
+     <number>10</number>
+     </property>
+    <item>
+     <widget class="QLabel" name="titleLabel2">
+      <property name="text">
+       <string>TITLE</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">color: #9aa6b7; font-size: 10px; font-weight: bold; background-color: #0f1117;</string>
+      </property>
+     </widget>
+    </item><item>
+     <widget class="QLineEdit" name="titleEntry">
+      <property name="text">
+       <string/>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">background-color: #11151c; color: #f4f7fb; border: 1px solid #303949; border-radius: 6px; padding: 6px 10px; font-size: 12px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>240</width>
+        <height>38</height>
+       </size>
+      </property>
+     </widget>
+    </item><item>
+     <widget class="QComboBox" name="categoryCombo">
+      <property name="styleSheet">
+       <string notr="true">background-color: #11151c; color: #f4f7fb; border: 1px solid #303949; border-radius: 6px; padding: 6px 10px; font-size: 12px; min-height: 38px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>160</width>
+        <height>38</height>
+       </size>
+      </property>
+     </widget>
+    </item><item>
+     <widget class="QPushButton" name="researchBtn">
+      <property name="text">
+       <string>Re-search</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">background-color: #7353f5; color: #ffffff; border: none; border-radius: 6px; padding: 6px 16px; font-weight: bold; font-size: 12px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>90</width>
+        <height>38</height>
+       </size>
+      </property>
+     </widget>
+    </item><item>
+     <spacer name="horizontalSpacer3">
+      <property name="orientation">
+       <enum>Qt::Horizontal</enum>
+      </property>
+      <property name="sizeHint" stdset="0">
+       <size>
+        <width>40</width>
+        <height>20</height>
+       </size>
+      </property>
+     </spacer>
+    </item></layout>
+    
+    
+    
+    
+    
+   </widget>
+  </item><item>
+   <widget class="QFrame" name="actionBar">
+    <property name="styleSheet">
+     <string notr="true">background-color: #0f1117; border: none;</string>
+    </property>
+    <layout class="QHBoxLayout" name="horizontalLayout_6">
+     <property name="leftMargin">
+     <number>0</number>
+     </property>
+     <property name="topMargin">
+     <number>0</number>
+     </property>
+     <property name="rightMargin">
+     <number>0</number>
+     </property>
+     <property name="bottomMargin">
+     <number>0</number>
+     </property>
+     <property name="spacing">
+     <number>10</number>
+     </property>
+    <item>
+     <widget class="QPushButton" name="acceptDetailBtn">
+      <property name="text">
+       <string>Accept</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">background-color: #48d597; color: #071b12; border: none; border-radius: 6px; padding: 6px 16px; font-weight: bold; font-size: 12px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>100</width>
+        <height>38</height>
+       </size>
+      </property>
+     </widget>
+    </item><item>
+     <widget class="QPushButton" name="skipDetailBtn">
+      <property name="text">
+       <string>Skip</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">background-color: #1e2430; color: #f4f7fb; border: 1px solid #303949; border-radius: 6px; padding: 6px 16px; font-weight: bold; font-size: 12px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>90</width>
+        <height>38</height>
+       </size>
+      </property>
+     </widget>
+    </item><item>
+     <widget class="QPushButton" name="wrongMatchDetailBtn">
+      <property name="text">
+       <string>Wrong Match</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">background-color: #1e2430; color: #f4f7fb; border: 1px solid #303949; border-radius: 6px; padding: 6px 16px; font-weight: bold; font-size: 12px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>110</width>
+        <height>38</height>
+       </size>
+      </property>
+     </widget>
+    </item><item>
+     <widget class="QPushButton" name="useAllBtn">
+      <property name="text">
+       <string>Use All Suggestions</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">background-color: #1e2430; color: #f4f7fb; border: 1px solid #303949; border-radius: 6px; padding: 6px 16px; font-weight: bold; font-size: 12px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>130</width>
+        <height>38</height>
+       </size>
+      </property>
+     </widget>
+    </item><item>
+     <widget class="QPushButton" name="approveAllButton">
+      <property name="text">
+       <string>Approve All Verified</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">background-color: #1e2430; color: #f4f7fb; border: 1px solid #303949; border-radius: 6px; padding: 6px 16px; font-weight: bold; font-size: 12px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>140</width>
+        <height>38</height>
+       </size>
+      </property>
+     </widget>
+    </item><item>
+     <widget class="QPushButton" name="continueButton">
+      <property name="text">
+       <string>Continue to Organization</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">background-color: #7353f5; color: #ffffff; border: none; border-radius: 6px; padding: 6px 16px; font-weight: bold; font-size: 12px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>150</width>
+        <height>38</height>
+       </size>
+      </property>
+     </widget>
+    </item></layout>
+    
+    
+    
+    
+    
+    
+   </widget>
+  </item><item>
+   <widget class="QLabel" name="noSelection">
+    <property name="text">
+     <string>No game selected.</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #9aa6b7; font-size: 12px; background-color: #0f1117;</string>
+    </property>
+    <property name="alignment">
+     <set>Qt::AlignCenter</set>
+    </property>
+   </widget>
+  </item></layout>
+  <!-- header: stage pill + title -->
+  
+  
+  
+  
+  <!-- search / controls bar: searchLabel + searchEntry nested inside searchFrame -->
+  
+  <!-- body: list left, detail right (both nested inside body's QHBoxLayout) -->
+  
+  <!-- edit row: titleLabel2 + titleEntry + categoryCombo + researchBtn nested inside edit -->
+  
+  <!-- action bar: six action buttons nested inside actionBar -->
+  
+  
+</widget>
+ <resources/>
+ <connections/>
+</ui>

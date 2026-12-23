@@ -3,14 +3,25 @@
 DoneView shows the outcome of an organize run: which archives were converted, skipped, failed, or
 not needed, with per-file byte savings and folder links. It also offers Undo (roll back the whole
 run), Open Library, and Scan Again actions.
+
+Layout is defined in ui/forms/done_view.ui and widgets are found at runtime via findChild().
+Visual design happens in Qt Designer; behavior (callbacks, data binding) lives here.
+
+2026-12-23: Migrated from CustomTkinter to PySide6. Layout now loaded from done_view.ui via QUiLoader;
+CTkFrame/CTkLabel/CTkButton/CTkTextbox/panel replaced with QFrame/QLabel/QPushButton/QTextEdit;
+grid()/pack() replaced with QGridLayout/QVBoxLayout/QHBoxLayout in the .ui file;
+configure(state=...) replaced with setEnabled()/setReadOnly(); configure(text=...) replaced with setText();
+delete/insert replaced with clear()/setPlainText().
 """
 
 from __future__ import annotations
 
-import customtkinter as ctk
+from pathlib import Path
 import shutil
-from .custom_theme import CTkLabel, CTkButton, CTkTextbox, panel
-from .theme import ACCENT_HI, ACCENT_HOVER, BG, CYAN, DANGER, DANGER_HOVER, DANGER_TEXT, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, human_size
+from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QTextEdit, QVBoxLayout
+
+from .theme import load_ui, BG, CYAN, DANGER, DANGER_HOVER, DANGER_TEXT, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, ACCENT_HI, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QTextEdit as _QTextEdit  # noqa: F401
+from ui.theme import panel  # noqa: F401
 
 # Outcome styling for the run report. Failures are the loudest thing on the screen on purpose: they are the
 # only rows the user has to act on, so they must never be scrolled past unnoticed.
@@ -62,16 +73,27 @@ def _saved_label(note):
     return ""
 
 
-# 2026-11-24: rebuilt DoneView so it actually shows the run outcome. The old screen held only a single
-# summary label ("X artwork copied") and _paint_facts referenced a self.facts dict that was never built,
-# so the Done screen was effectively blank. This version renders a facts rail (undo count, library,
-# free space) plus a per-archive results list with conversion badges, and wires Undo / Open Library /
-# Scan Again.
+_UI_DIR = Path(__file__).resolve().parent / "forms"
 
 
-class DoneView(ctk.CTkFrame):
+def _replace_placeholder(placeholder, replacement):
+    """Replace a placeholder widget in its parent layout with *replacement*."""
+    parent = placeholder.parentWidget()
+    layout = parent.layout()
+    if layout is None:
+        return
+    idx = layout.indexOf(placeholder)
+    if idx < 0:
+        return
+    layout.removeWidget(placeholder)
+    placeholder.deleteLater()
+    layout.insertWidget(idx, replacement)
+
+
+class DoneView(QFrame):
     def __init__(self, parent, on_scan, on_undo=None, on_open_library=None, state=None, rollback=None, config=None, on_scan_artwork=None):
-        super().__init__(parent, fg_color=BG)
+        super().__init__(parent)
+        self.setStyleSheet(f"background-color: {BG}; border: none;")
         self.on_scan = on_scan
         self.on_undo = on_undo
         self.on_open_library = on_open_library
@@ -88,55 +110,43 @@ class DoneView(ctk.CTkFrame):
         self.rollback = rollback
         self.config = config
         self.on_scan_artwork = on_scan_artwork
-        self.columnconfigure(0, weight=1)
-        # The results list, not the facts rail, owns the flexible height on this screen.
-        self.rowconfigure(4, weight=1)
-        CTkLabel(self, text="DONE", fg_color=PANEL, text_color=GREEN, font=("TkDefaultFont", 11, "bold")).grid(row=0, column=0, sticky="w")
-        CTkLabel(self, text="Run complete", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 26, "bold")).grid(row=1, column=0, sticky="nw")
-        self.summary = CTkLabel(self, text="", fg_color=BG, text_color=TEXT, font=("TkDefaultFont", 12), anchor="w")
-        self.summary.grid(row=2, column=0, sticky="w", padx=14, pady=(10, 0))
 
-        # Facts rail: undo count, library root, free space.
-        facts = panel(self)
-        facts.grid(row=3, column=0, sticky="ew", padx=14, pady=(8, 4))
-        facts.columnconfigure(1, weight=1)
-        facts.columnconfigure(3, weight=1)
-        facts.columnconfigure(5, weight=1)
+        # Load the screen layout from the .ui file (designed in Qt Designer).
+        self._screen = load_ui(str(_UI_DIR / "done_view.ui"), self)
+        self._screen.setStyleSheet(f"background-color: {BG}; border: none;")
+        # 2026-12-23: DoneView is a plain QFrame with no layout of its own, so
+        # self.layout() was None and addWidget crashed. Give it a layout that
+        # holds the loaded .ui screen.
+        self.setLayout(QVBoxLayout())
+        self.layout().addWidget(self._screen)
+
+        # --- references to widgets defined in done_view.ui ---
+        self.summary = self._screen.findChild(QLabel, "summary")
+
+        # Facts rail values (undo count, library root, free space)
+        facts_frame = self._screen.findChild(QFrame, "facts")
         self.facts = {}
-        for col, (key, label_text) in enumerate([
-            ("undo", "Moves to undo:"),
-            ("where", "Library:"),
-            ("free", "Free space:"),
-        ]):
-            ct = col * 2
-            CTkLabel(facts, text=label_text.upper(), fg_color=PANEL, text_color=MUTED, font=("TkDefaultFont", 11, "bold")).grid(row=0, column=ct, sticky="w", padx=(14, 6))
-            val = CTkLabel(facts, text="—", fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 11), anchor="w")
-            val.grid(row=0, column=ct + 1, sticky="w", padx=(0, 14))
-            self.facts[key] = val
+        for key, widget_name in [("undo", "undoVal"), ("where", "whereVal"), ("free", "freeVal")]:
+            self.facts[key] = facts_frame.findChild(QLabel, widget_name)
 
-        # Results list: one row per archive with its conversion badge.
-        self.result_list = CTkTextbox(self, fg_color=PANEL, text_color=TEXT, font=("TkDefaultFont", 11), corner_radius=6, border_width=0)
-        self.result_list.grid(row=4, column=0, sticky="nsew", padx=14, pady=(0, 8))
-        self.result_list.configure(state="disabled")
+        # Results list
+        self.result_list = self._screen.findChild(QTextEdit, "resultList")
+        self.result_list.setReadOnly(True)
 
-        # Action bar.
-        actions = panel(self)
-        actions.grid(row=5, column=0, sticky="ew", padx=14, pady=(0, 14))
-        actions.columnconfigure(0, weight=1)
+        # Action bar buttons
+        self.undo_btn = self._screen.findChild(QPushButton, "undoBtn")
+        self.undo_btn.clicked.connect(self._undo)
+        self.undo_btn.setEnabled(False)
 
-        self.undo_btn = CTkButton(actions, text="Undo Organization", command=self._undo, fg_color=DANGER, text_color=DANGER_TEXT,
-            font=("TkDefaultFont", 11, "bold"), hover_color=DANGER_HOVER, height=36, width=160, state="disabled", cursor="hand2")
-        self.undo_btn.pack(side="left", padx=(0, 12))
+        open_lib_btn = self._screen.findChild(QPushButton, "openLibBtn")
+        open_lib_btn.clicked.connect(self._open_library)
 
-        CTkButton(actions, text="Open Library", command=self._open_library, fg_color=PANEL2, text_color=TEXT,
-            font=("TkDefaultFont", 11), hover_color=PANEL3, height=36, width=140, cursor="hand2").pack(side="left", padx=(0, 12))
-
-        CTkButton(actions, text="Scan Again", command=self.on_scan, fg_color=ACCENT_HI, text_color=TEXT,
-            font=("TkDefaultFont", 11), hover_color=ACCENT_HOVER, height=36, width=140, cursor="hand2").pack(side="left", padx=(0, 12))
+        scan_btn = self._screen.findChild(QPushButton, "scanBtn")
+        scan_btn.clicked.connect(self.on_scan)
 
         if self.on_scan_artwork is not None:
-            CTkButton(actions, text="Scan + Artwork", command=self.on_scan_artwork, fg_color=PANEL2, text_color=TEXT,
-                font=("TkDefaultFont", 11), hover_color=PANEL3, height=36, width=160, cursor="hand2").pack(side="left")
+            scan_art_btn = self._screen.findChild(QPushButton, "scanArtBtn")
+            scan_art_btn.clicked.connect(self.on_scan_artwork)
 
     def show(self, games):
         """Render the done summary: per-archive conversion results with badges, plus the facts rail."""
@@ -159,7 +169,7 @@ class DoneView(ctk.CTkFrame):
             f"{failed} failed, {artwork_count} artwork file(s) copied.",
             "",
         ]
-        self.summary.configure(text=lines[0] + " " + f"{failed} failed, {artwork_count} artwork copied.")
+        self.summary.setText(lines[0] + " " + f"{failed} failed, {artwork_count} artwork copied.")
         for game in games:
             note = getattr(game, "conversion", None)
             status = getattr(note, "status", "pending") if note else "pending"
@@ -173,12 +183,11 @@ class DoneView(ctk.CTkFrame):
                 extra += f"  —  {message}"
             if status == "failed" and free:
                 extra += f"  —  {human_size(free)} free at failure"
-            line = f"{name}  •  {label}{saved}{extra}"
-            lines.append(line)
-        self.result_list.configure(state="normal")
-        self.result_list.delete("1.0", "end")
-        self.result_list.insert("end", "\n".join(lines))
-        self.result_list.configure(state="disabled")
+            lines.append(f"{name}  •  {label}{saved}{extra}")
+        self.result_list.setReadOnly(False)
+        self.result_list.clear()
+        self.result_list.setPlainText("\n".join(lines))
+        self.result_list.setReadOnly(True)
 
     def _paint_facts(self, durations=None, copies=None, notes=None):
         """Paint the RUN FACTS rail from the run's real outputs, never from a stale state snapshot."""
@@ -189,19 +198,19 @@ class DoneView(ctk.CTkFrame):
                 pending = int(rollback.pending_count())
             except Exception:
                 pending = 0
-        self.facts["undo"].configure(text=f"{pending} move(s)")
-        self.undo_btn.configure(state="normal" if pending > 0 else "disabled")
+        self.facts["undo"].setText(f"{pending} move(s)")
+        self.undo_btn.setEnabled(pending > 0)
         config = getattr(self, "config", None)
         library_root = getattr(config, "library_root", None) if config is not None else None
         if library_root is not None:
-            self.facts["where"].configure(text=str(library_root))
+            self.facts["where"].setText(str(library_root))
             try:
-                self.facts["free"].configure(text=human_size(shutil.disk_usage(str(library_root)).free))
+                self.facts["free"].setText(human_size(shutil.disk_usage(str(library_root)).free))
             except Exception:
-                self.facts["free"].configure(text="—")
+                self.facts["free"].setText("—")
         else:
-            self.facts["where"].configure(text="—")
-            self.facts["free"].configure(text="—")
+            self.facts["where"].setText("—")
+            self.facts["free"].setText("—")
 
     def _undo(self):
         if self.on_undo is not None:

@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <!-- 2026-12-23: Consistency pass. Colours standardised to ui/palette.py (#171b24 PANEL, #ffb454 ORANGE,
+      #9aa6b7 MUTED, #f4f7fb TEXT). Note: metadata_panel.py builds its UI programmatically, so this .ui is
+      a design reference, not rendered at runtime. -->
+ <class>MetadataPanel</class>
+ <widget class="QFrame" name="MetadataPanel">
+  <property name="styleSheet">
+   <string notr="true">background-color: #171b24; border: none;</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <widget class="QLabel" name="title">
+     <property name="text">
+      <string>STEAM DETAILS</string>
+     </property>
+     <property name="styleSheet">
+      <string notr="true">color: #ffb454; font-weight: bold; font-size: 11px; background-color: #171b24;</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="identity">
+     <property name="styleSheet">
+      <string notr="true">background-color: #171b24; border: none;</string>
+     </property>
+     <layout class="QGridLayout" name="gridLayout">
+      <item row="0" column="0">
+       <widget class="QLabel" name="key1">
+        <property name="text">
+         <string>STEAM TITLE</string>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 11px; background-color: #171b24;</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLabel" name="value1">
+        <property name="text">
+         <string>Cyberpunk 2077</string>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">color: #f4f7fb; font-size: 11px; background-color: #171b24;</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="2">
+       <widget class="QLabel" name="key2">
+        <property name="text">
+         <string>APPID</string>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 11px; background-color: #171b24;</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="3">
+       <widget class="QLabel" name="value2">
+        <property name="text">
+         <string>1091500</string>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">color: #f4f7fb; font-size: 11px; background-color: #171b24;</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="detail">
+     <property name="styleSheet">
+      <string notr="true">background-color: #171b24; border: none;</string>
+     </property>
+     <layout class="QGridLayout" name="gridLayout_2">
+      <item row="0" column="0">
+       <widget class="QLabel" name="key3">
+        <property name="text">
+         <string>GENRES</string>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 11px; background-color: #171b24;</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLabel" name="value3">
+        <property name="text">
+         <string>RPG, Action, Shooter</string>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">color: #f4f7fb; font-size: 11px; background-color: #171b24;</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="key4">
+        <property name="text">
+         <string>ARCHIVE SIZE</string>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 11px; background-color: #171b24;</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QLabel" name="value4">
+        <property name="text">
+         <string>45.2 GB</string>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">color: #f4f7fb; font-size: 11px; background-color: #171b24;</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="trust">
+     <property name="styleSheet">
+      <string notr="true">background-color: #171b24; border: none;</string>
+     </property>
+     <layout class="QVBoxLayout" name="verticalLayout_2">
+      <item>
+       <widget class="QLabel" name="trustTitle">
+        <property name="text">
+         <string>MATCH TRUST</string>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">color: #ffb454; font-weight: bold; font-size: 11px; background-color: #171b24;</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="chips">
+        <property name="text">
+         <string>High   score 0.95</string>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">color: #f4f7fb; font-size: 11px; background-color: #171b24;</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

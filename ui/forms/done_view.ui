@@ -1,0 +1,274 @@
+<?xml version="1.0" ?><ui version="4.0">
+ <!-- 2026-12-23: Layout overhaul. Facts key/value labels (undoKey/undoVal, whereKey/whereVal,
+      freeKey/freeVal) now nested inside the facts grid; action bar buttons nested inside the actions
+      frame right-aligned with a stretch between groups instead of spacer-separated root siblings.
+      Colours standardised to ui/palette.py; fixed sizes removed in favour of minimumHeight + stretch.
+      Object names kept identical so done_view.py's findChild() lookups still resolve. -->
+ <class>DoneView</class>
+ <widget class="QFrame" name="DoneView">
+  <property name="minimumSize">
+   <size>
+    <width>1400</width>
+    <height>900</height>
+   </size>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">background-color: #0f1117; border: none;</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <property name="leftMargin">
+    <number>16</number>
+   </property>
+   <property name="topMargin">
+    <number>16</number>
+   </property>
+   <property name="rightMargin">
+    <number>16</number>
+   </property>
+   <property name="bottomMargin">
+    <number>16</number>
+   </property>
+   <property name="spacing">
+    <number>12</number>
+   </property>
+  <item>
+   <widget class="QLabel" name="stageLabel">
+    <property name="text">
+     <string>DONE</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #48d597; font-weight: bold; font-size: 11px; letter-spacing: 1px; background-color: #0f1117;</string>
+    </property>
+   </widget>
+  </item><item>
+   <widget class="QLabel" name="titleLabel">
+    <property name="text">
+     <string>Run complete</string>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #f4f7fb; font-weight: bold; font-size: 26px; background-color: #0f1117;</string>
+    </property>
+   </widget>
+  </item><item>
+   <widget class="QLabel" name="summary">
+    <property name="text">
+     <string/>
+    </property>
+    <property name="styleSheet">
+     <string notr="true">color: #f4f7fb; font-size: 12px; background-color: #0f1117;</string>
+    </property>
+    <property name="wordWrap">
+     <bool>true</bool>
+    </property>
+   </widget>
+  </item><item>
+   <widget class="QFrame" name="facts">
+    <property name="styleSheet">
+     <string notr="true">background-color: #1e2430; border: none; border-radius: 8px;</string>
+    </property>
+    <layout class="QGridLayout" name="gridLayout">
+     <property name="leftMargin">
+     <number>16</number>
+     </property>
+     <property name="topMargin">
+     <number>12</number>
+     </property>
+     <property name="rightMargin">
+     <number>16</number>
+     </property>
+     <property name="bottomMargin">
+     <number>12</number>
+     </property>
+     <property name="horizontalSpacing">
+     <number>24</number>
+     </property>
+     <property name="verticalSpacing">
+     <number>8</number>
+     </property>
+    <item row="0" column="0">
+     <widget class="QLabel" name="undoKey">
+      <property name="text">
+       <string>MOVES TO UNDO:</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 11px; background-color: #1e2430;</string>
+      </property>
+     </widget>
+    </item><item row="0" column="1">
+     <widget class="QLabel" name="undoVal">
+      <property name="text">
+       <string>12 move(s)</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">color: #f4f7fb; font-size: 11px; background-color: #1e2430;</string>
+      </property>
+     </widget>
+    </item><item row="0" column="2">
+     <widget class="QLabel" name="whereKey">
+      <property name="text">
+       <string>LIBRARY:</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 11px; background-color: #1e2430;</string>
+      </property>
+     </widget>
+    </item><item row="0" column="3">
+     <widget class="QLabel" name="whereVal">
+      <property name="text">
+       <string>D:\Games\Library</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">color: #f4f7fb; font-size: 11px; background-color: #1e2430;</string>
+      </property>
+     </widget>
+    </item><item row="1" column="0">
+     <widget class="QLabel" name="freeKey">
+      <property name="text">
+       <string>FREE SPACE:</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 11px; background-color: #1e2430;</string>
+      </property>
+     </widget>
+    </item><item row="1" column="3">
+     <widget class="QLabel" name="freeVal">
+      <property name="text">
+       <string>1.2 TB free</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">color: #f4f7fb; font-size: 11px; background-color: #1e2430;</string>
+      </property>
+     </widget>
+    </item></layout>
+    
+    
+    
+    
+    
+    
+   </widget>
+  </item><item>
+   <widget class="QTextEdit" name="resultList">
+    <property name="styleSheet">
+     <string notr="true">background-color: #1e2430; color: #f4f7fb; border: none; border-radius: 6px; font-size: 11px;</string>
+    </property>
+    <property name="readOnly">
+     <bool>true</bool>
+    </property>
+   </widget>
+  </item><item>
+   <widget class="QFrame" name="actions">
+    <property name="styleSheet">
+     <string notr="true">background-color: #1e2430; border: none; border-radius: 8px;</string>
+    </property>
+    <layout class="QHBoxLayout" name="horizontalLayout">
+     <property name="leftMargin">
+     <number>16</number>
+     </property>
+     <property name="topMargin">
+     <number>12</number>
+     </property>
+     <property name="rightMargin">
+     <number>16</number>
+     </property>
+     <property name="bottomMargin">
+     <number>12</number>
+     </property>
+     <property name="spacing">
+     <number>12</number>
+     </property>
+    <item>
+     <widget class="QPushButton" name="undoBtn">
+      <property name="text">
+       <string>Undo Organization</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">background-color: #ff667d; color: #ffffff; border: none; border-radius: 6px; padding: 8px 20px; font-weight: bold; font-size: 12px;</string>
+      </property>
+      <property name="enabled">
+       <bool>false</bool>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>160</width>
+        <height>40</height>
+       </size>
+      </property>
+     </widget>
+    </item><item>
+     <spacer name="horizontalSpacer">
+      <property name="orientation">
+       <enum>Qt::Horizontal</enum>
+      </property>
+      <property name="sizeHint" stdset="0">
+       <size>
+        <width>20</width>
+        <height>20</height>
+       </size>
+      </property>
+     </spacer>
+    </item><item>
+     <widget class="QPushButton" name="openLibBtn">
+      <property name="text">
+       <string>Open Library</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">background-color: #1e2430; color: #f4f7fb; border: 1px solid #303949; border-radius: 6px; padding: 8px 20px; font-weight: bold; font-size: 12px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>130</width>
+        <height>40</height>
+       </size>
+      </property>
+     </widget>
+    </item><item>
+     <widget class="QPushButton" name="scanBtn">
+      <property name="text">
+       <string>Scan Again</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">background-color: #ffb454; color: #071b12; border: none; border-radius: 6px; padding: 8px 20px; font-weight: bold; font-size: 12px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>130</width>
+        <height>40</height>
+       </size>
+      </property>
+     </widget>
+    </item><item>
+     <widget class="QPushButton" name="scanArtBtn">
+      <property name="text">
+       <string>Scan + Artwork</string>
+      </property>
+      <property name="styleSheet">
+       <string notr="true">background-color: #1e2430; color: #f4f7fb; border: 1px solid #303949; border-radius: 6px; padding: 8px 20px; font-weight: bold; font-size: 12px;</string>
+      </property>
+      <property name="minimumSize">
+       <size>
+        <width>150</width>
+        <height>40</height>
+       </size>
+      </property>
+     </widget>
+    </item></layout>
+    
+    
+    
+    
+    
+   </widget>
+  </item></layout>
+  
+  
+  
+  <!-- facts rail: key/value pairs nested inside the facts grid -->
+  
+  
+  <!-- action bar: buttons nested inside actions frame, right-aligned with stretch between groups -->
+  
+</widget>
+ <resources/>
+ <connections/>
+</ui>
