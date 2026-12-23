@@ -32,7 +32,11 @@ a = Analysis(
         ('README.md', '.'),
         ('ruff.toml', '.'),
     ],
-    hiddenimports=[],
+    # PySide6 is imported inside functions/try-blocks (core/main.py:115, app/application.py) so
+    # PyInstaller's import scan does not reliably detect it. List it explicitly so the PySide6 hook
+    # bundles PySide6, the Qt DLLs and the Qt platform plugins into the frozen exe; without it the
+    # GUI launch raises ModuleNotFoundError and the exe will not open.
+    hiddenimports=['PySide6'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
