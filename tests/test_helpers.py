@@ -12,11 +12,11 @@ import re
 import shutil
 import subprocess
 import tempfile
-import tkinter as tk
 import unittest
 import zipfile
 from pathlib import Path
 from threading import Event
+from PySide6.QtWidgets import QLabel
 
 from app.controller import AppController
 from app.events import EventBus
@@ -285,21 +285,21 @@ def _unpacked_card(text: str) -> int:
 def shown(widget):
     """Every string the panel actually put on screen, in creation order."""
     found = []
-    pending = list(widget.winfo_children())
+    pending = list(widget.children())
     while pending:
         child = pending.pop(0)
-        if child.winfo_class() == "Label":
-            found.append(child.cget("text"))
-        pending.extend(child.winfo_children())
+        if isinstance(child, QLabel):
+            found.append(child.text())
+        pending.extend(child.children())
     return found
 
 
 def _labels(widget) -> list:
     found = []
-    for child in widget.winfo_children():
+    for child in widget.children():
         try:
-            found.append(str(child.cget("text")))
-        except (tk.TclError, ValueError):
+            found.append(str(child.text()))
+        except (RuntimeError, ValueError, AttributeError):
             pass
         found.extend(_labels(child))
     return found

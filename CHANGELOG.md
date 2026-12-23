@@ -23,6 +23,18 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-23 22:40 — test(ui): migrate review pane archive size test to PySide6
+- `tests/test_review_pane_shows_archive_size.py`: rewritten from tkinter to PySide6
+  (QApplication instead of tk.Tk; processEvents() instead of root.update();
+  close_qapp() instead of close_root(); .text() instead of cget("text")).
+- `tests/test_helpers.py`: shown() and _labels() now walk the PySide6 widget tree
+  with children() and QLabel.text() instead of tkinter's winfo_children()/
+  winfo_class()/cget("text").
+- `tests/tk_support.py`: added QT_AVAILABLE flag and close_qapp() for Qt window
+  teardown (drains pending events, deleteLater()s QWidget children).
+- `ui/widgets/artwork_panel.py`: setPixmap(None) is invalid in PySide6; replaced
+  with clear() so the "No artwork" state renders without a TypeError.
+
 ### 2026-12-23 22:25 — fix(frozen): QTimer.singleShot from worker thread never fires
 - `ui/scan_view.py`: `test_api()` posted its result callback with `QTimer.singleShot(0, _post)` from a worker thread. Without a `QObject` context the timer is owned by the worker thread (no event loop), so the callback never fires and the API status never leaves "Testing…". Pass `self` (the ScanView QWidget) as the context so the timer event is posted to the GUI thread's queue. Also rewrote `tests/test_api_regressions.py` for PySide6 (QApplication/QWidget instead of tkinter; `api_entry.setText()`/`api_status.text()` instead of `api_var.set()`/`cget("text")`; event-pump instead of mainloop).
 

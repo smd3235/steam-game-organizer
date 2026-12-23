@@ -70,7 +70,7 @@ class ArtworkPanel(QFrame):
         if not candidates:
             self.label.setText("No artwork")
             self.label.setStyleSheet(f"color: {MUTED}; background-color: {PANEL2};")
-            self.label.setPixmap(None)
+            self.label.clear()
             return
         for path in candidates:
             if not path or not path.exists():

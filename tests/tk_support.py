@@ -23,6 +23,14 @@ try:
 except ModuleNotFoundError:
     TK_AVAILABLE = False
 
+QT_AVAILABLE = True
+try:
+    from PySide6.QtWidgets import QApplication
+
+    QT_AVAILABLE = QApplication.instance() is not None or True
+except ModuleNotFoundError:
+    QT_AVAILABLE = False
+
 if not TK_AVAILABLE:
 
     class _Dummy:
@@ -150,6 +158,39 @@ def close_root(root):
                 child.grab_release()
             except Exception:
                 pass
+    except Exception:
+        pass
+
+
+def close_qapp(root):
+    """Drain pending Qt events so posted callbacks can run before a widget tears down.
+
+    QApplication.processEvents() drains any posted timer/slot callbacks before the
+    widget is deleted, so PySide6 does not print warnings about deleted QObjects
+    still receiving events. If *root* is a QWidget it is deleteLater()'d so Qt can
+    clean it up on the next event pump; if it is the QApplication itself it is left
+    alive (the app needs it for the rest of the suite).
+    """
+    if root is None:
+        return
+    try:
+        app = QApplication.instance()
+        if app is not None:
+            for _ in range(50):
+                app.processEvents()
+    except Exception:
+        pass
+    from PySide6.QtWidgets import QWidget
+    if isinstance(root, QWidget):
+        try:
+            root.deleteLater()
+        except Exception:
+            pass
+    try:
+        app = QApplication.instance()
+        if app is not None:
+            for _ in range(50):
+                app.processEvents()
     except Exception:
         pass
 
