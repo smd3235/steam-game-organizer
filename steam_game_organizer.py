@@ -7,13 +7,16 @@
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-# The bundled interpreter's sys.path does not include runtime/Lib/site-packages, so PySide6 and the
-# other runtime packages are invisible to the frozen exe unless we add them here. PyInstaller only
-# bundles what its import scan finds, and PySide6 is imported inside functions/try-blocks so it is
-# not reliably detected - inserting runtime/Lib/site-packages makes PySide6 importable at launch.
-_bundle_dir = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
-sys.path.insert(0, str(_bundle_dir / "runtime" / "Lib" / "site-packages"))
+# When frozen, __file__ points into PyInstaller's _internal archive, but the loose app
+# files (core/, services/, ui/, runtime/) live beside the exe at the bundle root
+# (sys.executable). Use the bundle root so imports resolve to the loose files and
+# __file__ points there rather than into _internal/.
+if getattr(sys, "frozen", False):
+    _root = Path(sys.executable).resolve().parent
+else:
+    _root = Path(__file__).resolve().parent
+sys.path.insert(0, str(_root))
+sys.path.insert(0, str(_root / "runtime" / "Lib" / "site-packages"))
 
 # PyInstaller marks services/catalog_service.py as an "invalid module" and cannot freeze it, so the
 # frozen build pre-loads it - and services/extract_service.py - from the bundle's own filesystem.
