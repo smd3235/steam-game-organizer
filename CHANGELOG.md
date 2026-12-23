@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-23 22:10 — test: add regression tests for .ui loading and filename normalization
+- `tests/test_ui_form_loading.py`: one test per runtime `.ui` form MainWindow loads at startup (setup, scan, review, organize, artwork, done, batch-extract, extract-result), guarding the frozen-exe launch crash; all 8 pass.
+- `tests/test_filename_normalize.py`: 40 tests for `normalize_name`, `identity_key`, `version_key` covering release-group, region, content-tag, crack-by, trailing-indicator, and version-stamp stripping from AGENTS.md Steam Match Troubleshooting, plus `identity_key` folding and `version_key` ordering.
+- `tests/test_design_mode.py`: removed; imported `ui.design_mode`, deleted during the PySide6/Qt migration (CustomTkinter design mode no longer exists) and blocked collection of the whole suite.
+
 ### 2026-12-23 20:55 — docs: overhaul AGENTS.md, ARCHITECTURE.md, project_overview.md, README.md for PySide6/Qt state
 - Removed Tkinter/CustomTkinter rules and references; all UI is now PySide6/Qt (`QApplication`, `QMainWindow`, `showMaximized()`, `QTimer`, `QUiLoader`) loaded from `ui/forms/*.ui` via Qt Designer.
 - Bundled runtime: Tcl/Tk ships as part of the Python 3.13 bundle, but the app no longer requires or uses it.
