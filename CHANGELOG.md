@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-23 22:25 — fix(frozen): QTimer.singleShot from worker thread never fires
+- `ui/scan_view.py`: `test_api()` posted its result callback with `QTimer.singleShot(0, _post)` from a worker thread. Without a `QObject` context the timer is owned by the worker thread (no event loop), so the callback never fires and the API status never leaves "Testing…". Pass `self` (the ScanView QWidget) as the context so the timer event is posted to the GUI thread's queue. Also rewrote `tests/test_api_regressions.py` for PySide6 (QApplication/QWidget instead of tkinter; `api_entry.setText()`/`api_status.text()` instead of `api_var.set()`/`cget("text")`; event-pump instead of mainloop).
+
 ### 2026-12-23 22:15 — style(frozen): use ternary for bundle-root selection
 - `steam_game_organizer.py`: replace the if/else block selecting the app root with a ternary expression (semantically identical) so ruff check . stays clean (SIM108). No behavior change.
 

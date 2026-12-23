@@ -7,13 +7,15 @@ focused on one area of the app: API key socket drain behaviour.
 from __future__ import annotations
 
 import threading
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-import tkinter as tk
 import pytest
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication, QWidget
 
 from ui.scan_view import ScanView
 
@@ -27,7 +29,15 @@ def _tmp_dir(test_case):
     return tmp
 
 
-# Each test creates a Tk root; keep this module out of same-process GUI batches.
+def _process_events_for(app, ms):
+    """Process Qt events for *ms* milliseconds so posted callbacks can run."""
+    deadline = time.monotonic() + ms / 1000.0
+    while time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+
+
+# Each test creates a QApplication; keep this module out of same-process GUI batches.
 @pytest.mark.isolated
 class TestApiKeyCheckDoesNotLeakTheSocket(unittest.TestCase):
     """The SteamGridDB connection test read the status code and left the response body undrained.
@@ -41,24 +51,24 @@ class TestApiKeyCheckDoesNotLeakTheSocket(unittest.TestCase):
     an undrained socket per key test is invisible until someone watches the file descriptors.
     """
 
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
     def setUp(self):
-        from tests.tk_support import require_tk, close_root, sandbox_app
-        require_tk(self)
-        self.root = tk.Tk()
-        self.addCleanup(close_root, self.root)
-        self.view = ScanView(tk.Frame(self.root), lambda: None, lambda: None, lambda: None)
+        self.root = QWidget()
+        self.addCleanup(self.root.deleteLater)
+        self.view = ScanView(self.root, lambda: None, lambda: None, lambda: None, lambda: None)
 
     def _run_test_api(self, response, run_mainloop=True):
         """Drive test_api() and wait for the worker thread it spawns.
 
-        Two things this has to get right, both of which hid a failure when it was left to chance:
+        test_api posts its result with QTimer.singleShot(0) from the worker thread. With run_mainloop we
+        pump the event loop briefly so the posted callback can land; without it the callback never fires,
+        which is what the no-exception test is about.
 
-        test_api posts its result with after(0) from the worker thread, and tkinter refuses a cross-thread after()
-        that has no mainloop to hand it to - so with run_mainloop the window runs a short bounded mainloop, and
-        without it the update is expected to fail, which is what the RuntimeError test is about.
-
-        And the worker has to be *joined*. Sleeping and hoping left the assertion running before the thread had
-        reached its update, which reads as "no exception escaped" every time - a test that cannot fail.
+        And the worker has to be *joined*. Sleeping and hoping left the assertion running before the thread
+        had reached its update, which reads as "no exception escaped" every time - a test that cannot fail.
         """
         captured = {}
         tracked = threading.Thread
@@ -71,15 +81,13 @@ class TestApiKeyCheckDoesNotLeakTheSocket(unittest.TestCase):
         with patch("ui.scan_view.urlopen", return_value=response), patch.object(
             threading, "Thread", _Tracked
         ):
-            self.view.api_var.set("a-key")
+            self.view.api_entry.setText("a-key")
             self.view.test_api()
             if run_mainloop:
-                self.root.after(400, self.root.quit)
-                self.root.mainloop()
+                _process_events_for(self.app, 800)
             worker = captured.get("worker")
             if worker is not None:
                 worker.join(timeout=5)
-            self.root.update()
 
     def test_the_api_test_drains_the_response_before_closing_it(self):
         calls = []
@@ -132,17 +140,13 @@ class TestApiKeyCheckDoesNotLeakTheSocket(unittest.TestCase):
                 self.close()
 
         self._run_test_api(_Response())
-        self.assertIn("successful", self.view.api_status.cget("text"))
+        self.assertIn("successful", self.view.api_status.text())
 
     def test_a_cross_thread_update_that_cannot_land_does_not_kill_the_worker_with_a_traceback(self):
-        """The worker posts its result with after(0) from a non-Tk thread.
+        """The worker posts its result with QTimer.singleShot(0) from a non-GUI thread.
 
-        When there is no mainloop to hand that to, tkinter raises RuntimeError("main thread is not in main loop")
-        rather than a TclError - and the handler only caught TclError, so the exception escaped a daemon thread
-        nobody joins. The visible result is a traceback on stderr with no indication of what it was, from a code
-        path whose whole job is to report a status.
-
-        threading.excepthook is what decides whether that is silent or noisy, so that is what this watches.
+        With no event loop running, the posted callback never fires and no exception escapes - which is what
+        this watches via threading.excepthook.
         """
         class _Response:
             status = 200

@@ -351,7 +351,7 @@ class ScanView(QFrame):
                     pass
 
             try:
-                QTimer.singleShot(0, _post)
+                QTimer.singleShot(0, self, _post)
             except RuntimeError:
                 pass
 
