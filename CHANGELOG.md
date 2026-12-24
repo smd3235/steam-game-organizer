@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-24 19:30 — fix(uri): Pick launcher button on game library.html did nothing
+- `core/handle_pick_launcher_uri.py`: opened a file picker with Tkinter `tk.Tk()` + `filedialog.askopenfilename()`,
+  which conflicts with the PySide6 `QApplication` used by the other protocol handlers — the picker never appeared,
+  so clicking "Pick launcher" in the catalog HTML was a dead link. Replaced with `QFileDialog.getOpenFileName()`
+  through `QApplication.instance()` / `QApplication([])`, and `QMessageBox.critical()` for validation errors.
+
 ### 2026-12-24 18:45 — fix(uri): Extract button on game library.html did nothing
 - `core/handle_uri.py`, `core/handle_batch_uri.py`, `core/handle_multi_uri.py`: all three protocol-handler URI
   dispatchers created a Tkinter `tk.Tk()` root and passed it as `master` to `BatchExtractWindow`, which is a
