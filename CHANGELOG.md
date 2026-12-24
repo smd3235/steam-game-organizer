@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-24 23:30 — fix(ui): QDialog .ui files show as white/blank screens
+- `ui/extract_result_window.py`, `ui/setup_window.py`, `ui/batch_extract_window.py`: `load_ui()` was called with `parent=self`, but since these classes are themselves `QDialog`s loading `.ui` files whose root is also a `QDialog`, QUiLoader tried to reparent a top-level dialog into another dialog - producing a blank/white window. Changed all three to load with `parent=None`, then add the loaded widget to `self`'s layout.
+
 ### 2026-12-24 23:00 — fix(ui): scan area feedback after regenerate HTML; setup window parent
 - `ui/main_window.py`: `regenerate_html()` now also feeds a message to the scan view's activity area
   so the user sees confirmation in the live scan area, not just the footer status bar.

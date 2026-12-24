@@ -61,7 +61,10 @@ class ExtractProgressDialog(QDialog):
         self.resize(560, 340)
 
         # Load the screen layout from the .ui file (designed in Qt Designer).
-        self._screen = load_ui(str(_UI_DIR / "extract_result_window.ui"), self, logger=self._logger)
+        # Load without a parent so QUiLoader doesn't try to reparent a QDialog
+        # root into another QDialog - that produces a blank/white window. Add
+        # it to self's layout below instead.
+        self._screen = load_ui(str(_UI_DIR / "extract_result_window.ui"), None, logger=self._logger)
         # Override the .ui file's hardcoded minimumSize so the screen can
         # shrink on small displays and expand on large ones.
         self._screen.setMinimumSize(0, 0)
