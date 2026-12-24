@@ -1293,7 +1293,9 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
       em.setAttribute('href', mpm?'steamgameorganizer://mark-installed?path='+encodePath(mpm):'#');
     }
     // Open-folder links rebuild their path from the typed game folder root, same as Extract.
-    var folderButtons=document.querySelectorAll('.btn-folder');
+    // Exclude pick-launcher and mark-installed buttons - they carry the btn-folder class too but
+    // have their own protocol handlers set just above; the folder handler must not clobber them.
+    var folderButtons=document.querySelectorAll('.btn-folder:not(.btn-pick-launcher):not(.btn-mark-installed)');
     for(var i=0;i<folderButtons.length;i++){
       var fb=folderButtons[i];
       var fpath=root?joinPath(root,fb.getAttribute('data-rel')||''):'';
@@ -1382,7 +1384,7 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
   var setupLink=document.getElementById('setup-link');
   var setupFallback=document.getElementById('setup-fallback');
   if(setupLink && setupFallback){
-    setupLink.addEventListener('click',function(){setupFallback.hidden=false;});
+    setupLink.addEventListener('click',function(event){event.preventDefault();setupFallback.hidden=false;});
   }
   var setupCopy=document.getElementById('setup-copy');
   var setupCmd=document.getElementById('setup-cmd');

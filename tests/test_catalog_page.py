@@ -117,7 +117,7 @@ class CatalogPageInteractiveContracts(unittest.TestCase):
             "querySelectorAll('[data-play]')",
             "querySelectorAll('[data-pick-launcher]')",
             "querySelectorAll('[data-mark-installed]')",
-            "querySelectorAll('.btn-folder')",
+            "querySelectorAll('.btn-folder:not(.btn-pick-launcher):not(.btn-mark-installed)')",
             "querySelectorAll('.btn-copy')",
             "steamgameorganizer://open-extracted?path=",
             "steamgameorganizer://open-folder?path=",

@@ -23,6 +23,16 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-24 21:15 — fix(uri): catalog HTML buttons clobbered / double-triggered
+- `services/catalog_service.py`: The "Open source" button handler used `.btn-folder` which also matches
+  pick-launcher and mark-installed buttons (they share that class), so when a game folder was typed it
+  overwrote their `steamgameorganizer://pick-launcher` and `steamgameorganizer://mark-installed` URLs with
+  `steamgameorganizer://open-folder` URLs — clicking "Pick launcher" or "Mark installed" opened the source
+  folder instead. Changed the selector to `.btn-folder:not(.btn-pick-launcher):not(.btn-mark-installed)`.
+- `services/catalog_service.py`: The "Set up on this PC" link click handler showed the setup fallback but
+  did not call `event.preventDefault()`, so the browser also launched an external-protocol dialog. Added
+  `event.preventDefault()`.
+
 ### 2026-12-24 20:50 — fix(core): Steam verification by AppID broken — identity_key vs _steam_identity_key
 - `app/controller.py:69`: `_seed_index()` appended `identity_key` (the imported utility function object) to
   the appid→identity-keys index instead of `_steam_identity_key` (the loop variable). Every appid mapped to
