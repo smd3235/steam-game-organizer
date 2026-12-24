@@ -66,7 +66,7 @@ class AppController:
             for _steam_identity_key, match in data.items():
                 if isinstance(match, dict) and match.get("found") and match.get("appid"):
                     appid = str(match["appid"])
-                    self._appid_to_identity_keys.setdefault(appid, []).append(identity_key)
+                    self._appid_to_identity_keys.setdefault(appid, []).append(_steam_identity_key)
         except (OSError, ValueError, TypeError):
             pass
         return self._appid_to_identity_keys

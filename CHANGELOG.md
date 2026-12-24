@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-24 20:50 — fix(core): Steam verification by AppID broken — identity_key vs _steam_identity_key
+- `app/controller.py:69`: `_seed_index()` appended `identity_key` (the imported utility function object) to
+  the appid→identity-keys index instead of `_steam_identity_key` (the loop variable). Every appid mapped to
+  a list containing the function object, so `_get_category_by_appid()` never found a match and Steam
+  verification by AppID never worked.
+
 ### 2026-12-24 20:25 — fix(core): discovery no longer refuses to scan when library root IS the app folder
 - `services/archive_service.py`: `discover()` returned empty results immediately when `is_app_folder(root)` was True, so a shared-library install (app inside the game folder) found zero games. Removed the early return: the root itself is now exempt from the app-folder check, and only subfolders that hold `steam_game_organizer.py` are still skipped. All 3 `DiscoverySkipsTheAppProjectFolder` tests pass.
 
