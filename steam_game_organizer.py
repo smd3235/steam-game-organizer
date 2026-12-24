@@ -160,22 +160,23 @@ def _handle_mark_installed_uri(uri, config, logger):
     _regenerate_catalog_and_open(config, logger)
     return 0
 
-def _cancel_planning(window, plan_holder, root, outcome):
-    """Cancel a scan or run in progress."""
+def _cancel_job(window, plan_holder, app, outcome):
+    """Cancel a scan or run in progress (PySide6 version)."""
     if window.job and not window.job.done.is_set():
         window.job.cancel()
-        window.title("Stopping the current game, then closing...")
-        window.cancel_btn.configure(state="disabled", text="STOPPING...")
+        window.setWindowTitle("Stopping the current game, then closing...")
+        window.cancel_btn.setEnabled(False)
+        window.cancel_btn.setText("STOPPING...")
         return
     window._closed = True
-    if window._pump:
+    if window._timer:
         try:
-            window.after_cancel(window._pump)
-        except (RuntimeError, ValueError):
+            window._timer.stop()
+        except RuntimeError:
             pass
-        window._pump = None
-    window.destroy()
-    root.quit()
+        window._timer = None
+    window.reject()
+    app.quit()
 
 def _extract_to_disk(args, config, logger):
     """The --extract command line: extract, print where it went, and exit."""

@@ -23,6 +23,19 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-24 18:45 — fix(uri): Extract button on game library.html did nothing
+- `core/handle_uri.py`, `core/handle_batch_uri.py`, `core/handle_multi_uri.py`: all three protocol-handler URI
+  dispatchers created a Tkinter `tk.Tk()` root and passed it as `master` to `BatchExtractWindow`, which is a
+  PySide6 `QDialog`. Tk and Qt cannot coexist in one process — the dialog never appeared, so clicking any
+  Extract/Extract All/Select games button in the catalog HTML was a dead link. Replaced Tk with `QApplication`,
+  `window.exec()` instead of `root.mainloop()`, `QMessageBox.critical()` instead of `tkinter.messagebox`, and
+  `setEnabled()`/`setText()` instead of `configure()`.
+- `steam_game_organizer.py`: replaced `_cancel_planning()` (Tkinter `root.quit()`, `window.destroy()`,
+  `after_cancel()`, `configure()`) with `_cancel_job()` (PySide6 `app.quit()`, `window.reject()`, timer stop,
+  `setEnabled()`/`setText()`).
+- `tests/test_the_entry_point_opens_the_wizard.py`: rewrote `test_a_failed_extract_quits_the_tk_loop` as
+  `test_a_failed_extract_quits_the_event_loop` for PySide6 instead of Tk.
+
 ### 2026-12-24 18:30 — fix(ui): setup button did nothing when opened from the main window
 - `steam_game_organizer.py`: `_open_setup()` called `app.exec()` which starts a new top-level event loop. When
   invoked from `MainWindow` (which already has one running), the setup dialog was created but never displayed,

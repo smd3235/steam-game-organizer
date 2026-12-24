@@ -5,14 +5,13 @@
     inline.
 """
 
-import subprocess
 from core.constants import APP_NAME
 from core.constants import NO_WINDOW
 from core.handle_batch_uri import _handle_batch_uri
 from core.handle_multi_uri import _handle_multi_uri
 from core.handle_open_folder_uri import _handle_open_folder_uri
 from core.handle_pick_launcher_uri import _handle_pick_launcher_uri
-from steam_game_organizer import _cancel_planning
+from steam_game_organizer import _cancel_job
 from steam_game_organizer import _handle_mark_installed_uri
 from steam_game_organizer import _handle_open_extracted_uri
 from steam_game_organizer import _handle_play_uri
@@ -27,10 +26,12 @@ def _handle_uri(uri, config, logger):
     extract shows the progress window. A refusal shows nothing on screen - the message is printed
     to stdout for the brief console the browser opens - because there is nothing to do.
     """
+    import subprocess
     from core.uri_actions import UriRefused
     from core.parse_uri import parse_uri
     from core.parse_setup_uri import parse_setup_uri
     from urllib.parse import urlsplit
+    from PySide6.QtWidgets import QApplication, QMessageBox
 
     parts = urlsplit(str(uri))
     action = (parts.netloc or parts.path.lstrip("/")).strip().casefold()
@@ -96,12 +97,9 @@ def _handle_uri(uri, config, logger):
     from services.batch_extract_service import BatchPlan, BatchItem
     from services.catalog_service import CatalogService
     from ui.batch_extract_window import run_batch_window
-    import tkinter as tk
-    import tkinter.messagebox as messagebox
     from services.extract_service import ExtractService
 
-    root = tk.Tk()
-    root.withdraw()
+    app = QApplication.instance() or QApplication([])
     outcome = {"code": 0}
 
     # Pre-validate the archive is readable by 7z before opening any UI. If 7z cannot
@@ -113,22 +111,18 @@ def _handle_uri(uri, config, logger):
         probe = subprocess.run([tool, "l", str(request.archive)], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
         if probe.returncode != 0:
             detail = (probe.stdout + probe.stderr).strip()[-300:]
-            messagebox.showerror(
+            QMessageBox.critical(
+                None,
                 "Cannot open archive",
                 f"7-Zip could not read {request.archive.name}.\n\nThe archive may be corrupt, "
                 f"still being copied, open in another program, or locked by antivirus on this "
                 f"PC.\n\n7-Zip said: {detail or '(no detail)'}")
-            try:
-                root.destroy()
-            except tk.TclError:
-                pass
             return 1
     else:
-        messagebox.showerror("No extraction tool", "The bundled 7z.exe is missing beside the app, so nothing can be unpacked.\n\nThe app's runtime folder should contain 7z.exe. This copy may be incomplete.")
-        try:
-            root.destroy()
-        except tk.TclError:
-            pass
+        QMessageBox.critical(
+            None,
+            "No extraction tool",
+            "The bundled 7z.exe is missing beside the app, so nothing can be unpacked.\n\nThe app's runtime folder should contain 7z.exe. This copy may be incomplete.")
         return 1
 
     # Build the plan synchronously so extraction can start immediately. The name map gives
@@ -158,20 +152,20 @@ def _handle_uri(uri, config, logger):
         from services.catalog_status import status_from_run, write_status
 
         write_status(config.library_root, status_from_run(job.plan, job), logger)
-        # Quit the Tk loop on every outcome - success, failure and cancel - so
-        # root.mainloop() below returns and this protocol-handler process exits.
-        # Only quitting on success left the handler wedged forever when a single
-        # extract failed, which looked exactly like a dead Extract button.
-        root.quit()
+        # Quit on every outcome - success, failure and cancel - so the process exits
+        # cleanly instead of wedging on a hidden window.
+        app.quit()
 
     # Open the window and start extraction immediately. on_finished is passed in
     # here, before run_batch_window() calls start(), so the finished callback is
     # already installed when the job thread reports done - the window cannot
-    # complete and leave root.mainloop() wedged on a handler with no callback.
+    # complete and leave the process wedged on a handler with no callback.
     plan_holder = {}
-    window = run_batch_window(root, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan, on_finished=finished)
-    window.cancel_btn.configure(state="disabled", text="CANCEL")
-    window.cancel_btn.configure(command=lambda: _cancel_planning(window, plan_holder, root, outcome))
+    window = run_batch_window(None, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan, on_finished=finished)
+    window.cancel_btn.setEnabled(False)
+    window.cancel_btn.setText("CANCEL")
+    window.cancel_btn.clicked.disconnect()
+    window.cancel_btn.clicked.connect(lambda: _cancel_job(window, plan_holder, app, outcome))
 
-    root.mainloop()
+    window.exec()
     return outcome["code"]

@@ -5,7 +5,7 @@
     inline.
 """
 
-from steam_game_organizer import _cancel_planning
+from steam_game_organizer import _cancel_job
 from steam_game_organizer import build_name_map
 from core.constants import APP_NAME
 
@@ -17,12 +17,10 @@ def _handle_batch_uri(uri, config, logger):
     minute and a window per click would be worse than no feedback, which is why _handle_uri stays headless; a
     category is twenty games and the library is a hundred and seventy-six, which is hours, and silence over hours
     is indistinguishable from a hung run. So the batch gets the window and the single keeps not having one.
-
-    tkinter is imported here rather than at module scope for the same reason the single path avoids it: a
-    console invocation of --uri must not pay for Tk it will not use.
     """
     from core.uri_actions import UriRefused
     from core.parse_batch_uri import parse_batch_uri
+    from PySide6.QtWidgets import QApplication
 
     try:
         request = parse_batch_uri(uri, config.library_root, config.extract_folders)
@@ -34,11 +32,9 @@ def _handle_batch_uri(uri, config, logger):
     from services.plan_batch import plan_batch
     from services.catalog_status import status_from_run, write_status
 
-    import tkinter as tk
     from ui.batch_extract_window import run_batch_window
 
-    root = tk.Tk()
-    root.withdraw()
+    app = QApplication.instance() or QApplication([])
     outcome = {"code": 0}
 
     # Build the plan synchronously so extraction can start immediately. plan_batch sniffs each archive for an
@@ -57,19 +53,21 @@ def _handle_batch_uri(uri, config, logger):
         # this is the durable one. A failure to write it is swallowed inside write_status: the games are
         # already unpacked by now and a browser that cannot be told must not fail the run.
         write_status(config.library_root, status_from_run(job.plan, job), logger)
-        # Quit the Tk loop on every outcome - success, failure and cancel - so
-        # root.mainloop() below returns and this protocol-handler process exits.
-        root.quit()
+        # Quit on every outcome - success, failure and cancel - so the process exits
+        # cleanly instead of wedging on a hidden window.
+        app.quit()
 
     # Open the window and start extraction immediately. on_finished is passed in
     # here, before run_batch_window() calls start(), so the finished callback is
     # already installed when the job thread reports done - the window cannot
-    # complete and leave root.mainloop() wedged on a handler with no callback.
+    # complete and leave the process wedged on a handler with no callback.
     plan_holder = {}
-    window = run_batch_window(root, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan, on_finished=finished)
-    window.cancel_btn.configure(state="disabled", text="CANCEL")
-    window.cancel_btn.configure(command=lambda: _cancel_planning(window, plan_holder, root, outcome))
+    window = run_batch_window(None, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan, on_finished=finished)
+    window.cancel_btn.setEnabled(False)
+    window.cancel_btn.setText("CANCEL")
+    window.cancel_btn.clicked.disconnect()
+    window.cancel_btn.clicked.connect(lambda: _cancel_job(window, plan_holder, app, outcome))
 
-    root.mainloop()
+    window.exec()
     # A closed window mid-run leaves the job cancelling itself; the code reflects what was actually unpacked.
     return outcome["code"]

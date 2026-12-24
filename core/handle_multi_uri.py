@@ -5,9 +5,8 @@
     inline.
 """
 
-import subprocess
 from core.constants import APP_NAME
-from steam_game_organizer import _cancel_planning
+from steam_game_organizer import _cancel_job
 from steam_game_organizer import build_name_map
 from core.constants import NO_WINDOW
 
@@ -19,9 +18,12 @@ def _handle_multi_uri(uri, config, logger):
     the library root. The plan is built directly rather than by scanning a category,
     so the multi-select can span categories or pick individual games.
     """
+    import subprocess
     from core.uri_actions import UriRefused
     from core.parse_multi_uri import parse_multi_uri
     from core.safe_folder_name import safe_folder_name
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    from services.extract_service import ExtractService
 
     try:
         request = parse_multi_uri(uri, config.library_root, config.extract_folders)
@@ -31,12 +33,8 @@ def _handle_multi_uri(uri, config, logger):
         return 2
     from services.batch_extract_service import BatchPlan, BatchItem
     from ui.batch_extract_window import run_batch_window
-    import tkinter as tk
-    import tkinter.messagebox as messagebox
-    from services.extract_service import ExtractService
 
-    root = tk.Tk()
-    root.withdraw()
+    app = QApplication.instance() or QApplication([])
     outcome = {"code": 0}
 
     # Pre-validate every archive is readable by 7z before opening any UI. If 7z cannot
@@ -49,22 +47,18 @@ def _handle_multi_uri(uri, config, logger):
             probe = subprocess.run([tool, "l", str(archive)], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
             if probe.returncode != 0:
                 detail = (probe.stdout + probe.stderr).strip()[-300:]
-                messagebox.showerror(
+                QMessageBox.critical(
+                    None,
                     "Cannot open archive",
                     f"7-Zip could not read {archive.name}.\n\nThe archive may be corrupt, still "
                     f"being copied, open in another program, or locked by antivirus on this PC.\n"
                     f"\n\n7-Zip said: {detail or '(no detail)'}")
-                try:
-                    root.destroy()
-                except tk.TclError:
-                    pass
                 return 1
     else:
-        messagebox.showerror("No extraction tool", "The bundled 7z.exe is missing beside the app, so nothing can be unpacked.\n\nThe app's runtime folder should contain 7z.exe. This copy may be incomplete.")
-        try:
-            root.destroy()
-        except tk.TclError:
-            pass
+        QMessageBox.critical(
+            None,
+            "No extraction tool",
+            "The bundled 7z.exe is missing beside the app, so nothing can be unpacked.\n\nThe app's runtime folder should contain 7z.exe. This copy may be incomplete.")
         return 1
 
     # Build the plan synchronously so extraction can start immediately. The plan is built
@@ -104,18 +98,20 @@ def _handle_multi_uri(uri, config, logger):
         from services.catalog_status import status_from_run, write_status
 
         write_status(config.library_root, status_from_run(job.plan, job), logger)
-        # Quit the Tk loop on every outcome - success, failure and cancel - so
-        # root.mainloop() below returns and this protocol-handler process exits.
-        root.quit()
+        # Quit on every outcome - success, failure and cancel - so the process exits
+        # cleanly instead of wedging on a hidden window.
+        app.quit()
 
     # Open the window and start extraction immediately. on_finished is passed in
     # here, before run_batch_window() calls start(), so the finished callback is
     # already installed when the job thread reports done - the window cannot
-    # complete and leave root.mainloop() wedged on a handler with no callback.
+    # complete and leave the process wedged on a handler with no callback.
     plan_holder = {}
-    window = run_batch_window(root, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan, on_finished=finished)
-    window.cancel_btn.configure(state="disabled", text="CANCEL")
-    window.cancel_btn.configure(command=lambda: _cancel_planning(window, plan_holder, root, outcome))
+    window = run_batch_window(None, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan, on_finished=finished)
+    window.cancel_btn.setEnabled(False)
+    window.cancel_btn.setText("CANCEL")
+    window.cancel_btn.clicked.disconnect()
+    window.cancel_btn.clicked.connect(lambda: _cancel_job(window, plan_holder, app, outcome))
 
-    root.mainloop()
+    window.exec()
     return outcome["code"]

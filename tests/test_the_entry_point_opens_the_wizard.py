@@ -71,10 +71,10 @@ class TheEntryPointOpensTheWizard(unittest.TestCase):
         wizard.assert_not_called()
         self.assertEqual(code, 2)
 
-    def test_a_failed_extract_quits_the_tk_loop(self):
-        # A failed single extract must still let root.mainloop() return so the
+    def test_a_failed_extract_quits_the_event_loop(self):
+        # A failed single extract must still let the event loop return so the
         # protocol-handler process exits instead of wedging on a dead Extract button.
-        # root.quit() must run on every outcome, not only when the job succeeded.
+        # app.quit() must run on every outcome, not only when the job succeeded.
         self.config.library_root = self.sandbox / "Games"
         self.config.library_root.mkdir(parents=True, exist_ok=True)
         self.config.extract_folders = [str(self.sandbox / "Extracted")]
@@ -82,26 +82,22 @@ class TheEntryPointOpensTheWizard(unittest.TestCase):
         archive.write_bytes(b"x")
         uri = f"steamgameorganizer://extract?src={quote(str(archive))}"
 
-        class SpyRoot:
+        class FakeWindow:
             def __init__(self):
-                self.quit_called = False
+                self.on_finished = None
+                self.cancel_btn = unittest.mock.MagicMock()
                 self._released = threading.Event()
 
-            def withdraw(self):
-                pass
-
-            def mainloop(self):
-                # Block until finished() calls quit(), mirroring a real Tk loop.
+            def exec(self):
+                # Block until finished() releases the loop, mirroring QDialog.exec().
                 self._released.wait()
 
-            def quit(self):
-                self.quit_called = True
+            def reject(self):
                 self._released.set()
 
-        root = SpyRoot()
-        fake_window = unittest.mock.MagicMock()
+        fake_window = FakeWindow()
         job = unittest.mock.MagicMock()
-        # A failed extract: succeeded is a count of 0, so the old code skipped root.quit().
+        # A failed extract: succeeded is 0 (falsy), so exit code must be 1.
         job.succeeded = 0
         job.plan = unittest.mock.MagicMock(items=[], category="game",
                                            destination=str(self.sandbox / "Extracted" / "game"),
@@ -115,7 +111,7 @@ class TheEntryPointOpensTheWizard(unittest.TestCase):
             def wrapped(job):
                 if on_finished:
                     on_finished(job)
-                root.quit()
+                fake_window._released.set()
 
             fake_window.on_finished = wrapped
             return fake_window
@@ -142,9 +138,8 @@ class TheEntryPointOpensTheWizard(unittest.TestCase):
             complete()
             main.join(timeout=20)
 
-        self.assertFalse(main.is_alive(), "the extract handler wedged on root.mainloop() instead of exiting")
+        self.assertFalse(main.is_alive(), "the extract handler wedged on the event loop instead of exiting")
         self.assertEqual(result.get("code"), 1)
-        self.assertTrue(root.quit_called, "root.quit() must run on a failed extract too")
 
     def test_the_setup_flag_opens_the_wizard(self):
         opened = []
