@@ -11,7 +11,6 @@ from core.handle_batch_uri import _handle_batch_uri
 from core.handle_multi_uri import _handle_multi_uri
 from core.handle_open_folder_uri import _handle_open_folder_uri
 from core.handle_pick_launcher_uri import _handle_pick_launcher_uri
-from steam_game_organizer import _cancel_job
 from steam_game_organizer import _handle_mark_installed_uri
 from steam_game_organizer import _handle_open_extracted_uri
 from steam_game_organizer import _handle_play_uri
@@ -96,10 +95,10 @@ def _handle_uri(uri, config, logger):
     logger.info("EXTRACT", f"URI_ACCEPTED src=[{request.archive}] dest=[{request.destination}]")
     from services.batch_extract_service import BatchPlan, BatchItem
     from services.catalog_service import CatalogService
-    from ui.batch_extract_window import run_batch_window
+    from ui.extract_result_window import show_extract_with_progress
     from services.extract_service import ExtractService
 
-    app = QApplication.instance() or QApplication([])
+    QApplication.instance() or QApplication([])
     outcome = {"code": 0}
 
     # Pre-validate the archive is readable by 7z before opening any UI. If 7z cannot
@@ -125,7 +124,7 @@ def _handle_uri(uri, config, logger):
             "The bundled 7z.exe is missing beside the app, so nothing can be unpacked.\n\nThe app's runtime folder should contain 7z.exe. This copy may be incomplete.")
         return 1
 
-    # Build the plan synchronously so extraction can start immediately. The name map gives
+    # Build the destination synchronously so extraction can start immediately. The name map gives
     # the clean Steam-name destination; falling back to the archive stem is fine on its own.
     name_map = build_name_map(logger, config.library_root)
 
@@ -140,32 +139,31 @@ def _handle_uri(uri, config, logger):
 
         dest = dest.parent / safe_folder_name(clean)
 
-    try:
-        size = request.archive.stat().st_size
-    except OSError:
-        size = 0
-    plan = BatchPlan(destination=dest, category=request.archive.stem, items=[BatchItem(archive=request.archive, destination=dest, name=request.archive.stem, size=size)], total_bytes=size)
-    plan.already_done = 0
+    outcome = {"code": 0}
 
-    def finished(job):
-        outcome["code"] = 0 if job.succeeded else 1
+    def on_done(result):
+        outcome["code"] = 0 if result.ok else 1
         from services.catalog_status import status_from_run, write_status
 
-        write_status(config.library_root, status_from_run(job.plan, job), logger)
-        # Quit on every outcome - success, failure and cancel - so the process exits
-        # cleanly instead of wedging on a hidden window.
-        app.quit()
+        # Build a minimal plan-shaped record for the catalog status file.
+        class _Job:
+            succeeded = result.ok
+            plan = BatchPlan(destination=dest, category=request.archive.stem,
+                             items=[BatchItem(archive=request.archive, destination=dest,
+                                              name=request.archive.stem, size=0)], total_bytes=0)
+        write_status(config.library_root, status_from_run(_Job().plan, _Job()), logger)
+        # Do NOT call app.quit() here - it would kill the event loop before
+        # _finish() in extract_result_window.py can show the result dialog.
+        # Let the dialog close naturally via self.accept() after the result
+        # view is shown, then window.exec() returns and we return the code.
 
-    # Open the window and start extraction immediately. on_finished is passed in
-    # here, before run_batch_window() calls start(), so the finished callback is
-    # already installed when the job thread reports done - the window cannot
-    # complete and leave the process wedged on a handler with no callback.
-    plan_holder = {}
-    window = run_batch_window(None, logger=logger, password=str(config.settings.get("zip_password", "") or ""), scanning=False, plan=plan, on_finished=finished)
-    window.cancel_btn.setEnabled(False)
-    window.cancel_btn.setText("CANCEL")
-    window.cancel_btn.clicked.disconnect()
-    window.cancel_btn.clicked.connect(lambda: _cancel_job(window, plan_holder, app, outcome))
-
+    # Open the single-extract progress dialog instantly, then the result dialog.
+    window = show_extract_with_progress(
+        None, request.archive, dest, logger,
+        password=str(config.settings.get("zip_password", "") or ""),
+        needs_install=False, on_done=on_done)
     window.exec()
+    # Quit the event loop now that the dialogs are closed, so the handler
+    # process exits cleanly instead of wedging.
+    QApplication.instance().quit()
     return outcome["code"]

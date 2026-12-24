@@ -23,6 +23,21 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-24 21:55 — fix(uri): HTML extract button UI now opens and extracts
+- `core/handle_uri.py`: `on_done` callback was calling `app.quit()` which killed the Qt event loop
+  before `_finish()` in `extract_result_window.py` could show the result dialog. The progress dialog
+  never appeared and nothing was extracted. Removed the `app.quit()` call - the dialog now closes
+  naturally via `self.accept()` after the result view is shown, then `window.exec()` returns and the
+  process exits with the correct code.
+
+### 2026-12-24 21:50 — fix(uri): HTML extract button opened batch window instead of progress dialog
+- `core/handle_uri.py`: Single-archive extracts from `steamgameorganizer://extract` links were routed through
+  `run_batch_window()` (the multi-game batch extract UI) instead of `show_extract_with_progress()`. The batch
+  window expects a full `BatchPlan` and runs headless in the protocol handler - the single-extract progress
+  dialog never appeared, so clicking Extract in the catalog HTML did nothing visible. Replaced with
+  `show_extract_with_progress()` which opens `ExtractProgressDialog` instantly, shows live progress while 7z
+  runs, then flips to the result view with the archive name, destination, and action buttons.
+
 ### 2026-12-24 21:40 — fix(ui): review screen locked up when accepting a game
 - `ui/widgets/artwork_panel.py`: `_scale_cover()` used `Image.LANCZOS` resampling on the Qt main thread.
   Steam banner images can be 4600x2150 or larger, and LANCZOS resizing blocked the event loop for seconds,
