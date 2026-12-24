@@ -54,7 +54,7 @@ def _handle_uri(uri, config, logger):
             # folder paths the page's own boxes hold, so the wizard opens on
             # the folders this reader already typed rather than the ones the
             # page was generated with.
-            result = _open_setup(config, logger, prefill=parse_setup_uri(uri))
+            result = _open_setup(None, config, logger, prefill=parse_setup_uri(uri))
             # Regenerate the catalog so the page's folder boxes reflect the
             # new config values instead of showing stale ones from before setup.
             if result is None:

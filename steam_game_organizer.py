@@ -64,18 +64,19 @@ def build_name_map(logger, library_root) -> dict:
     return name_map
 
 from core.constants import APP_NAME, NO_WINDOW
-def _open_setup(config, logger, prefill=None):
+def _open_setup(master, config, logger, prefill=None):
     """Open the three-folder setup wizard. Returns None on success, 0 if cancelled.
 
     A modal dialog shown within the existing event loop. Called both from the main
-    window's Setup button and from the protocol handler when no main window exists.
+    window's Setup button (master is the MainWindow) and from the protocol handler
+    when no main window exists (master is None).
     """
     from PySide6.QtWidgets import QApplication
     from ui.setup_window import SetupWindow
 
     if QApplication.instance() is None:
         QApplication([])
-    window = SetupWindow(None, config, logger, prefill=prefill)
+    window = SetupWindow(master, config, logger, prefill=prefill)
     # exec() shows the dialog modally and blocks until the reader closes it,
     # whether or not an event loop is already running. Do not connect rejected
     # to app.quit — that would close the entire application, not just the wizard.

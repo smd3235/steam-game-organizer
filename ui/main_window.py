@@ -399,12 +399,13 @@ class MainWindow(QMainWindow):
 
     def open_setup(self):
         from steam_game_organizer import _open_setup
-        _open_setup(self.config, self.logger)
+        _open_setup(self, self.config, self.logger)
 
     def regenerate_html(self):
         from services.catalog_service import CatalogService
         CatalogService(self.logger, extract_folders=self.config.extract_folders).generate(self.config.library_root)
         self.status.setText("Catalog HTML regenerated")
+        self.views["scan"]._feed("Catalog HTML regenerated")
 
     def health(self):
         from debug.diagnostics import Diagnostics

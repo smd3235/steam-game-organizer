@@ -23,6 +23,13 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-24 23:00 — fix(ui): scan area feedback after regenerate HTML; setup window parent
+- `ui/main_window.py`: `regenerate_html()` now also feeds a message to the scan view's activity area
+  so the user sees confirmation in the live scan area, not just the footer status bar.
+- `steam_game_organizer.py`: `_open_setup()` now accepts a `master` parent parameter. When called
+  from `MainWindow.open_setup()` it passes `self` as parent so the setup wizard displays properly
+  instead of as a detached white box. Protocol-handler calls still pass `None`.
+
 ### 2026-12-24 21:55 — fix(uri): HTML extract button UI now opens and extracts
 - `core/handle_uri.py`: `on_done` callback was calling `app.quit()` which killed the Qt event loop
   before `_finish()` in `extract_result_window.py` could show the result dialog. The progress dialog
