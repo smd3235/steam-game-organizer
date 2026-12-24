@@ -156,20 +156,20 @@ class ArchiveService:
         if not root.is_dir():
             result.errors.append(f"Library folder does not exist: {root}")
             return result
-        # Never scan the application's own folder as a game library. When the library root IS
-        # the app's project folder (steam_game_organizer.py lives here), discovery would pick up
-        # every .py, .dll, .zip, .7z, .rar under it as archives - including the app itself and
-        # every tool/runtime file it ships. Skip it entirely.
-        if is_app_folder(root):
-            result.errors.append(f"Library folder is the application itself - skipping: {root}")
-            return result
-        started = time.monotonic()
-        self.logger.info("ARCHIVE", f"DISCOVERY_START root=[{root}] new_only={int(new_only)} unlock_zip={int(unlock_zip)} preview_only={int(preview_only)}")
+        # Never scan the application's own folder as a game library. When the app is installed inside
+        # the library root - which is the default - every scan walked it as a folder of one game: the
+        # app itself, and the feed listed its runtime files, its bundled Python and its timezone
+        # tables as archives. Skip subfolders that hold the entry point (line 207), but never refuse
+        # to scan the root itself: in the shared-library layout the root IS the app folder and every
+        # game under it would vanish otherwise.
         reserved = {root / name for name in LIBRARY_RESERVED_DIRS}
         candidates = 0
         total_size = 0
         supported = 0
         skipped = 0
+
+        started = time.monotonic()
+        self.logger.info("ARCHIVE", f"DISCOVERY_START root=[{root}] new_only={int(new_only)} unlock_zip={int(unlock_zip)} preview_only={int(preview_only)}")
 
         # Incremental discovery: load directory mtimes from the last scan, skip whole
         # directories whose max file mtime hasn't changed. A library whose games haven't

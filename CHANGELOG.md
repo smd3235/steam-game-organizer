@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-24 20:25 — fix(core): discovery no longer refuses to scan when library root IS the app folder
+- `services/archive_service.py`: `discover()` returned empty results immediately when `is_app_folder(root)` was True, so a shared-library install (app inside the game folder) found zero games. Removed the early return: the root itself is now exempt from the app-folder check, and only subfolders that hold `steam_game_organizer.py` are still skipped. All 3 `DiscoverySkipsTheAppProjectFolder` tests pass.
+
 ### 2026-12-24 19:45 — test: removed obsolete Tkinter test files
 - Removed 6 test modules (~2,125 lines) that tested the old CustomTkinter UI, which has been fully replaced by PySide6:
   - `tests/test_render_integrity.py` — CustomTkinter colour/palette audit, `tk.Tk()` root
