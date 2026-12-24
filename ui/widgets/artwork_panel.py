@@ -66,14 +66,28 @@ class ArtworkPanel(QFrame):
 
         Returns a new PIL image exactly target_w x target_h. No distortion: the source
         aspect ratio is preserved; excess edges are cropped (center) to fill the box.
+
+        Uses BICUBIC resampling (fast, good enough for UI banners) instead of LANCZOS
+        (slow, overkill for on-screen display). Very large images are downscaled first
+        with the fast BOX filter so the main thread is not blocked for seconds.
         """
         src_w, src_h = img.size
         if src_w < 1 or src_h < 1 or target_w < 1 or target_h < 1:
             return img
+        # Fast pre-downscale for very large images so LANCZOS/BICUBIC doesn't block
+        # the UI thread on multi-megapixel Steam banners.
+        max_side = max(src_w, src_h)
+        if max_side > 4000:
+            scale = 4000.0 / max_side
+            img = img.resize(
+                (max(1, int(round(src_w * scale))), max(1, int(round(src_h * scale)))),
+                Image.BOX,
+            )
+            src_w, src_h = img.size
         scale = max(target_w / src_w, target_h / src_h)
         new_w = max(1, int(round(src_w * scale)))
         new_h = max(1, int(round(src_h * scale)))
-        img = img.resize((new_w, new_h), Image.LANCZOS)
+        img = img.resize((new_w, new_h), Image.BICUBIC)
         left = (new_w - target_w) // 2
         top = (new_h - target_h) // 2
         right = left + target_w

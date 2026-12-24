@@ -23,6 +23,13 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-24 21:40 — fix(ui): review screen locked up when accepting a game
+- `ui/widgets/artwork_panel.py`: `_scale_cover()` used `Image.LANCZOS` resampling on the Qt main thread.
+  Steam banner images can be 4600x2150 or larger, and LANCZOS resizing blocked the event loop for seconds,
+  making the app appear completely frozen when Accept triggered artwork loading for the next game. Switched
+  to `Image.BICUBIC` (fast, good enough for UI banners) and added a fast `Image.BOX` pre-downscale for
+  images larger than 4000px so the main thread is never blocked for more than a fraction of a second.
+
 ### 2026-12-24 21:15 — fix(uri): catalog HTML buttons clobbered / double-triggered
 - `services/catalog_service.py`: The "Open source" button handler used `.btn-folder` which also matches
   pick-launcher and mark-installed buttons (they share that class), so when a game folder was typed it
