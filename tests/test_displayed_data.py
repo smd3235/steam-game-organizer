@@ -20,6 +20,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from PySide6.QtWidgets import QApplication, QWidget
 
 from app.controller import AppController
 from app.events import EventBus
@@ -32,6 +33,7 @@ from services.steam_service import SteamService
 from ui.palette import GREEN, ORANGE
 from ui.widgets.game_card import GameCard
 from utils.filename_utils import identity_key
+from tests.tk_support import close_qapp
 
 # TheScanSummaryReachesTheNextSession extracted to tests\the_scan_summary_reaches_the_next_session.py — see that module for its definition.
 from tests.test_the_scan_summary_reaches_the_next_session import TheScanSummaryReachesTheNextSession
@@ -51,20 +53,36 @@ from tests.test_steam_tags_are_actually_read import SteamTagsAreActuallyRead
 # neither carries tags - Steam's store tags are community-curated and rendered into the store page's HTML.
 
 
+def _bg_color(widget) -> str:
+    """The background color from a QLabel's stylesheet, or "" if none is set."""
+    sheet = widget.styleSheet()
+    for part in sheet.split(";"):
+        part = part.strip()
+        if part.startswith("background-color:"):
+            return part.split(":", 1)[1].strip()
+    return ""
+
+
+def _fg_color(widget) -> str:
+    """The text color from a QLabel's stylesheet, or "" if none is set."""
+    sheet = widget.styleSheet()
+    for part in sheet.split(";"):
+        part = part.strip()
+        if part.startswith("color:"):
+            return part.split(":", 1)[1].strip()
+    return ""
 
 
 class MatchConfidenceIsVisibleAsAWarning(unittest.TestCase):
     """A doubtful match has to look doubtful, not merely be described in passing."""
 
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
     def setUp(self):
-        try:
-            import tkinter as tk
-        except ImportError as exc:
-            raise AssertionError(f"tkinter is required and is missing: {exc}") from exc
-        self.tk = tk
-        self.root = tk.Tk()
-        self.root.withdraw()
-        self.addCleanup(self.root.destroy)
+        self.root = QWidget()
+        self.addCleanup(lambda: close_qapp(self.root))
 
     def _card(self, confidence, score=0.0):
         archive = _ArchiveForCard(confidence, score)
@@ -72,14 +90,14 @@ class MatchConfidenceIsVisibleAsAWarning(unittest.TestCase):
 
     def _colours(self, card):
         """The pill's own colours, read back off the widget rather than off the source."""
-        return card.conf.cget("fg_color"), card.conf.cget("text_color")
+        return _bg_color(card.conf), _fg_color(card.conf)
 
     def test_a_high_confidence_match_is_green(self):
         card = self._card("High", 0.98)
         background, _ = self._colours(card)
         self.assertEqual(background, GREEN, "a High confidence match is not distinguished from a doubtful one")
-        self.assertIn("High", card.conf.cget("text"))
-        self.assertIn("0.98", card.conf.cget("text"), "the score is not shown, so 'High' cannot be judged against 'Medium'")
+        self.assertIn("High", card.conf.text())
+        self.assertIn("0.98", card.conf.text(), "the score is not shown, so 'High' cannot be judged against 'Medium'")
 
     def test_a_medium_confidence_match_is_not_green(self):
         """The whole point of the pill. In grey text it was present and invisible as a warning."""
@@ -91,20 +109,21 @@ class MatchConfidenceIsVisibleAsAWarning(unittest.TestCase):
         card = self._card("", 0.0)
         background, _ = self._colours(card)
         self.assertNotEqual(background, GREEN, "a match with no confidence reads as certain")
-        self.assertIn("Unscored", card.conf.cget("text"))
+        self.assertIn("Unscored", card.conf.text())
 
     def test_an_unmatched_game_shows_no_confidence_at_all(self):
         """There is nothing to be confident about, and a pill would imply there was."""
         card = GameCard(self.root, _ArchiveForCard("", 0.0, found=False), lambda a: None)
-        self.assertEqual(card.conf.cget("text"), "", "an unmatched game is shown a confidence pill")
+        self.assertEqual(card.conf.text(), "", "an unmatched game is shown a confidence pill")
 
     def test_a_skipped_game_is_also_left_without_the_pill(self):
         archive = _ArchiveForCard("Medium", 0.7)
         archive.decision.skipped = True
         card = GameCard(self.root, archive, lambda a: None)
-        self.assertEqual(card.badge.cget("text"), "SKIPPED")
-        self.assertEqual(card.conf.cget("text"), "", "a skipped archive shows a confidence pill beside its SKIPPED badge")
-        self.assertNotEqual(card.conf.cget("fg_color"), ORANGE, "an emptied pill kept the warning fill, so a skipped game still looks doubtful")
+        self.assertEqual(card.badge.text(), "SKIPPED")
+        self.assertEqual(card.conf.text(), "", "a skipped archive shows a confidence pill beside its SKIPPED badge")
+        self.assertNotEqual(_fg_color(card.conf), ORANGE, "an emptied pill kept the warning fill, so a skipped game still looks doubtful")
+
 
 # GREEN is imported from ui.palette rather than written out here. It was a literal in this file, holding a
 # value from the generated catalog's CSS (`--good`) rather than the Tkinter theme's green, so it had drifted
@@ -117,6 +136,7 @@ class _Decision:
     changed_from_suggestion = False
     skipped = False
 
+
 class _ArchiveForCard:
     """The three attributes GameCard reads. Everything else it touches is defensive."""
 
@@ -128,6 +148,6 @@ class _ArchiveForCard:
         self.path = Path("Loop Miner.zip")
         self.identity_key = identity_key("Loop Miner")
 
+
 if __name__ == "__main__":
     unittest.main()
-

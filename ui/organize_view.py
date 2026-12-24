@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import ctypes
 import time
+import logging
 from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
@@ -28,8 +29,10 @@ from PySide6.QtWidgets import (
 )
 
 from .phase_timeline import PhaseTimeline
-from .theme import load_ui, ACCENT_HI, ACCENT_HOVER, BG, BORDER, CYAN, DANGER, DANGER_HOVER, DANGER_TEXT, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, RED, TEXT, human_size, pill, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QCheckBox as _QCheckBox, QTextEdit as _QTextEdit  # noqa: F401
+from .theme import load_ui, find_child, ACCENT_HI, ACCENT_HOVER, BG, BORDER, CYAN, DANGER, DANGER_HOVER, DANGER_TEXT, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, RED, TEXT, human_size, pill, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QCheckBox as _QCheckBox, QTextEdit as _QTextEdit  # noqa: F401
 from ui.theme import Tooltip  # noqa: F401
+
+log = logging.getLogger(__name__)
 
 # Visual treatment per processing stage. 'failed' is deliberately the loudest color so a conversion that
 # did not happen is impossible to miss while scrolling past.
@@ -59,11 +62,13 @@ ORGANIZE_STAGE_SPAN = {"extracting": (0.00, 0.30), "compressing": (0.30, 0.85), 
 _UI_DIR = Path(__file__).resolve().parent / "forms"
 
 
-def _replace_placeholder(placeholder, replacement):
+def _replace_placeholder(placeholder, replacement, logger=None):
     """Replace a placeholder widget in its parent layout with *replacement*."""
     parent = placeholder.parentWidget()
     layout = parent.layout()
     if layout is None:
+        if logger:
+            logger.warning("UI", "REPLACE_PLACEHOLDER_FAILED parent has no layout")
         return
     idx = layout.indexOf(placeholder)
     if idx < 0:
@@ -74,9 +79,9 @@ def _replace_placeholder(placeholder, replacement):
 
 
 class OrganizeView(QFrame):
-    def __init__(self, parent, controller, state, on_done, on_cancel=None, on_start=None):
+    def __init__(self, parent, controller, state, on_done, on_cancel=None, on_start=None, logger=None):
         super().__init__(parent)
-        self.setStyleSheet(f"background-color: {BG}; border: none;")
+        self.logger = logger
         self.controller = controller
         self.state = state
         self.on_done = on_done
@@ -94,31 +99,33 @@ class OrganizeView(QFrame):
         self._reset_live_state()
 
         # Load the screen layout from the .ui file (designed in Qt Designer).
-        self._screen = load_ui(str(_UI_DIR / "organize_view.ui"), self)
-        self._screen.setStyleSheet(f"background-color: {BG}; border: none;")
+        self._screen = load_ui(str(_UI_DIR / "organize_view.ui"), self, logger=self.logger)
+        # Override the .ui file's hardcoded minimumSize (1400x900) so the screen can
+        # shrink on small displays and expand on large ones.
+        self._screen.setMinimumSize(0, 0)
         # 2026-12-23: OrganizeView is a plain QFrame with no layout of its own,
         # so self.layout() was None and addWidget crashed. Give it a layout that
         # holds the loaded .ui screen.
         self.setLayout(QVBoxLayout())
-        self.layout().addWidget(self._screen)
+        self.layout().addWidget(self._screen, stretch=1)
 
         # --- references to widgets defined in organize_view.ui ---
-        self.plan_label = self._screen.findChild(QLabel, "planLabel")
-        self.start_btn = self._screen.findChild(QPushButton, "startBtn")
+        self.plan_label = find_child(self._screen,QLabel, "planLabel", logger=self.logger)
+        self.start_btn = find_child(self._screen,QPushButton, "startBtn", logger=self.logger)
         self.start_btn.clicked.connect(self.start_organize)
-        self.cancel_btn = self._screen.findChild(QPushButton, "cancelBtn")
+        self.cancel_btn = find_child(self._screen,QPushButton, "cancelBtn", logger=self.logger)
         self.cancel_btn.clicked.connect(self.cancel_run)
         self.cancel_btn.setEnabled(False)
-        self.preview_var = self._screen.findChild(QCheckBox, "previewVar")
+        self.preview_var = find_child(self._screen,QCheckBox, "previewVar", logger=self.logger)
         self.preview_var.setChecked(self.preview_only)
         self.preview_var.stateChanged.connect(self._toggle_preview)
 
         # Plan text area
-        self.list = self._screen.findChild(QTextEdit, "list")
+        self.list = find_child(self._screen,QTextEdit, "list", logger=self.logger)
         self.list.setReadOnly(True)
 
         # Live per-file panel (replaces work placeholder)
-        work_placeholder = self._screen.findChild(QFrame, "work")
+        work_placeholder = find_child(self._screen,QFrame, "work", logger=self.logger)
         self.work = QFrame(self._screen)
         self.work.setStyleSheet(f"background-color: {PANEL2}; border: 1px solid {BORDER}; border-radius: 4px;")
         work_layout = QGridLayout(self.work)
@@ -127,7 +134,7 @@ class OrganizeView(QFrame):
         work_layout.setColumnStretch(0, 1)
         work_layout.setRowStretch(2, 1)
         self.work.hide()
-        _replace_placeholder(work_placeholder, self.work)
+        _replace_placeholder(work_placeholder, self.work, logger=self.logger)
 
         # ── HEADER ── Stage pill + file name + game name
         header_frame = QFrame(self.work)
@@ -140,7 +147,7 @@ class OrganizeView(QFrame):
         self.stage_pill = pill(header_frame, "WORKING", "muted")
         header_layout.addWidget(self.stage_pill)
 
-        self.file_label = self._screen.findChild(QLabel, "fileLabel")
+        self.file_label = find_child(self._screen,QLabel, "fileLabel", logger=self.logger)
         self.file_label.setStyleSheet(f"color: {TEXT}; font-weight: bold; font-size: 12px; background-color: {PANEL2};")
         header_layout.addWidget(self.file_label, stretch=1)
 
@@ -155,7 +162,7 @@ class OrganizeView(QFrame):
         feed_layout.setSpacing(0)
         work_layout.addWidget(feed_frame, 2, 0)
 
-        self.feed = self._screen.findChild(QTextEdit, "feed")
+        self.feed = find_child(self._screen,QTextEdit, "feed", logger=self.logger)
         self.feed.setReadOnly(True)
         self.feed.setMaximumHeight(105)
         feed_layout.addWidget(self.feed)
@@ -168,8 +175,8 @@ class OrganizeView(QFrame):
         footer_layout.setSpacing(0)
         work_layout.addWidget(footer, 3, 0)
 
-        self.pressure = self._screen.findChild(QLabel, "pressure")
-        self.metrics = self._screen.findChild(QLabel, "metrics")
+        self.pressure = find_child(self._screen,QLabel, "pressure", logger=self.logger)
+        self.metrics = find_child(self._screen,QLabel, "metrics", logger=self.logger)
 
     def _clear_feed(self):
         self.feed.clear()

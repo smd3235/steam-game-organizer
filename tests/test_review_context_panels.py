@@ -11,20 +11,14 @@ suggestion. So these read the labels that were actually created.
 Every assertion here is on rendered text or on a live widget option. None of
 them reads the source, because the source can describe the fix and pass.
 """
-
 from __future__ import annotations
-
-import unittest
-import tkinter as tk
-from pathlib import Path
 
 from core.constants import CategoryEvidence
 from core.models import GameArchive, OrganizationDecision, SteamMatch
 from ui.widgets.category_evidence_panel import CategoryEvidencePanel
 from ui.widgets.metadata_panel import MetadataPanel
-from tests.test_ui_geometry import _measured_window
-from tests.tk_support import close_root, require_tk, sandbox_app
 from tests.test_helpers import shown
+
 
 # ThePopulatedReviewScreenTests extracted to tests\the_populated_review_screen_tests.py — see that module for its definition.
 from tests.test_the_populated_review_screen_tests import ThePopulatedReviewScreenTests
@@ -32,8 +26,4 @@ from tests.test_the_populated_review_screen_tests import ThePopulatedReviewScree
 from tests.test_category_evidence_panel_tests import CategoryEvidencePanelTests
 # EmptyTagsRowIsSuppressed extracted to tests\empty_tags_row_is_suppressed.py — see that module for its definition.
 from tests.test_empty_tags_row_is_suppressed import EmptyTagsRowIsSuppressed
-
-
-if __name__ == "__main__":
-    unittest.main()
 

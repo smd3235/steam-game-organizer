@@ -2,6 +2,8 @@ import unittest
 import time
 from app.jobs import JobManager
 from core.exceptions import CancellationError
+from PySide6.QtWidgets import QApplication, QWidget
+from tests.tk_support import close_qapp, sandbox_app
 
 
 class TestLifecycle(unittest.TestCase):
@@ -44,16 +46,15 @@ class TestStartupSweepIsCancelledOnShutdown(unittest.TestCase):
     the callback makes once the app is closed, and a real timer would only make that harder to see.
     """
 
+    @classmethod
+    def setUpClass(cls):
+        cls.qapp = QApplication.instance() or QApplication([])
+
     def setUp(self):
-        from tests.tk_support import require_tk, close_root, sandbox_app
-
-        require_tk(self)
-        import tkinter as tk
-
-        self.tk = tk
-        self.root = tk.Tk()
-        self.addCleanup(close_root, self.root)
-        self.app = sandbox_app(self, self.root)
+        self.root = QWidget()
+        self.addCleanup(close_qapp, self.root)
+        self.app = sandbox_app(self, self.qapp)
+        self.qapp.processEvents()
 
     def test_the_startup_sweep_does_nothing_once_the_app_has_closed(self):
         walked = []
@@ -67,9 +68,9 @@ class TestStartupSweepIsCancelledOnShutdown(unittest.TestCase):
         # The timer is registered at construction, so it has to be there before shutdown has a chance to
         # cancel it - otherwise a test asserting only the "None afterwards" half passes on an app that
         # never scheduled a sweep at all.
-        self.assertIsNotNone(self.app._sweep_handle, "no startup sweep timer was registered, so there is nothing for this to cancel")
+        self.assertIsNotNone(self.app._sweep_timer, "no startup sweep timer was registered, so there is nothing for this to cancel")
         self.app.shutdown()
-        self.assertIsNone(self.app._sweep_handle, "shutdown left the startup sweep timer armed")
+        self.assertIsNone(self.app._sweep_timer, "shutdown left the startup sweep timer armed")
 
     def test_the_sweep_still_runs_on_an_app_that_is_open(self):
         # The guard must not turn the sweep off: this is the only moment clearing abandoned staging folders

@@ -35,14 +35,14 @@ class GameCard(QFrame):
         self.setStyleSheet(f"background-color: {PANEL}; border: 1px solid {BORDER}; border-radius: 4px;")
         self.setFrameStyle(QFrame.StyledPanel)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(4)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(6)
 
         # Left accent strip: a thin colored bar showing the matched category at a glance.
         cat = archive.decision.category or "Unsorted"
         strip_color = _CATEGORY_COLORS.get(cat, MUTED)
         self._strip = QFrame(self)
-        self._strip.setFixedHeight(14)
+        self._strip.setFixedHeight(16)
         self._strip.setStyleSheet(f"background-color: {strip_color}; border: none; border-radius: 2px;")
         layout.addWidget(self._strip)
 
@@ -50,13 +50,13 @@ class GameCard(QFrame):
         top.setStyleSheet(f"background-color: {PANEL}; border: none;")
         top_layout = QHBoxLayout(top)
         top_layout.setContentsMargins(0, 0, 0, 0)
-        top_layout.setSpacing(6)
+        top_layout.setSpacing(8)
         self.title = QLabel(archive.steam.name or archive.display_name, top)
-        self.title.setStyleSheet(f"color: {TEXT}; font-weight: bold; font-size: 12px; background-color: {PANEL};")
+        self.title.setStyleSheet(f"color: {TEXT}; font-weight: bold; font-size: 14px; background-color: {PANEL};")
         self.title.setWordWrap(True)
         top_layout.addWidget(self.title, stretch=1)
         self.badge = QLabel("NEW", top)
-        self.badge.setStyleSheet(f"background-color: {ACCENT}; color: white; border-radius: 4px; padding: 2px 6px; font-weight: bold; font-size: 11px;")
+        self.badge.setStyleSheet(f"background-color: {ACCENT}; color: white; border-radius: 5px; padding: 3px 8px; font-weight: bold; font-size: 11px;")
         top_layout.addWidget(self.badge)
         self.conf = QLabel("", top)
         self.conf.setStyleSheet(f"color: {MUTED}; background-color: {PANEL}; font-weight: bold; font-size: 11px;")
@@ -64,10 +64,10 @@ class GameCard(QFrame):
         layout.addWidget(top)
 
         self.status = QLabel("Steam match pending", self)
-        self.status.setStyleSheet(f"color: {MUTED}; background-color: {PANEL}; font-size: 11px;")
+        self.status.setStyleSheet(f"color: {MUTED}; background-color: {PANEL}; font-size: 12px; font-weight: bold;")
         layout.addWidget(self.status)
         self.meta = QLabel(archive.extension.upper().lstrip(".") + "  •  " + archive.path.name, self)
-        self.meta.setStyleSheet(f"color: {MUTED}; background-color: {PANEL}; font-size: 11px;")
+        self.meta.setStyleSheet(f"color: {MUTED}; background-color: {PANEL}; font-size: 12px;")
         layout.addWidget(self.meta)
 
         self._overlay = None
@@ -185,26 +185,26 @@ class GameCard(QFrame):
         if s.found:
             self.title.setText(s.name or self.archive.display_name)
             self.status.setText(f"✓  {s.name}  •  AppID {s.appid}")
-            self.status.setStyleSheet(f"color: {GREEN}; background-color: {PANEL}; font-size: 11px;")
+            self.status.setStyleSheet(f"color: {GREEN}; background-color: {PANEL}; font-size: 12px; font-weight: bold;")
             self.badge.setText("MATCHED")
-            self.badge.setStyleSheet(f"background-color: {GREEN}; color: #071b12; border-radius: 4px; padding: 2px 6px; font-weight: bold; font-size: 11px;")
+            self.badge.setStyleSheet(f"background-color: {GREEN}; color: #071b12; border-radius: 5px; padding: 3px 8px; font-weight: bold; font-size: 11px;")
             self._show_confidence(s)
         else:
             self.status.setText("!  Steam match not found")
-            self.status.setStyleSheet(f"color: {ORANGE if s.reason else MUTED}; background-color: {PANEL}; font-size: 11px;")
+            self.status.setStyleSheet(f"color: {ORANGE if s.reason else MUTED}; background-color: {PANEL}; font-size: 12px; font-weight: bold;")
             self.badge.setText("REVIEW")
-            self.badge.setStyleSheet(f"background-color: {ORANGE}; color: #211505; border-radius: 4px; padding: 2px 6px; font-weight: bold; font-size: 11px;")
+            self.badge.setStyleSheet(f"background-color: {ORANGE}; color: #211505; border-radius: 5px; padding: 3px 8px; font-weight: bold; font-size: 11px;")
         if self.archive.decision.skipped:
             self.status.setText("↷  Skipped — archive will remain untouched")
-            self.status.setStyleSheet(f"color: {MUTED}; background-color: {PANEL}; font-size: 11px;")
+            self.status.setStyleSheet(f"color: {MUTED}; background-color: {PANEL}; font-size: 12px; font-weight: bold;")
             self.badge.setText("SKIPPED")
-            self.badge.setStyleSheet(f"background-color: {PANEL3}; color: {MUTED}; border-radius: 4px; padding: 2px 6px; font-weight: bold; font-size: 11px;")
+            self.badge.setStyleSheet(f"background-color: {PANEL3}; color: {MUTED}; border-radius: 5px; padding: 3px 8px; font-weight: bold; font-size: 11px;")
             self.conf.setText("")
             self.conf.setStyleSheet(f"color: {MUTED}; background-color: {PANEL}; font-weight: bold; font-size: 11px;")
         elif s.found:
             edited = " • edited" if self.archive.decision.changed_from_suggestion else ""
             self.meta.setText(f"{self.archive.decision.category}{edited}  •  {self.archive.path.name}")
-            self.meta.setStyleSheet(f"color: {CYAN if edited else MUTED}; background-color: {PANEL}; font-size: 11px;")
+            self.meta.setStyleSheet(f"color: {CYAN if edited else MUTED}; background-color: {PANEL}; font-size: 12px;")
         elif not self.archive.decision.skipped:
             self._start_badge_pulse()
 

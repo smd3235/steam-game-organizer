@@ -8,14 +8,17 @@
       but the old .ui lacked (categoryCombo, acceptDetailBtn, skipDetailBtn, wrongMatchDetailBtn,
       useAllBtn, approveAllButton, continueButton) are present. Colours standardised to ui/palette.py;
       fixedSize replaced with minimumHeight + stretch so the screen responds to window size. -->
+ <!-- 2026-12-24: Readability + sizing fix. Reduced minimumSize from 1400x900 so the view isn't
+      locked to a large reserved canvas. Bumped muted labels from #9aa6b7 11px to #b8c4d4 12px
+      for better contrast on the dark background. -->
  <class>ReviewView</class>
- <widget class="QFrame" name="ReviewView">
-  <property name="minimumSize">
-   <size>
-    <width>1400</width>
-    <height>900</height>
-   </size>
-  </property>
+  <widget class="QFrame" name="ReviewView">
+   <property name="minimumSize">
+    <size>
+     <width>1100</width>
+     <height>700</height>
+    </size>
+   </property>
   <property name="styleSheet">
    <string notr="true">background-color: #0f1117; border: none;</string>
   </property>
@@ -72,19 +75,19 @@
     <property name="text">
      <string>Verification idle</string>
     </property>
-    <property name="styleSheet">
-     <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 12px; background-color: #0f1117;</string>
-    </property>
-   </widget>
-  </item><item>
-   <widget class="QLabel" name="summary">
-    <property name="text">
-     <string/>
-    </property>
-    <property name="styleSheet">
-     <string notr="true">color: #f4f7fb; font-weight: bold; font-size: 12px; background-color: #0f1117;</string>
-    </property>
-   </widget>
+     <property name="styleSheet">
+      <string notr="true">color: #b8c4d4; font-weight: bold; font-size: 12px; background-color: #0f1117;</string>
+     </property>
+    </widget>
+   </item><item>
+    <widget class="QLabel" name="summary">
+     <property name="text">
+      <string/>
+     </property>
+     <property name="styleSheet">
+      <string notr="true">color: #f4f7fb; font-weight: bold; font-size: 12px; background-color: #0f1117;</string>
+     </property>
+    </widget>
   </item><item>
    <widget class="QFrame" name="searchFrame">
     <property name="styleSheet">
@@ -253,7 +256,7 @@
           <string>Select a game to review it.</string>
          </property>
          <property name="styleSheet">
-          <string notr="true">color: #9aa6b7; font-size: 14px; font-weight: bold; background-color: #0f1117;</string>
+          <string notr="true">color: #b8c4d4; font-size: 14px; font-weight: bold; background-color: #0f1117;</string>
          </property>
          <property name="wordWrap">
           <bool>true</bool>
@@ -265,7 +268,7 @@
           <string/>
          </property>
          <property name="styleSheet">
-          <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 12px; background-color: #1e2430; border-radius: 8px; padding: 6px 12px;</string>
+          <string notr="true">color: #b8c4d4; font-weight: bold; font-size: 12px; background-color: #1e2430; border-radius: 8px; padding: 6px 12px;</string>
          </property>
         </widget>
        </item></layout>
@@ -307,12 +310,12 @@
       <property name="text">
        <string>TITLE</string>
       </property>
-      <property name="styleSheet">
-       <string notr="true">color: #9aa6b7; font-size: 10px; font-weight: bold; background-color: #0f1117;</string>
-      </property>
-     </widget>
-    </item><item>
-     <widget class="QLineEdit" name="titleEntry">
+        <property name="styleSheet">
+         <string notr="true">color: #b8c4d4; font-size: 11px; font-weight: bold; background-color: #0f1117;</string>
+        </property>
+       </widget>
+      </item><item>
+       <widget class="QLineEdit" name="titleEntry">
       <property name="text">
        <string/>
       </property>
@@ -496,14 +499,14 @@
     <property name="text">
      <string>No game selected.</string>
     </property>
-    <property name="styleSheet">
-     <string notr="true">color: #9aa6b7; font-size: 12px; background-color: #0f1117;</string>
-    </property>
-    <property name="alignment">
-     <set>Qt::AlignCenter</set>
-    </property>
-   </widget>
-  </item></layout>
+     <property name="styleSheet">
+      <string notr="true">color: #b8c4d4; font-size: 12px; background-color: #0f1117;</string>
+     </property>
+     <property name="alignment">
+      <set>Qt::AlignCenter</set>
+     </property>
+    </widget>
+   </item></layout>
   <!-- header: stage pill + title -->
   
   

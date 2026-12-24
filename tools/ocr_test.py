@@ -59,7 +59,7 @@ except ImportError:
 # =============================================================================
 
 SCREEN_HEADERS: dict[str, list[str]] = {
-    "scan": ["GAME ARCHIVE SCANNER"],
+    "scan": ["COMMAND CENTER", "Game Archive Scanner"],
     "review": ["GAME REVIEW"],
     "organize": ["ORGANIZE ACCEPTED GAMES"],
     "artwork": ["ARTWORK", "STEAM ASSETS"],

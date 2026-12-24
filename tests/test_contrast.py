@@ -14,7 +14,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ui.palette import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT, ACCENT_HOVER, ACCENT_HI, CYAN, GREEN, ORANGE, RED, PINK, SKY, PILL_KINDS, DANGER, DANGER_TEXT, ENTRY_BG
+from ui.palette import BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, MUTED_BRIGHT, ACCENT, ACCENT_HOVER, ACCENT_HI, CYAN, GREEN, ORANGE, RED, PINK, SKY, PILL_KINDS, DANGER, DANGER_TEXT, ENTRY_BG
 
 # WCAG AA for normal text. The pills and buttons use small bold type, so 4.5:1 applies rather than the 3:1
 # large-text allowance.
@@ -56,6 +56,9 @@ PAIRS = [
     ("muted text on panel", MUTED, PANEL),
     ("muted text on raised panel", MUTED, PANEL2),
     ("muted text on chip", MUTED, PANEL3),
+    ("muted bright text on background", MUTED_BRIGHT, BG),
+    ("muted bright text on panel", MUTED_BRIGHT, PANEL),
+    ("muted bright text on raised panel", MUTED_BRIGHT, PANEL2),
     ("accent heading on background", ACCENT_HI, BG),
     ("accent heading on panel", ACCENT_HI, PANEL),
     ("cyan on panel", CYAN, PANEL),

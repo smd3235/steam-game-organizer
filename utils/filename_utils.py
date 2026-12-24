@@ -53,7 +53,7 @@ CONTENT_TAG = re.compile(
 def normalize_name(value: str) -> str:
     """Strip packaging words from an archive or folder name to leave the game's title.
 
-    Removes release-group tags (FitGirl, DODI, TENOKE…), region/language tags
+    Removes release-group tags (FitGirl, DODI, TENOKE, RUNE…), region/language tags
     (MULTI5, USA, EUR, JAP…), crack-by credits (CRACKED BY GROUP), content tags
     (UNCUT, UNCENSORED, GORE, NODVD…), standalone/only markers, trailing indicators
     ((2), [Copy], v2…), multi/proper/portable/ISO suffixes, dates glued to the
@@ -63,6 +63,12 @@ def normalize_name(value: str) -> str:
     p = Path(value)
     if p.suffix.lower() in ARCHIVE_EXTENSIONS:
         value = p.stem
+    # Release group at START of filename: "RUNE-Game Title" → "Game Title".
+    # This must run BEFORE the camelCase splitting below, because splitting
+    # "FitGirl" into "Fit Girl" would break the leading-tag match and leave
+    # the release group attached to the title. Runs before the inline tag rule so a
+    # leading tag only loses itself, never the title that follows it.
+    value = re.sub(r"^(?:fitgirl|tenoke|dodi|rune|repack(?:ed|ing)?|reloaded|razor\s*1911|steam[\s._\-]*rip|steam[\s._\-]*rg|drm[\s._\-]*free|el[\s._\-]*amigos)[\s._\-]+", "", value, flags=re.I)
     # Split consecutive capitals before a capital+lowercase word: XMLParser → XML Parser, AGame → A Game.
     # This runs before the lowercase-to-uppercase split so both halves of "AGameAboutOpeningAChest" are
     # separated: A Game About Opening A Chest.
@@ -76,9 +82,6 @@ def normalize_name(value: str) -> str:
     # group attribution that has nothing to do with the game title. Runs before RELEASE_TAG so that
     # "CRACK: TENOKE" is stripped as a whole rather than RELEASE_TAG eating "TENOKE" and leaving "CRACK:" behind.
     value = CRACK_TAG.sub(" ", value)
-    # Release group at START of filename: "TENOKE-Game Title" → "Game Title". Runs before the inline tag rule so a
-    # leading tag only loses itself, never the title that follows it.
-    value = re.sub(r"^(?:fitgirl|tenoke|dodi|repack(?:ed|ing)?|reloaded|razor\s*1911|steam[\s._\-]*rip|steam[\s._\-]*rg|drm[\s._\-]*free|el[\s._\-]*amigos)[\s._\-]+", "", value, flags=re.I)
     # An inline release-group tag cuts the tag and everything after it: "Stellar.Squirrel-SteamRIP.com" is Stellar
     # Squirrel, and "Some Game-TENOKE MULTI5" is Some Game. Everything from the tag on is packaging. The lookbehind
     # stops the tag matching mid-word inside a real title (e.g. "unreloaded"), and the start-tag rule above already

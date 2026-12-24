@@ -7,13 +7,13 @@ two byte totals that nothing read, one of which could only ever be zero.
 
 from __future__ import annotations
 
-import tkinter as tk
 import threading
 import unittest
 import zipfile
 import shutil
 from pathlib import Path
 from tempfile import mkdtemp
+from PySide6.QtWidgets import QApplication, QWidget
 
 from core.logger import AppLogger
 from core.models import ConversionResult, GameArchive, ScanResult, SteamMatch
@@ -22,10 +22,7 @@ from services.archive_service import ArchiveService
 from ui.theme import human_size
 from utils.filename_utils import identity_key, normalize_name
 
-try:
-    from .tk_support import TK_AVAILABLE, close_root, require_tk, sandbox_app
-except ImportError:
-    from tests.tk_support import TK_AVAILABLE, close_root, require_tk, sandbox_app
+from tests.tk_support import close_qapp, sandbox_app
 
 def _archive(folder: Path, name: str, payload: int) -> Path:
     """A real zip whose size on disk is genuinely larger than the bytes written into it."""
@@ -52,6 +49,10 @@ from tests.test_review_pane_shows_archive_size import ReviewPaneShowsArchiveSize
 class ArchiveSizeIsDiscovered(unittest.TestCase):
     """The size has to exist on the model before any screen can show it."""
 
+    @classmethod
+    def setUpClass(cls):
+        cls.qapp = QApplication.instance() or QApplication([])
+
     def setUp(self):
         self.dir = Path(mkdtemp())
         self.log = AppLogger(self.dir / "discovery.log")
@@ -73,27 +74,24 @@ class ArchiveSizeIsDiscovered(unittest.TestCase):
     def test_a_discovered_archive_reaches_the_review_pane_with_its_size(self):
         """Discovery and the review pane are separate units, so each can be correct alone while the size is
         dropped between them. This walks the real path end to end: files on disk, real discovery, real view."""
-        require_tk(self)
-        root = tk.Tk()
-        try:
-            _archive(self.dir / "Deep Signal", "Deep_Signal_v4.7z", 120_000)
-            _archive(self.dir / "Quiet Harbor", "Quiet Harbor.zip", 60_000)
-            archives = ArchiveService(self.log).discover(self.dir).archives
-            self.assertEqual(len(archives), 2)
-            app = sandbox_app(self, root)
-            view = app.window.views["review"]
-            app.window.show("review")
-            root.update()
-            view.archives = archives
-            view.select(archives[0])
-            root.update()
-            biggest = max(archives, key=lambda a: a.size)
-            view.select(biggest)
-            root.update()
-            self.assertIn(human_size(biggest.size), str(view.subtitle.cget("text")))
-            self.assertIn(human_size(biggest.size), " ".join(_labels(view.meta)))
-        finally:
-            close_root(root)
+        root = QWidget()
+        self.addCleanup(close_qapp, root)
+        _archive(self.dir / "Deep Signal", "Deep_Signal_v4.7z", 120_000)
+        _archive(self.dir / "Quiet Harbor", "Quiet Harbor.zip", 60_000)
+        archives = ArchiveService(self.log).discover(self.dir).archives
+        self.assertEqual(len(archives), 2)
+        app = sandbox_app(self, self.qapp)
+        view = app.window.views["review"]
+        app.window.show("review")
+        self.qapp.processEvents()
+        view.archives = archives
+        view.select(archives[0])
+        self.qapp.processEvents()
+        biggest = max(archives, key=lambda a: a.size)
+        view.select(biggest)
+        self.qapp.processEvents()
+        self.assertIn(human_size(biggest.size), view.subtitle.text())
+        self.assertIn(human_size(biggest.size), " ".join(_labels(view.meta)))
 
 class SpaceSavedIsReal(unittest.TestCase):
     """The Done screen's headline number has to be the difference between the two real sizes."""

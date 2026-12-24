@@ -32,7 +32,10 @@ from PySide6.QtWidgets import (
 )
 
 from .phase_timeline import PhaseTimeline
-from .theme import load_ui, BG, BORDER, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ACCENT, RED, GREEN, ORANGE, ENTRY_BG, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton  # noqa: F401
+from .theme import (
+    load_ui, find_child, BG, PANEL, PANEL2, TEXT, MUTED, ACCENT_HI,
+    RED, GREEN, ORANGE, human_size,
+)  # noqa: F401
 from .custom_theme import panel  # noqa: F401
 
 # 2026-11-20: Bandit B310 — validate URL scheme before urlopen to prevent
@@ -59,11 +62,13 @@ SCAN_STAGE_SPAN = {"extracting": (0.0, 0.25), "compressing": (0.25, 0.92), "veri
 _UI_DIR = Path(__file__).resolve().parent / "forms"
 
 
-def _replace_placeholder(placeholder, replacement):
+def _replace_placeholder(placeholder, replacement, logger=None):
     """Replace a placeholder widget in its parent layout with *replacement*."""
     parent = placeholder.parentWidget()
     layout = parent.layout()
     if layout is None:
+        if logger:
+            logger.warning("UI", "REPLACE_PLACEHOLDER_FAILED parent has no layout")
         return
     idx = layout.indexOf(placeholder)
     if idx < 0:
@@ -74,9 +79,9 @@ def _replace_placeholder(placeholder, replacement):
 
 
 class ScanView(QFrame):
-    def __init__(self, parent, on_scan, on_choose=None, on_cancel=None, on_scan_artwork=None, scan_summary=None, on_save_api=None):
+    def __init__(self, parent, on_scan, on_choose=None, on_cancel=None, on_scan_artwork=None, scan_summary=None, on_save_api=None, logger=None):
         super().__init__(parent)
-        self.setStyleSheet(f"background-color: {BG}; border: none;")
+        self.logger = logger
         self.on_scan = on_scan
         self.on_choose = on_choose
         self.on_cancel = on_cancel
@@ -110,44 +115,48 @@ class ScanView(QFrame):
         self._scan_state = "idle"
 
         # Load the screen layout from the .ui file (designed in Qt Designer).
-        self._screen = load_ui(str(_UI_DIR / "scan_view.ui"), self)
-        self._screen.setStyleSheet(f"background-color: {BG}; border: none;")
+        self._screen = load_ui(str(_UI_DIR / "scan_view.ui"), self, logger=self.logger)
+        # Override the .ui file's hardcoded minimumSize (1400x900) so the screen can
+        # shrink on small displays and expand on large ones.
+        self._screen.setMinimumSize(0, 0)
         # 2026-12-23: ScanView is a plain QFrame with no layout of its own, so
         # self.layout() was None and addWidget crashed. Give it a layout that
         # holds the loaded .ui screen.
         self.setLayout(QVBoxLayout())
-        self.layout().addWidget(self._screen)
+        self.layout().addWidget(self._screen, stretch=1)
 
         # --- references to widgets defined in scan_view.ui ---
-        self.library_label = self._screen.findChild(QLabel, "libraryLabel")
-        self.browse_btn = self._screen.findChild(QPushButton, "browseBtn")
+        self.library_label = find_child(self._screen, QLabel, "libraryLabel")
+        self.browse_btn = find_child(self._screen, QPushButton, "browseBtn")
         self.browse_btn.clicked.connect(self._choose_library)
-        self.library_stats = self._screen.findChild(QLabel, "libraryStats")
-        self.last_scan_label = self._screen.findChild(QLabel, "lastScanLabel")
-        self.mode_menu = self._screen.findChild(QComboBox, "modeMenu")
+        self.library_stats = find_child(self._screen, QLabel, "libraryStats")
+        self.last_scan_label = find_child(self._screen,QLabel, "lastScanLabel")
+        self.mode_menu = find_child(self._screen,QComboBox, "modeMenu")
+        self.mode_menu.addItem("New Only")
+        self.mode_menu.addItem("All Archives")
         self.mode_menu.currentTextChanged.connect(self._refresh_plan)
-        self.convert_var = self._screen.findChild(QCheckBox, "convertVar")
+        self.convert_var = find_child(self._screen,QCheckBox, "convertVar")
         self.convert_var.setChecked(False)
         self.convert_var.stateChanged.connect(self._on_convert_change)
         self.convert_var.stateChanged.connect(self._refresh_plan)
-        self.art_var = self._screen.findChild(QCheckBox, "artVar")
+        self.art_var = find_child(self._screen,QCheckBox, "artVar")
         self.art_var.setChecked(True)
         self.art_var.stateChanged.connect(self._refresh_plan)
-        self.preview_var = self._screen.findChild(QCheckBox, "previewVar")
+        self.preview_var = find_child(self._screen,QCheckBox, "previewVar")
         self.preview_var.setChecked(False)
         self.preview_var.stateChanged.connect(self._refresh_plan)
-        self.scan_btn = self._screen.findChild(QPushButton, "scanBtn")
+        self.scan_btn = find_child(self._screen,QPushButton, "scanBtn")
         self.scan_btn.clicked.connect(self.on_scan)
-        self.artwork_scan_btn = self._screen.findChild(QPushButton, "artworkScanBtn")
+        self.artwork_scan_btn = find_child(self._screen,QPushButton, "artworkScanBtn")
         self.artwork_scan_btn.clicked.connect(self.on_scan_artwork)
-        self.plan_label = self._screen.findChild(QLabel, "planLabel")
-        self.api_entry = self._screen.findChild(QLineEdit, "apiEntry")
+        self.plan_label = find_child(self._screen,QLabel, "planLabel")
+        self.api_entry = find_child(self._screen,QLineEdit, "apiEntry")
         self.api_entry.setEchoMode(QLineEdit.Password)
-        self.save_api_btn = self._screen.findChild(QPushButton, "saveApiBtn")
+        self.save_api_btn = find_child(self._screen,QPushButton, "saveApiBtn")
         self.save_api_btn.clicked.connect(self._save_api)
-        self.test_api_btn = self._screen.findChild(QPushButton, "testApiBtn")
+        self.test_api_btn = find_child(self._screen,QPushButton, "testApiBtn")
         self.test_api_btn.clicked.connect(self.test_api)
-        self.api_status = self._screen.findChild(QLabel, "apiStatus")
+        self.api_status = find_child(self._screen,QLabel, "apiStatus")
 
         # The previous summary is useful at idle; live counts take its place while work is running.
         self._render_last_scan(self.scan_summary)
@@ -155,26 +164,26 @@ class ScanView(QFrame):
         self._refresh_plan()
 
         # Phase timeline: replace the .ui placeholder with the real PhaseTimeline widget.
-        timeline_placeholder = self._screen.findChild(QFrame, "timeline")
+        timeline_placeholder = find_child(self._screen,QFrame, "timeline")
         self.timeline = PhaseTimeline(self._screen, SCAN_PHASES)
-        _replace_placeholder(timeline_placeholder, self.timeline)
+        _replace_placeholder(timeline_placeholder, self.timeline, logger=self.logger)
 
         # Progress bar
-        self.progress = self._screen.findChild(QProgressBar, "progress")
-        self.stage_label = self._screen.findChild(QLabel, "stageLabel")
-        self.metrics_label = self._screen.findChild(QLabel, "metricsLabel")
+        self.progress = find_child(self._screen,QProgressBar, "progress")
+        self.stage_label = find_child(self._screen,QLabel, "stageLabel")
+        self.metrics_label = find_child(self._screen,QLabel, "metricsLabel")
 
         # Right column: activity feed
-        self.activity = self._screen.findChild(QTextEdit, "activity")
+        self.activity = find_child(self._screen,QTextEdit, "activity")
         self.activity.setReadOnly(True)
 
         # Keep the current operation details in a visible, expanding panel below the telemetry.
-        self.current = self._screen.findChild(QLabel, "current")
+        self.current = find_child(self._screen,QLabel, "current")
         self.current.setWordWrap(True)
 
         # The cancel row is mapped by MainWindow._start and removed again by MainWindow._end.
-        self._run_controls = self._screen.findChild(QFrame, "runControls")
-        self.cancel_btn = self._screen.findChild(QPushButton, "cancelBtn")
+        self._run_controls = find_child(self._screen,QFrame, "runControls")
+        self.cancel_btn = find_child(self._screen,QPushButton, "cancelBtn")
         self.cancel_btn.clicked.connect(self.cancel_run)
         self.cancel_btn.setEnabled(False)
         self._run_controls.hide()
@@ -234,6 +243,7 @@ class ScanView(QFrame):
 
     def _refresh_plan(self, *_args):
         mode = self.mode_menu.currentText()
+        self.mode_text = mode  # keep mode_text in sync with the dropdown so scan() can read it
         scope = "New Only" if mode == "New Only" else "All Archives"
         if self.preview_var.isChecked():
             details = "Preview only — no files will be moved or converted"

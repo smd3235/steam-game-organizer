@@ -13,9 +13,10 @@ Qt Designer; behavior (callbacks, data binding, progress updates) lives here.
 from __future__ import annotations
 
 from pathlib import Path
+import logging
 from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QLineEdit, QComboBox, QMessageBox, QScrollArea, QVBoxLayout
 
-from .theme import load_ui, BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ENTRY_BG, BORDER, GREEN, ORANGE, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QLineEdit as _QLineEdit, QComboBox as _QComboBox, QScrollArea as _QScrollArea  # noqa: F401
+from .theme import load_ui, find_child, BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ENTRY_BG, BORDER, GREEN, ORANGE, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QLineEdit as _QLineEdit, QComboBox as _QComboBox, QScrollArea as _QScrollArea  # noqa: F401
 from .custom_theme import panel, tooltip  # noqa: F401
 from ui.widgets.game_list import GameList
 from ui.widgets.metadata_panel import MetadataPanel
@@ -24,14 +25,18 @@ from ui.widgets.artwork_panel import ArtworkPanel
 from core.constants import ALL_CATEGORIES
 from ui.theme import Tooltip  # noqa: F401
 
+log = logging.getLogger(__name__)
+
 _UI_DIR = Path(__file__).resolve().parent / "forms"
 
 
-def _replace_placeholder(placeholder: QFrame, replacement: QFrame) -> None:
+def _replace_placeholder(placeholder: QFrame, replacement: QFrame, logger=None) -> None:
     """Replace a placeholder widget in its parent layout with *replacement*."""
     parent = placeholder.parentWidget()
     layout = parent.layout()
     if layout is None:
+        if logger:
+            logger.warning("UI", "REPLACE_PLACEHOLDER_FAILED parent has no layout")
         return
     idx = layout.indexOf(placeholder)
     if idx < 0:
@@ -44,7 +49,6 @@ def _replace_placeholder(placeholder: QFrame, replacement: QFrame) -> None:
 class ReviewView(QFrame):
     def __init__(self, parent, controller, state, logger, jobs, on_next=None, on_verified=None, on_verification_progress=None):
         super().__init__(parent)
-        self.setStyleSheet(f"background-color: {BG}; border: none;")
         self.controller = controller
         self.state = state
         self.logger = logger
@@ -60,77 +64,82 @@ class ReviewView(QFrame):
         self.mode_text = "New Only"
 
         # Load the screen layout from the .ui file (designed in Qt Designer).
-        self._screen = load_ui(str(_UI_DIR / "review_view.ui"), self)
-        self._screen.setStyleSheet(f"background-color: {BG}; border: none;")
+        self._screen = load_ui(str(_UI_DIR / "review_view.ui"), self, logger=self.logger)
+        # Override the .ui file's hardcoded minimumSize (1400x900) so the screen can
+        # shrink on small displays and expand on large ones.
+        self._screen.setMinimumSize(0, 0)
         # 2026-12-23: ReviewView is a plain QFrame with no layout of its own, so
         # self.layout() was None and addWidget crashed. Give it a layout that
         # holds the loaded .ui screen.
         self.setLayout(QVBoxLayout())
-        self.layout().addWidget(self._screen)
+        self.layout().addWidget(self._screen, stretch=1)
 
         # --- references to widgets defined in review_view.ui ---
-        self.progress = self._screen.findChild(QLabel, "progress")
-        self.summary = self._screen.findChild(QLabel, "summary")
-        self.search_entry = self._screen.findChild(QLineEdit, "searchEntry")
+        self.progress = find_child(self._screen,QLabel, "progress", logger=self.logger)
+        self.summary = find_child(self._screen,QLabel, "summary", logger=self.logger)
+        self.search_entry = find_child(self._screen,QLineEdit, "searchEntry", logger=self.logger)
         self.search_entry.textChanged.connect(lambda *_: self._filters_changed())
 
         # Left: archive list (GameList Python instance replaces the .ui placeholder)
-        list_placeholder = self._screen.findChild(QFrame, "gameListPlaceholder")
+        list_placeholder = find_child(self._screen,QFrame, "gameListPlaceholder", logger=self.logger)
         self.game_list = GameList(list_placeholder.parentWidget(), on_select=self.select)
-        _replace_placeholder(list_placeholder, self.game_list)
+        _replace_placeholder(list_placeholder, self.game_list, logger=self.logger)
 
         # Right: scrollable detail area (defined in .ui as detailScroll)
-        self.detail_scroll = self._screen.findChild(QScrollArea, "detailScroll")
+        self.detail_scroll = find_child(self._screen,QScrollArea, "detailScroll", logger=self.logger)
         # The detailScroll's child widget holds the detail panels; find it and replace its placeholders
         detail_contents = self.detail_scroll.widget()
         self.detail_frame = detail_contents  # reuse the .ui contents widget
         self.detail_frame_layout = self.detail_frame.layout()
 
         # Widget panels: Python instances replace the .ui placeholders
-        artwork_placeholder = self.detail_frame.findChild(QFrame, "artworkPanelPlaceholder")
+        artwork_placeholder = find_child(self.detail_frame,QFrame, "artworkPanelPlaceholder", logger=self.logger)
         self.artwork_panel = ArtworkPanel(self.detail_frame)
-        _replace_placeholder(artwork_placeholder, self.artwork_panel)
+        _replace_placeholder(artwork_placeholder, self.artwork_panel, logger=self.logger)
+        # Give the artwork panel extra vertical stretch so the banner fills a generous
+        # portion of the detail pane instead of being crushed by the meta/evidence panels.
+        self.detail_frame_layout.setStretchFactor(self.artwork_panel, 2)
 
-        meta_placeholder = self.detail_frame.findChild(QFrame, "metaPanelPlaceholder")
+        meta_placeholder = find_child(self.detail_frame,QFrame, "metaPanelPlaceholder", logger=self.logger)
         self.meta_panel = MetadataPanel(self.detail_frame)
-        _replace_placeholder(meta_placeholder, self.meta_panel)
+        _replace_placeholder(meta_placeholder, self.meta_panel, logger=self.logger)
         self.meta = self.meta_panel  # backward-compatible alias for tests that read self.view.meta
 
-        evidence_placeholder = self.detail_frame.findChild(QFrame, "evidencePanelPlaceholder")
+        evidence_placeholder = find_child(self.detail_frame,QFrame, "evidencePanelPlaceholder", logger=self.logger)
         self.evidence_panel = CategoryEvidencePanel(self.detail_frame)
-        _replace_placeholder(evidence_placeholder, self.evidence_panel)
+        _replace_placeholder(evidence_placeholder, self.evidence_panel, logger=self.logger)
 
         # Edit row: title + category (from .ui placeholders)
-        self.subtitle = self._screen.findChild(QLabel, "subtitle")
-        self.status_badge = self._screen.findChild(QLabel, "statusBadge")
-        self.title_entry = self._screen.findChild(QLineEdit, "titleEntry")
-        self.research_btn = self._screen.findChild(QPushButton, "researchBtn")
+        self.subtitle = find_child(self._screen,QLabel, "subtitle", logger=self.logger)
+        self.status_badge = find_child(self._screen,QLabel, "statusBadge", logger=self.logger)
+        self.title_entry = find_child(self._screen,QLineEdit, "titleEntry", logger=self.logger)
+        self.research_btn = find_child(self._screen,QPushButton, "researchBtn", logger=self.logger)
         self.research_btn.clicked.connect(self.research_current)
         Tooltip(self.research_btn, "Re-lookup this game on Steam using the title above")
 
-        self.category_combo = self._screen.findChild(QComboBox, "categoryCombo")
+        self.category_combo = find_child(self._screen,QComboBox, "categoryCombo", logger=self.logger)
         self.category_combo.addItems(ALL_CATEGORIES)
         self.category_combo.currentTextChanged.connect(self._category_changed)
 
-        self._no_selection = self._screen.findChild(QLabel, "noSelection")
+        self._no_selection = find_child(self._screen,QLabel, "noSelection", logger=self.logger)
 
         # Footer action buttons (from .ui)
-        self.accept_detail_btn = self._screen.findChild(QPushButton, "acceptDetailBtn")
+        self.accept_detail_btn = find_child(self._screen,QPushButton, "acceptDetailBtn", logger=self.logger)
         self.accept_detail_btn.clicked.connect(self.accept_current)
 
-        self.skip_detail_btn = self._screen.findChild(QPushButton, "skipDetailBtn")
+        self.skip_detail_btn = find_child(self._screen,QPushButton, "skipDetailBtn", logger=self.logger)
         self.skip_detail_btn.clicked.connect(self.skip_current)
 
-        self.wrong_match_detail_btn = self._screen.findChild(QPushButton, "wrongMatchDetailBtn")
+        self.wrong_match_detail_btn = find_child(self._screen,QPushButton, "wrongMatchDetailBtn", logger=self.logger)
         self.wrong_match_detail_btn.clicked.connect(self.wrong_match_current)
 
-        self.use_all_btn = self._screen.findChild(QPushButton, "useAllBtn")
+        self.use_all_btn = find_child(self._screen,QPushButton, "useAllBtn", logger=self.logger)
         self.use_all_btn.clicked.connect(self.use_all_suggestions)
 
-        self.approve_all_button = self._screen.findChild(QPushButton, "approveAllButton")
+        self.approve_all_button = find_child(self._screen,QPushButton, "approveAllButton", logger=self.logger)
         self.approve_all_button.clicked.connect(self.approve_all)
 
-        self.continue_button = self._screen.findChild(QPushButton, "continueButton")
+        self.continue_button = find_child(self._screen,QPushButton, "continueButton", logger=self.logger)
         self.continue_button.clicked.connect(self.continue_to_organize)
         Tooltip(self.continue_button, "Move accepted games to the Organize screen")
 
@@ -318,16 +327,20 @@ class ReviewView(QFrame):
         self.select(a)
 
     def _commit_and_advance(self):
-        """Persist the current decision, refresh the list, and move to the next unreviewed game."""
+        """Persist the current decision, refresh the list, and move to the next unreviewed game.
+        When the last game is accepted or skipped, continue to organization automatically."""
         self.game_list.refresh()
         nxt = self._next_unreviewed()
         if nxt is not None:
             self.select(nxt)
         else:
             self.selected = None
-            self.subtitle.setText("All games reviewed.  CONTINUE TO ORGANIZATION when ready.")
+            self.subtitle.setText("All games reviewed. Continuing to organization...")
             self.status_badge.setText("")
             self._no_selection.show()
+            # Auto-advance to organization instead of requiring a button press.
+            if self.on_next is not None:
+                self.on_next()
         self._update_summary()
         self._refresh_buttons()
 

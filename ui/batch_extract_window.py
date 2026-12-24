@@ -25,6 +25,7 @@ after() replaced with QTimer; protocol() replaced with closeEvent.
 from __future__ import annotations
 
 from pathlib import Path
+import logging
 import queue
 import shutil
 import threading
@@ -36,8 +37,10 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtGui import QColor
 
-from ui.theme import load_ui, ACCENT, ACCENT_HOVER, BG, BORDER, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, human_duration, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QProgressBar as _QProgressBar  # noqa: F401
+from ui.theme import load_ui, find_child, ACCENT, ACCENT_HOVER, BG, BORDER, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, human_duration, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QProgressBar as _QProgressBar  # noqa: F401
 from services.batch_extract_service import CANCELLED, DONE, EXTRACTING, FAILED, QUEUED, SKIPPED, BatchExtractJob
+
+log = logging.getLogger(__name__)
 
 _UI_DIR = Path(__file__).resolve().parent / "forms"
 
@@ -62,11 +65,13 @@ STATE_COLOR = {
 }
 
 
-def _replace_placeholder(placeholder, replacement):
+def _replace_placeholder(placeholder, replacement, logger=None):
     """Replace a placeholder widget in its parent layout with *replacement*."""
     parent = placeholder.parentWidget()
     layout = parent.layout()
     if layout is None:
+        if logger:
+            logger.warning("UI", "REPLACE_PLACEHOLDER_FAILED parent has no layout")
         return
     idx = layout.indexOf(placeholder)
     if idx < 0:
@@ -97,38 +102,39 @@ class BatchExtractWindow(QDialog):
         self.rows = {}  # id(item) -> QTableWidget row index
 
         self.setWindowTitle("Batch Extract")
-        self.setStyleSheet(f"background-color: {BG};")
         self.setModal(True)
         self.setMinimumSize(600, 400)
         self.resize(900, 600)
 
         # Load the screen layout from the .ui file (designed in Qt Designer).
-        self._screen = load_ui(str(_UI_DIR / "batch_extract_window.ui"), self)
-        self._screen.setStyleSheet(f"background-color: {BG};")
+        self._screen = load_ui(str(_UI_DIR / "batch_extract_window.ui"), self, logger=self.logger)
+        # Override the .ui file's hardcoded minimumSize so the screen can
+        # shrink on small displays and expand on large ones.
+        self._screen.setMinimumSize(0, 0)
         # 2026-12-23: BatchExtractWindow is a QDialog with no layout of its own,
         # so self.layout() was None and addWidget crashed. Give it a layout that
         # holds the loaded .ui screen.
         self.setLayout(QVBoxLayout())
-        self.layout().addWidget(self._screen)
+        self.layout().addWidget(self._screen, stretch=1)
 
         # --- references to widgets defined in batch_extract_window.ui ---
-        self.header_count = self._screen.findChild(QLabel, "headerCount")
-        self.header_dest = self._screen.findChild(QLabel, "headerDest")
-        self.cancel_btn = self._screen.findChild(QPushButton, "cancelBtn")
+        self.header_count = find_child(self._screen,QLabel, "headerCount", logger=self.logger)
+        self.header_dest = find_child(self._screen,QLabel, "headerDest", logger=self.logger)
+        self.cancel_btn = find_child(self._screen,QPushButton, "cancelBtn", logger=self.logger)
         self.cancel_btn.clicked.connect(self._stop)
-        self.close_btn = self._screen.findChild(QPushButton, "closeBtn")
+        self.close_btn = find_child(self._screen,QPushButton, "closeBtn", logger=self.logger)
         self.close_btn.clicked.connect(self._on_close)
-        self.bar = self._screen.findChild(QProgressBar, "bar")
+        self.bar = find_child(self._screen,QProgressBar, "bar", logger=self.logger)
         self.bar.setRange(0, 100)
         self.bar.setValue(0)
         self.bar.setFixedHeight(16)
-        self.remaining = self._screen.findChild(QLabel, "remaining")
-        self.metrics = self._screen.findChild(QLabel, "metrics")
-        self.summary = self._screen.findChild(QLabel, "summary")
+        self.remaining = find_child(self._screen,QLabel, "remaining", logger=self.logger)
+        self.metrics = find_child(self._screen,QLabel, "metrics", logger=self.logger)
+        self.summary = find_child(self._screen,QLabel, "summary", logger=self.logger)
         self.summary.setWordWrap(True)
 
         # Table widget replaces the list placeholder
-        list_placeholder = self._screen.findChild(QFrame, "tableContainer")
+        list_placeholder = find_child(self._screen,QFrame, "tableContainer", logger=self.logger)
         self.list = QTableWidget(0, 4)
         self.list.setHorizontalHeaderLabels(["Game", "Size", "Status", "Detail"])
         self.list.setStyleSheet(f"background-color: {PANEL2}; color: {TEXT}; border: none;")
@@ -143,7 +149,7 @@ class BatchExtractWindow(QDialog):
         header.setSectionResizeMode(3, QHeaderView.Stretch)
         self.list.setColumnWidth(1, 130)
         self.list.setColumnWidth(2, 140)
-        _replace_placeholder(list_placeholder, self.list)
+        _replace_placeholder(list_placeholder, self.list, logger=self.logger)
 
         if self.plan:
             count = len(self.plan.items)

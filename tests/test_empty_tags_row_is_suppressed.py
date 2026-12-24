@@ -5,15 +5,16 @@
     inline.
 """
 
+from __future__ import annotations
+
 import unittest
-import tkinter as tk
+from PySide6.QtWidgets import QApplication, QWidget
 from pathlib import Path
 from core.models import GameArchive
 from core.models import SteamMatch
 from ui.widgets.metadata_panel import MetadataPanel
-from tests.tk_support import close_root
+from tests.tk_support import close_qapp
 from tests.test_helpers import shown
-from tests.tk_support import require_tk
 
 
 class EmptyTagsRowIsSuppressed(unittest.TestCase):
@@ -23,13 +24,15 @@ class EmptyTagsRowIsSuppressed(unittest.TestCase):
     about the feed we cannot get. The row is therefore suppressed, and suppressed only when empty.
     """
 
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
     def setUp(self):
-        require_tk(self)
-        self.root = tk.Tk()
-        self.addCleanup(close_root, self.root)
+        self.root = QWidget()
+        self.addCleanup(close_qapp, self.root)
         self.panel = MetadataPanel(self.root)
-        self.panel.pack()
-        self.root.update()
+        self.app.processEvents()
 
     def _archive(self, tags):
         archive = GameArchive(Path("Alpha Quest.7z"), "Alpha Quest", "Alpha Quest", "alpha quest", ".7z")
@@ -38,14 +41,14 @@ class EmptyTagsRowIsSuppressed(unittest.TestCase):
 
     def test_no_tags_row_when_the_list_is_empty(self):
         self.panel.show(self._archive(()))
-        self.root.update()
+        self.app.processEvents()
         self.assertNotIn("TAGS", shown(self.panel))
 
     def test_the_tags_row_appears_when_tags_do(self):
         """Otherwise the suppression is a row that can never appear, which is indistinguishable from
         deleting the feature."""
         self.panel.show(self._archive(("Great Soundtrack",)))
-        self.root.update()
+        self.app.processEvents()
         self.assertIn("Great Soundtrack", shown(self.panel))
 
     def test_the_match_trust_section_reports_what_the_match_was(self):
@@ -54,7 +57,7 @@ class EmptyTagsRowIsSuppressed(unittest.TestCase):
         archive.steam.source = "steam_appid"
         archive.steam.reason = "exact title"
         self.panel.show(archive)
-        self.root.update()
+        self.app.processEvents()
         text = "\n".join(shown(self.panel))
         self.assertIn("MATCH TRUST", text)
         self.assertIn("High", text)

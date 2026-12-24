@@ -18,8 +18,6 @@ import unittest.mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import tkinter as tk
-
 import steam_game_organizer
 from core.config import AppConfig
 from core.constants import ENTRY_POINT
@@ -32,7 +30,6 @@ from services.setup_service import SetupService
 from tests.test_helpers import _game
 from tests.test_helpers import _RecordingRegister
 from tests.test_helpers import _RecordingService
-from tests.tk_support import close_root, require_tk
 from ui.setup_window import SetupWindow
 
 # The game tree fixture and recording helpers now live in tests\test_helpers.py so the modules extracted

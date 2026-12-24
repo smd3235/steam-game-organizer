@@ -30,6 +30,7 @@ from .review_view import ReviewView
 from .organize_view import OrganizeView
 from .artwork_view import ArtworkView
 from .done_view import DoneView
+from utils.desktop import open_folder
 
 
 class MainWindow(QMainWindow):
@@ -175,7 +176,9 @@ class MainWindow(QMainWindow):
             on_scan_artwork=self.scan_new_artwork,
             scan_summary=self.config.load_scan_summary(),
             on_save_api=self.save_api,
+            logger=self.logger,
         )
+        body_layout.addWidget(self.views["scan"], 0, 0)
         self.views["scan"].set_library(self.config.library_root)
         self.views["scan"].load_api(self.config.settings.get("steamgriddb_api_key", ""))
         self.views["scan"].convert_var.setChecked(self.config.convert_archives)
@@ -184,14 +187,18 @@ class MainWindow(QMainWindow):
         self.views["review"] = ReviewView(self.body, self.controller, self.state, self.logger,
             self.jobs, on_next=self._go_to_organize, on_verified=self.verification_done,
             on_verification_progress=self.verification_progress)
+        body_layout.addWidget(self.views["review"], 0, 0)
 
-        self.views["organize"] = OrganizeView(self.body, self.controller, self.state, self.finish, self.cancel_run, on_start=self._begin_organize)
+        self.views["organize"] = OrganizeView(self.body, self.controller, self.state, self.finish, self.cancel_run, on_start=self._begin_organize, logger=self.logger)
+        body_layout.addWidget(self.views["organize"], 0, 0)
 
-        self.views["artwork"] = ArtworkView(self.body, self.goto_done, on_review=lambda: self.show("review"))
+        self.views["artwork"] = ArtworkView(self.body, self.goto_done, on_review=lambda: self.show("review"), logger=self.logger)
+        body_layout.addWidget(self.views["artwork"], 0, 0)
 
         self.views["done"] = DoneView(self.body, lambda: self.show("scan"), self.undo_last,
             self.open_library, self.state, rollback=self.controller.services.rollback,
-            config=self.config, on_scan_artwork=self.scan_new_artwork)
+            config=self.config, on_scan_artwork=self.scan_new_artwork, logger=self.logger)
+        body_layout.addWidget(self.views["done"], 0, 0)
 
         self.foot = QFrame(outer)
         self.foot.setStyleSheet(f"background-color: {BG}; border: none;")
@@ -262,22 +269,104 @@ class MainWindow(QMainWindow):
             else:
                 btn.setStyleSheet(f"background-color: {PANEL2}; color: {MUTED}; border: none; border-radius: 4px; padding: 8px 16px; font-weight: bold; font-size: 11px;")
 
-    # ------------------------------------------------------------------ stubs wired by controller
+    # ------------------------------------------------------------------ wired to controller
 
     def scan(self):
-        pass
+        """Start a scan of the library root from the scan view."""
+        view = self.views["scan"]
+        if not view.library_root:
+            view._feed("Choose a Games folder first")
+            return
+
+        def progress(event):
+            message = event.get("message", "")
+            view.stage_label.setText(message)
+            view.current.setText(message)
+            view._feed(message)
+
+        view._run_controls.show()
+        view.cancel_btn.setEnabled(True)
+        view.scan_btn.setEnabled(False)
+        view._scan_state = "scanning"
+        self.controller.scan(
+            view.library_root,
+            self.scan_done,
+            progress=progress,
+            new_only=(view.mode_text == "New Only"),
+            unlock_zip=False,
+            preview_only=view.preview_var.isChecked(),
+            download_artwork=view.art_var.isChecked(),
+        )
 
     def choose(self):
         pass
 
     def cancel_run(self):
-        pass
+        self.jobs.cancel_all()
+        view = self.views["scan"]
+        view.cancel_btn.setEnabled(False)
+        view._run_controls.hide()
+        view.scan_btn.setEnabled(True)
+        view._scan_state = "idle"
 
     def scan_new_artwork(self):
-        pass
+        """Start a quick artwork-only scan from the scan view."""
+        view = self.views["scan"]
+        if not view.library_root:
+            view._feed("Choose a Games folder first")
+            return
+
+        def scan_progress(event):
+            message = event.get("message", "")
+            view.stage_label.setText(message)
+            view.current.setText(message)
+            view._feed(message)
+
+        def verify_progress(event):
+            message = event.get("message", "")
+            view.stage_label.setText(message)
+            view.current.setText(message)
+            view._feed(message)
+
+        view._run_controls.show()
+        view.cancel_btn.setEnabled(True)
+        view.artwork_scan_btn.setEnabled(False)
+        view._scan_state = "scanning"
+        self.controller.scan_new_artwork(
+            view.library_root,
+            scan_progress,
+            verify_progress,
+            self._scan_new_artwork_done,
+            download_artwork=view.art_var.isChecked(),
+        )
+
+    def scan_done(self, result):
+        self.views["scan"].set_result(result)
+        self.views["review"].load(result.archives, download_artwork=True)
+        self.status.setText("Scan complete")
+        view = self.views["scan"]
+        view.cancel_btn.setEnabled(False)
+        view._run_controls.hide()
+        view.scan_btn.setEnabled(True)
+        view._scan_state = "idle"
+        self.show("review")
+
+    def _scan_new_artwork_done(self, archives):
+        self.views["scan"].finish_artwork_scan(archives)
+        self.views["review"].load(archives, download_artwork=True)
+        self.status.setText("Artwork scan complete")
+        view = self.views["scan"]
+        view.cancel_btn.setEnabled(False)
+        view._run_controls.hide()
+        view.artwork_scan_btn.setEnabled(True)
+        view.scan_btn.setEnabled(True)
+        view._scan_state = "idle"
+        self.show("review")
 
     def save_api(self):
-        pass
+        key = self.views["scan"].api_entry.text().strip()
+        self.config.settings["steamgriddb_api_key"] = key
+        self.config.save()
 
     def verification_done(self):
         pass
@@ -289,32 +378,41 @@ class MainWindow(QMainWindow):
         self.show("organize")
 
     def _begin_organize(self, *args):
-        pass
+        message = args[0] if args else "Organizing…"
+        self.status.setText(message)
 
     def finish(self, archives):
-        pass
+        self.views["done"].show(list(archives or []))
+        self.status.setText(f"Organized {len(archives or [])} game(s)")
+        self.show("done")
 
     def goto_done(self):
         self.show("done")
 
     def undo_last(self):
-        pass
+        rollback = getattr(self.controller, "services", None)
+        if rollback is not None and getattr(rollback, "rollback", None) is not None:
+            rollback.rollback.undo_last()
 
     def open_library(self):
-        pass
+        open_folder(self.config.library_root)
 
     def open_setup(self):
         from steam_game_organizer import _open_setup
         _open_setup(self.config, self.logger)
 
     def regenerate_html(self):
-        pass
+        from services.catalog_service import CatalogService
+        CatalogService(self.logger, extract_folders=self.config.extract_folders).generate(self.config.library_root)
+        self.status.setText("Catalog HTML regenerated")
 
     def health(self):
-        pass
+        from debug.diagnostics import Diagnostics
+        self.status.setText(Diagnostics(self.config, self.state, self.logger).health_text())
 
     def diagnostics(self):
-        pass
+        from debug.diagnostics import Diagnostics
+        self.status.setText(Diagnostics(self.config, self.state, self.logger).report())
 
     def _operation_failed(self, *args):
         pass

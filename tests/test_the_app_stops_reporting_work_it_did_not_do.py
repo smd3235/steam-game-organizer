@@ -5,6 +5,8 @@
     inline.
 """
 
+from __future__ import annotations
+
 import json
 import shutil
 import unittest
@@ -12,7 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 from unittest.mock import patch
-import tkinter
+from PySide6.QtWidgets import QApplication, QWidget, QLabel
 from core.logger import AppLogger
 from core.models import ArtworkResult
 from services.library_service import LibraryService
@@ -22,7 +24,18 @@ from ui.artwork_view import ArtworkView
 from ui.artwork_view import _asset_prefix_for
 from ui.done_view import DoneView
 from tests.test_ui_regressions import _tmp_dir
+from tests.tk_support import close_qapp
 from utils.formatting import human_size
+
+
+def _label_texts_pyside(widget):
+    """Collect the text of every QLabel inside a widget, recursively."""
+    found = []
+    for child in widget.children():
+        if isinstance(child, QLabel):
+            found.append(child.text())
+        found.extend(_label_texts_pyside(child))
+    return found
 
 
 class TestTheAppStopsReportingWorkItDidNotDo(unittest.TestCase):
@@ -36,6 +49,10 @@ class TestTheAppStopsReportingWorkItDidNotDo(unittest.TestCase):
     Fix 1 and fix 2 are the same function and are kept as two tests, because they were two separate false readouts
     that happened to share a line of code, and one test asserting both would not say which one came back.
     """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
 
     def _facts_view(self, **extra):
         """The Done screen's RUN FACTS rail as a stand-in, so _paint_facts can be called without a window.
@@ -59,7 +76,7 @@ class TestTheAppStopsReportingWorkItDidNotDo(unittest.TestCase):
 
     def _shown(self, view, fact):
         """The text one RUN FACTS row was last given."""
-        return view.facts[fact].configure.call_args.kwargs["text"]
+        return view.facts[fact].setText.call_args.args[0]
 
     def _audit_library(self, root):
         """One organized game folder carrying an AppID and no artwork: the shape of every folder in a real library,
@@ -95,14 +112,14 @@ class TestTheAppStopsReportingWorkItDidNotDo(unittest.TestCase):
         view = self._facts_view(rollback=SimpleNamespace(pending_count=lambda: 3))
         DoneView._paint_facts(view, [], [], [])
         self.assertEqual(self._shown(view, "undo"), "3 move(s)", "the Undo row disagrees with the journal it exists to summarise")
-        view.undo_btn.configure.assert_called_with(state="normal")
+        view.undo_btn.setEnabled.assert_called_with(True)
 
     def test_the_done_screen_undo_button_is_disabled_when_journal_is_empty(self):
         """When the rollback journal is empty the Undo button must not offer an action it cannot perform."""
 
         view = self._facts_view(rollback=SimpleNamespace(pending_count=lambda: 0))
         DoneView._paint_facts(view, [], [], [])
-        view.undo_btn.configure.assert_called_with(state="disabled")
+        view.undo_btn.setEnabled.assert_called_with(False)
 
     def test_the_done_screen_names_the_library_and_the_space_left_on_it(self):
         """Reproduced before the fix: both rows rendered their placeholder - 'Library: -' and 'Free space: -' -
@@ -230,11 +247,6 @@ class TestTheAppStopsReportingWorkItDidNotDo(unittest.TestCase):
         'header_image' came back as 'image' and 'library_hero' as 'hero'. The plain-named game below pins that
         half, and it is the one that fails on an ordinary title.
         """
-        import tkinter as tk
-        from tests.test_ui_regressions import _label_texts
-        from tests.test_ui_regressions import _tmp_dir
-
-
         root = Path(_tmp_dir(self))
         cache = root / "cache"
 
@@ -274,14 +286,15 @@ class TestTheAppStopsReportingWorkItDidNotDo(unittest.TestCase):
             colon.steam.name,
             "the prefix was not sanitised, so this test cannot fail for the reason it is here for",
         )
-        window = tk.Tk()
-        window.withdraw()
-        self.addCleanup(window.destroy)
+        window = QWidget()
+        self.addCleanup(close_qapp, window)
         view = ArtworkView(window, on_done=lambda: None)
+        self.app.processEvents()
         view.show([colon, plain])
+        self.app.processEvents()
         listed = [
             text.split("\nAssets: ", 1)[1]
-            for text in _label_texts(view.inner)
+            for text in _label_texts_pyside(view.inner)
             if "\nAssets: " in text
         ]
         self.assertEqual(len(listed), 2, f"the screen did not list assets for both games: {listed}")

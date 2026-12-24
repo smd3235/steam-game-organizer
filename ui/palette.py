@@ -11,6 +11,7 @@ PANEL2 = "#1e2430"
 PANEL3 = "#252d3a"
 TEXT = "#f4f7fb"
 MUTED = "#9aa6b7"
+MUTED_BRIGHT = "#b8c4d4"
 BORDER = "#303949"
 
 # ACCENT is darkened and its hover is kept deliberately shallow. The old #7c5cff gave white text only 4.35:1,

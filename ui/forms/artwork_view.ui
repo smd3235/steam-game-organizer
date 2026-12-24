@@ -3,14 +3,17 @@
       frame (artwork_view.py uses scrollArea.widget() as the card container). Colours standardised to
       ui/palette.py (#0f1117 BG, #1e2430 PANEL2, #ffb454 ORANGE, #f4f7fb TEXT, #9aa6b7 MUTED).
       Object names kept identical so artwork_view.py's findChild() lookups still resolve. -->
+ <!-- 2026-12-24: Readability + sizing fix. Reduced minimumSize from 1400x900. Right-aligned the lone
+      action button so it doesn't sit adrift with empty space to its right. Bumped the summary label
+      to #b8c4d4 12px for contrast. -->
  <class>ArtworkView</class>
- <widget class="QFrame" name="ArtworkView">
-  <property name="minimumSize">
-   <size>
-    <width>1400</width>
-    <height>900</height>
-   </size>
-  </property>
+  <widget class="QFrame" name="ArtworkView">
+   <property name="minimumSize">
+    <size>
+     <width>1100</width>
+     <height>700</height>
+    </size>
+   </property>
   <property name="styleSheet">
    <string notr="true">background-color: #0f1117; border: none;</string>
   </property>
@@ -84,11 +87,11 @@
     <property name="text">
      <string>36 primary artwork files • 72 additional Steam assets • 38 organized games</string>
     </property>
-    <property name="styleSheet">
-     <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #0f1117;</string>
-    </property>
-   </widget>
-  </item><item>
+     <property name="styleSheet">
+      <string notr="true">color: #b8c4d4; font-size: 12px; background-color: #0f1117;</string>
+     </property>
+    </widget>
+   </item><item>
     <widget class="QFrame" name="actions">
      <property name="styleSheet">
       <string notr="true">background-color: #0f1117; border: none;</string>
@@ -110,6 +113,18 @@
       <number>12</number>
       </property>
      <item>
+      <spacer name="horizontalSpacer">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item><item>
       <widget class="QPushButton" name="doneBtn">
        <property name="text">
         <string>CONTINUE TO DONE  ➝</string>

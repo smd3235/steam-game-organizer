@@ -16,12 +16,15 @@ removed (Qt QScrollArea handles wheel natively); pin_bottom removed.
 from __future__ import annotations
 
 from pathlib import Path
+import logging
 from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout, QGridLayout, QScrollArea
 from PySide6.QtCore import Qt
 
-from .theme import load_ui, ACCENT_HI, ACCENT_HOVER, BG, BORDER, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, TEXT, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton  # noqa: F401
+from .theme import load_ui, find_child, ACCENT_HI, ACCENT_HOVER, BG, BORDER, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, TEXT, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton  # noqa: F401
 from .widgets.artwork_panel import ArtworkPanel
 from services.organizer_service import OrganizerService
+
+log = logging.getLogger(__name__)
 
 _UI_DIR = Path(__file__).resolve().parent / "forms"
 
@@ -44,29 +47,31 @@ def _asset_prefix_for(archive):
 
 
 class ArtworkView(QFrame):
-    def __init__(self, parent, on_done, on_review=None):
+    def __init__(self, parent, on_done, on_review=None, logger=None):
         super().__init__(parent)
-        self.setStyleSheet(f"background-color: {BG}; border: none;")
+        self.logger = logger
         self.on_done = on_done
         self.on_review = on_review
         self.archives = []
 
         # Load the screen layout from the .ui file (designed in Qt Designer).
-        self._screen = load_ui(str(_UI_DIR / "artwork_view.ui"), self)
-        self._screen.setStyleSheet(f"background-color: {BG}; border: none;")
+        self._screen = load_ui(str(_UI_DIR / "artwork_view.ui"), self, logger=self.logger)
+        # Override the .ui file's hardcoded minimumSize so the screen can
+        # shrink on small displays and expand on large ones.
+        self._screen.setMinimumSize(0, 0)
         # 2026-12-23: ArtworkView is a plain QFrame with no layout of its own,
         # so self.layout() was None and addWidget crashed. Give it a layout that
         # holds the loaded .ui screen.
         self.setLayout(QVBoxLayout())
-        self.layout().addWidget(self._screen)
+        self.layout().addWidget(self._screen, stretch=1)
 
         # --- references to widgets defined in artwork_view.ui ---
-        self.scroll_area = self._screen.findChild(QScrollArea, "scrollArea")
+        self.scroll_area = find_child(self._screen,QScrollArea, "scrollArea", logger=self.logger)
         self.inner = self.scroll_area.widget()
         self.inner_layout = self.inner.layout()
 
-        self.summary = self._screen.findChild(QLabel, "summary")
-        self.done_btn = self._screen.findChild(QPushButton, "doneBtn")
+        self.summary = find_child(self._screen,QLabel, "summary", logger=self.logger)
+        self.done_btn = find_child(self._screen,QPushButton, "doneBtn", logger=self.logger)
         self.done_btn.clicked.connect(self.on_done)
 
     def _open_folder(self, path):

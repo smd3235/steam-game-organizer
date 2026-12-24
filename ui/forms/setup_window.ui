@@ -71,9 +71,9 @@
       </item>
       <item>
        <widget class="QLabel" name="descLabel">
-        <property name="styleSheet">
-         <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #171b24;</string>
-        </property>
+         <property name="styleSheet">
+          <string notr="true">color: #b8c4d4; font-size: 12px; background-color: #171b24;</string>
+         </property>
         <property name="text">
          <string>Three folders decide whether the catalog's Extract buttons work here. Set them once; the choices are saved beside the app.</string>
         </property>
@@ -206,7 +206,7 @@
          <item>
           <widget class="QLabel" name="hint1">
            <property name="styleSheet">
-            <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #0f1117;</string>
+            <string notr="true">color: #b8c4d4; font-size: 12px; background-color: #0f1117;</string>
            </property>
            <property name="text">
             <string>The folder the games are in - the whole library, categories and all</string>
@@ -319,7 +319,7 @@
          <item>
           <widget class="QLabel" name="hint2">
            <property name="styleSheet">
-            <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #0f1117;</string>
+            <string notr="true">color: #b8c4d4; font-size: 12px; background-color: #0f1117;</string>
            </property>
            <property name="text">
             <string>Where Steam Game Organizer itself lives. The Extract link is registered to open this copy</string>
@@ -432,7 +432,7 @@
          <item>
           <widget class="QLabel" name="hint3">
            <property name="styleSheet">
-            <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #0f1117;</string>
+            <string notr="true">color: #b8c4d4; font-size: 12px; background-color: #0f1117;</string>
            </property>
            <property name="text">
             <string>Where games are unpacked. Outside the game library: loose files there would be scanned as games</string>
@@ -501,20 +501,17 @@
           </widget>
          </item>
          <item>
-          <widget class="QTextEdit" name="report">
-           <property name="maximumSize">
-            <size>
-             <width>16777215</width>
-             <height>100</height>
-            </size>
-           </property>
-           <property name="styleSheet">
-            <string notr="true">background-color: #11151c; color: #f4f7fb; border: 1px solid #303949; border-radius: 6px; font-size: 11px;</string>
-           </property>
-           <property name="readOnly">
-            <bool>true</bool>
-           </property>
-          </widget>
+ <!-- 2026-12-24: Readability + sizing fix. Removed the fixed 100px max height on the report so it
+      sizes to its content instead of cramping or leaving dead space. Bumped hint/status labels from
+      #9aa6b7 11px to #b8c4d4 12px for better contrast on the dark background. -->
+ <widget class="QTextEdit" name="report">
+            <property name="styleSheet">
+             <string notr="true">background-color: #11151c; color: #f4f7fb; border: 1px solid #303949; border-radius: 6px; font-size: 11px;</string>
+            </property>
+            <property name="readOnly">
+             <bool>true</bool>
+            </property>
+           </widget>
          </item>
         </layout>
        </widget>
@@ -577,7 +574,7 @@
             <item>
              <widget class="QLabel" name="status">
               <property name="styleSheet">
-               <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #0f1117;</string>
+               <string notr="true">color: #b8c4d4; font-size: 12px; background-color: #0f1117;</string>
               </property>
               <property name="text">
                <string/>

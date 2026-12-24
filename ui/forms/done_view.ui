@@ -4,14 +4,17 @@
       frame right-aligned with a stretch between groups instead of spacer-separated root siblings.
       Colours standardised to ui/palette.py; fixed sizes removed in favour of minimumHeight + stretch.
       Object names kept identical so done_view.py's findChild() lookups still resolve. -->
+ <!-- 2026-12-24: Readability + sizing fix. Reduced minimumSize from 1400x900. Collapsed the facts
+      grid so key/value pairs sit side by side without blank columns. Bumped muted fact keys to
+      #b8c4d4 12px for contrast. -->
  <class>DoneView</class>
- <widget class="QFrame" name="DoneView">
-  <property name="minimumSize">
-   <size>
-    <width>1400</width>
-    <height>900</height>
-   </size>
-  </property>
+  <widget class="QFrame" name="DoneView">
+   <property name="minimumSize">
+    <size>
+     <width>1100</width>
+     <height>700</height>
+    </size>
+   </property>
   <property name="styleSheet">
    <string notr="true">background-color: #0f1117; border: none;</string>
   </property>
@@ -91,7 +94,7 @@
        <string>MOVES TO UNDO:</string>
       </property>
       <property name="styleSheet">
-       <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 11px; background-color: #1e2430;</string>
+       <string notr="true">color: #b8c4d4; font-weight: bold; font-size: 12px; background-color: #1e2430;</string>
       </property>
      </widget>
     </item><item row="0" column="1">
@@ -109,7 +112,7 @@
        <string>LIBRARY:</string>
       </property>
       <property name="styleSheet">
-       <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 11px; background-color: #1e2430;</string>
+       <string notr="true">color: #b8c4d4; font-weight: bold; font-size: 12px; background-color: #1e2430;</string>
       </property>
      </widget>
     </item><item row="0" column="3">
@@ -127,10 +130,10 @@
        <string>FREE SPACE:</string>
       </property>
       <property name="styleSheet">
-       <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 11px; background-color: #1e2430;</string>
+       <string notr="true">color: #b8c4d4; font-weight: bold; font-size: 12px; background-color: #1e2430;</string>
       </property>
      </widget>
-    </item><item row="1" column="3">
+    </item><item row="1" column="1">
      <widget class="QLabel" name="freeVal">
       <property name="text">
        <string>1.2 TB free</string>
@@ -140,12 +143,6 @@
       </property>
      </widget>
     </item></layout>
-    
-    
-    
-    
-    
-    
    </widget>
   </item><item>
    <widget class="QTextEdit" name="resultList">

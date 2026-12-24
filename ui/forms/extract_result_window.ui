@@ -1,49 +1,41 @@
 <?xml version="1.0" ?><ui version="4.0">
- <!-- 2026-12-23: Structural fix. outer holds titleLabel + nameLabel + fileLabel + bar + elapsed;
-      footer holds horizontalSpacer + cancelBtn right-aligned. Colours standardised to ui/palette.py;
-      fixed button size replaced with minimumHeight. Object names kept identical so
-      extract_result_window.py's findChild() lookups still resolve. -->
+ <!-- 2026-12-24: Readability + sizing fix. Removed fixed geometry so the dialog sizes to content
+      rather than reserving 560x460 of dead space. Trimmed margins and collapsed the vertical spacer
+      so the progress bar sits closer to the footer. Bumped muted labels from 11px #9aa6b7 to 12px
+      #b8c4d4 so hint text meets contrast on the dark background. -->
  <class>ExtractResultDialog</class>
- <widget class="QDialog" name="ExtractResultDialog">
-  <property name="minimumSize">
-   <size>
-    <width>560</width>
-    <height>460</height>
-   </size>
-  </property>
-  <property name="geometry">
-   <rect>
-    <x>0</x>
-    <y>0</y>
-    <width>560</width>
-    <height>460</height>
-   </rect>
-  </property>
-  <property name="windowTitle">
-   <string>Extracting</string>
-  </property>
-  <property name="styleSheet">
-   <string notr="true">background-color: #0f1117;</string>
-  </property>
-  <property name="modal">
-   <bool>true</bool>
-  </property>
-  <layout class="QVBoxLayout" name="verticalLayout">
-   <property name="leftMargin">
-    <number>24</number>
+  <widget class="QDialog" name="ExtractResultDialog">
+   <property name="minimumSize">
+    <size>
+     <width>520</width>
+     <height>340</height>
+    </size>
    </property>
-   <property name="topMargin">
-    <number>22</number>
+   <property name="windowTitle">
+    <string>Extracting</string>
    </property>
-   <property name="rightMargin">
-    <number>24</number>
+   <property name="styleSheet">
+    <string notr="true">background-color: #0f1117;</string>
    </property>
-   <property name="bottomMargin">
-    <number>22</number>
+   <property name="modal">
+    <bool>true</bool>
    </property>
-   <property name="spacing">
-    <number>0</number>
-   </property>
+   <layout class="QVBoxLayout" name="verticalLayout">
+    <property name="leftMargin">
+     <number>24</number>
+    </property>
+    <property name="topMargin">
+     <number>16</number>
+    </property>
+    <property name="rightMargin">
+     <number>24</number>
+    </property>
+    <property name="bottomMargin">
+     <number>16</number>
+    </property>
+    <property name="spacing">
+     <number>10</number>
+    </property>
   <item>
    <widget class="QFrame" name="outer">
     <property name="styleSheet">
@@ -66,74 +58,69 @@
      <number>0</number>
      </property>
     <item>
-     <widget class="QLabel" name="titleLabel">
-      <property name="text">
-       <string>Extracting</string>
-      </property>
-      <property name="styleSheet">
-       <string notr="true">color: #9aa6b7; font-weight: bold; font-size: 11px; background-color: #0f1117;</string>
-      </property>
-     </widget>
-    </item><item>
-     <widget class="QLabel" name="nameLabel">
-      <property name="text">
-       <string>archive.zip</string>
-      </property>
-      <property name="styleSheet">
-       <string notr="true">color: #f4f7fb; font-weight: bold; font-size: 13px; background-color: #0f1117;</string>
-      </property>
-     </widget>
-    </item><item>
-     <widget class="QLabel" name="fileLabel">
-      <property name="text">
-       <string>Starting…</string>
-      </property>
-      <property name="styleSheet">
-       <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #0f1117;</string>
-      </property>
-     </widget>
-    </item><item>
-     <widget class="QProgressBar" name="bar">
-      <property name="styleSheet">
-       <string notr="true">background-color: #1e2430; border: 1px solid #303949; border-radius: 4px; text-align: center; color: #f4f7fb;</string>
-      </property>
-      <property name="value">
-       <number>0</number>
-      </property>
-      <property name="fixedHeight">
-       <number>16</number>
-      </property>
-     </widget>
-    </item><item>
-     <widget class="QLabel" name="elapsed">
-      <property name="text">
-       <string/>
-      </property>
-      <property name="styleSheet">
-       <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #0f1117;</string>
-      </property>
-     </widget>
-    </item></layout>
-    
-    
-    
-    
-    
-   </widget>
-  </item><item>
-   <spacer name="verticalSpacer">
-    <property name="orientation">
-     <enum>Qt::Vertical</enum>
-    </property>
-    <property name="sizeHint" stdset="0">
-     <size>
-      <width>20</width>
-      <height>40</height>
-     </size>
-    </property>
-   </spacer>
-  </item><item>
-   <widget class="QFrame" name="footer">
+      <widget class="QLabel" name="titleLabel">
+       <property name="text">
+        <string>Extracting</string>
+       </property>
+       <property name="styleSheet">
+        <string notr="true">color: #b8c4d4; font-weight: bold; font-size: 12px; background-color: #0f1117;</string>
+       </property>
+      </widget>
+     </item><item>
+      <widget class="QLabel" name="nameLabel">
+       <property name="text">
+        <string>archive.zip</string>
+       </property>
+       <property name="styleSheet">
+        <string notr="true">color: #f4f7fb; font-weight: bold; font-size: 14px; background-color: #0f1117;</string>
+       </property>
+      </widget>
+     </item><item>
+      <widget class="QLabel" name="fileLabel">
+       <property name="text">
+        <string>Starting…</string>
+       </property>
+       <property name="styleSheet">
+        <string notr="true">color: #b8c4d4; font-size: 12px; background-color: #0f1117;</string>
+       </property>
+      </widget>
+     </item><item>
+      <widget class="QProgressBar" name="bar">
+       <property name="styleSheet">
+        <string notr="true">background-color: #1e2430; border: 1px solid #303949; border-radius: 4px; text-align: center; color: #f4f7fb;</string>
+       </property>
+       <property name="value">
+        <number>0</number>
+       </property>
+       <property name="fixedHeight">
+        <number>16</number>
+       </property>
+      </widget>
+     </item><item>
+      <widget class="QLabel" name="elapsed">
+       <property name="text">
+        <string/>
+       </property>
+       <property name="styleSheet">
+        <string notr="true">color: #b8c4d4; font-size: 12px; background-color: #0f1117;</string>
+       </property>
+      </widget>
+     </item></layout>
+    </widget>
+   </item><item>
+    <spacer name="verticalSpacer">
+     <property name="orientation">
+      <enum>Qt::Vertical</enum>
+     </property>
+     <property name="sizeHint" stdset="0">
+      <size>
+       <width>20</width>
+       <height>20</height>
+      </size>
+     </property>
+    </spacer>
+   </item><item>
+    <widget class="QFrame" name="footer">
     <property name="styleSheet">
      <string notr="true">background-color: #0f1117; border: none;</string>
     </property>
@@ -180,17 +167,11 @@
        </size>
       </property>
      </widget>
-    </item></layout>
-    
-    
-   </widget>
-  </item></layout>
-  <!-- outer holds title + name + file + progress + elapsed -->
-  
-  
-  <!-- footer holds spacer + cancelBtn right-aligned -->
-  
-</widget>
- <resources/>
- <connections/>
+   </item></layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+  <resources/>
+  <connections/>
 </ui>

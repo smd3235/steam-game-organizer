@@ -5,15 +5,18 @@
     inline.
 """
 
+from __future__ import annotations
+
 import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-import tkinter
+from PySide6.QtWidgets import QApplication, QWidget
 import pytest
 from ui.artwork_view import ArtworkView
 from utils.desktop import open_folder
+from tests.tk_support import close_qapp
 
 
 class TestOpenFolderIsNotLinuxOnly(unittest.TestCase):
@@ -28,10 +31,13 @@ class TestOpenFolderIsNotLinuxOnly(unittest.TestCase):
     answers the question the buttons actually care about: did anything get launched.
     """
 
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
     def setUp(self):
-        from tests.tk_support import require_tk, close_root, sandbox_app
-        require_tk(self)
-        self.close_root = close_root
+        self.root = QWidget()
+        self.addCleanup(close_qapp, self.root)
         self._folder = tempfile.TemporaryDirectory()
         self.addCleanup(self._folder.cleanup)
         self.folder = Path(self._folder.name)
@@ -63,29 +69,25 @@ class TestOpenFolderIsNotLinuxOnly(unittest.TestCase):
             "a missing folder was handed to the shell instead of being refused",
         )
 
-    # Each button-wiring check creates a fresh Tk root, which cannot share a batch process safely on Windows.
+    # Each button-wiring check creates a fresh QWidget root, which cannot share a batch process safely on Windows.
     @pytest.mark.isolated
     def test_the_library_button_goes_through_the_helper(self):
-        from tests.test_ui_geometry import _measured_window
         from tests.tk_support import sandbox_app
-        import tkinter as tk
 
-        root = tk.Tk()
-        self.addCleanup(self.close_root, root)
-        app = sandbox_app(self, root)
-        _measured_window(root)
+        app = sandbox_app(self, self.app)
+        self.app.processEvents()
         app.config.library_root = self.folder
-        with patch("utils.desktop.open_folder", return_value=True) as helper:
+        with patch("ui.main_window.open_folder", return_value=True) as helper:
             app.window.open_library()
             helper.assert_called_once_with(self.folder)
 
     @pytest.mark.isolated
     def test_the_artwork_screen_goes_through_the_helper(self):
-        import tkinter as tk
-
-        root = tk.Tk()
-        self.addCleanup(self.close_root, root)
-        view = ArtworkView(tk.Frame(root), lambda: None)
+        root = QWidget()
+        self.addCleanup(close_qapp, root)
+        view = ArtworkView(root, lambda: None)
+        self.app.processEvents()
         with patch("utils.desktop.open_folder", return_value=True) as helper:
             view._open_folder(self.folder)
             helper.assert_called_once_with(self.folder)
+

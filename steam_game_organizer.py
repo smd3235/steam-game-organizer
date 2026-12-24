@@ -67,22 +67,19 @@ from core.constants import APP_NAME, NO_WINDOW
 def _open_setup(config, logger, prefill=None):
     """Open the three-folder setup wizard. Returns None on success, 0 if cancelled.
 
-    A Toplevel on a withdrawn root, like the batch window: the protocol handler runs with no main window, and
-    this is the only thing that has to appear. tkinter is imported here rather than at module scope for the
-    same reason the single-extract path avoids it.
+    A modal dialog shown within the existing event loop. Called both from the main
+    window's Setup button and from the protocol handler when no main window exists.
     """
     from PySide6.QtWidgets import QApplication
     from ui.setup_window import SetupWindow
 
-    app = QApplication.instance() or QApplication([])
-    # The window is the point of the call; the app's event loop is
-    # what keeps it open until the reader closes it.
+    if QApplication.instance() is None:
+        QApplication([])
     window = SetupWindow(None, config, logger, prefill=prefill)
-    # Closing the wizard (X button, Escape) must quit the app loop so
-    # app.exec() below returns and this handler process exits.
-    # Without it the process wedges forever on a hidden window with no visible window.
-    window.rejected.connect(app.quit)
-    app.exec()
+    # exec() shows the dialog modally and blocks until the reader closes it,
+    # whether or not an event loop is already running. Do not connect rejected
+    # to app.quit — that would close the entire application, not just the wizard.
+    window.exec()
     return None if window.saved else 0
 
 def _handle_open_extracted_uri(uri, config, logger):

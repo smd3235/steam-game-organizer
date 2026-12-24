@@ -5,24 +5,27 @@
     inline.
 """
 
+from __future__ import annotations
+
 import unittest
-import tkinter as tk
+from PySide6.QtWidgets import QApplication, QWidget
 from core.constants import CategoryEvidence
 from core.models import OrganizationDecision
 from ui.widgets.category_evidence_panel import CategoryEvidencePanel
-from tests.tk_support import close_root
+from tests.tk_support import close_qapp
 from tests.test_helpers import shown
-from tests.tk_support import require_tk
 
 
 class CategoryEvidencePanelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
     def setUp(self):
-        require_tk(self)
-        self.root = tk.Tk()
-        self.addCleanup(close_root, self.root)
+        self.root = QWidget()
+        self.addCleanup(close_qapp, self.root)
         self.panel = CategoryEvidencePanel(self.root)
-        self.panel.pack()
-        self.root.update()
+        self.app.processEvents()
 
     def _decision(self, category="Horror", suggested="Horror", evidence=None, **kw):
         kw.setdefault("score", 90)
@@ -32,7 +35,7 @@ class CategoryEvidencePanelTests(unittest.TestCase):
 
     def _show(self, decision, genres=()):
         self.panel.show(decision, genres)
-        self.root.update()
+        self.app.processEvents()
         return "\n".join(shown(self.panel))
 
     def test_a_description_win_names_the_rule_and_the_words_that_fired(self):
@@ -133,6 +136,6 @@ class CategoryEvidencePanelTests(unittest.TestCase):
                                         score=9, terms=("x",), runners_up=(), considered=0),
                          self._decision(category="", suggested="", basis="fallback")):
             self.panel.show(decision, ())
-            self.root.update()
+            self.app.processEvents()
             for text in shown(self.panel):
                 self.assertTrue(str(text).strip(), "a label was created with no text on it")

@@ -24,6 +24,7 @@ clipboard access via QApplication.clipboard().
 from __future__ import annotations
 
 from pathlib import Path
+import logging
 import os
 import threading
 import time
@@ -33,7 +34,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QApplication,
 )
 
-from ui.theme import load_ui, ACCENT, ACCENT_HOVER, BG, BORDER, GREEN, MUTED, ORANGE, PANEL2, PANEL3, RED, TEXT, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QProgressBar as _QProgressBar  # noqa: F401
+from ui.theme import load_ui, find_child, ACCENT, ACCENT_HOVER, BG, BORDER, GREEN, MUTED, ORANGE, PANEL2, PANEL3, RED, TEXT, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QProgressBar as _QProgressBar  # noqa: F401
+
+log = logging.getLogger(__name__)
 
 _UI_DIR = Path(__file__).resolve().parent / "forms"
 
@@ -53,31 +56,32 @@ class ExtractProgressDialog(QDialog):
         self._result = None
 
         self.setWindowTitle("Extracting installer…" if needs_install else "Extracting")
-        self.setStyleSheet(f"background-color: {BG};")
         self.setModal(True)
         self.setMinimumSize(500, 300)
         self.resize(560, 340)
 
         # Load the screen layout from the .ui file (designed in Qt Designer).
-        self._screen = load_ui(str(_UI_DIR / "extract_result_window.ui"), self)
-        self._screen.setStyleSheet(f"background-color: {BG};")
+        self._screen = load_ui(str(_UI_DIR / "extract_result_window.ui"), self, logger=self._logger)
+        # Override the .ui file's hardcoded minimumSize so the screen can
+        # shrink on small displays and expand on large ones.
+        self._screen.setMinimumSize(0, 0)
         # 2026-12-23: ExtractResultWindow is a QDialog with no layout of its own,
         # so self.layout() was None and addWidget crashed. Give it a layout that
         # holds the loaded .ui screen.
         self.setLayout(QVBoxLayout())
-        self.layout().addWidget(self._screen)
+        self.layout().addWidget(self._screen, stretch=1)
 
         # --- references to widgets defined in extract_result_window.ui ---
-        self._file_label = self._screen.findChild(QLabel, "fileLabel")
-        self._bar = self._screen.findChild(QProgressBar, "bar")
+        self._file_label = find_child(self._screen,QLabel, "fileLabel", logger=self._logger)
+        self._bar = find_child(self._screen,QProgressBar, "bar", logger=self._logger)
         self._bar.setRange(0, 100)
         self._bar.setValue(0)
         self._bar.setFixedHeight(16)
-        self._elapsed = self._screen.findChild(QLabel, "elapsed")
-        self._cancel_btn = self._screen.findChild(QPushButton, "cancelBtn")
+        self._elapsed = find_child(self._screen,QLabel, "elapsed", logger=self._logger)
+        self._cancel_btn = find_child(self._screen,QPushButton, "cancelBtn", logger=self._logger)
         self._cancel_btn.clicked.connect(self._cancel)
 
-        name_label = self._screen.findChild(QLabel, "nameLabel")
+        name_label = find_child(self._screen,QLabel, "nameLabel", logger=self._logger)
         name_label.setText(str(archive.name))
 
         self._start_time = time.monotonic()

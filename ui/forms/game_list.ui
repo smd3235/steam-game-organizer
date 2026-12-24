@@ -3,11 +3,14 @@
  <!-- 2026-12-23: Removed the duplicate, orphaned scrollAreaWidgetContents that was declared both
       inside the QScrollArea and as a standalone unconnected item; only the one owned by the
       scrollArea remains. Colours standardised to ui/palette.py. -->
+ <!-- 2026-12-24: Palette consistency pass. Replaced off-palette colours (#1a1a1a bg, #ff8c00 title,
+      #b0b0b0 text) with palette constants so the game list matches the rest of the app: BG for the
+      background, ORANGE for the title, MUTED_BRIGHT for secondary text. -->
  <class>GameList</class>
- <widget class="QFrame" name="GameList">
-  <property name="styleSheet">
-   <string notr="true">background-color: #1a1a1a; border: none;</string>
-  </property>
+  <widget class="QFrame" name="GameList">
+   <property name="styleSheet">
+    <string notr="true">background-color: #0f1117; border: none;</string>
+   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <property name="leftMargin">
    <number>0</number>
@@ -27,10 +30,10 @@
   </layout>
   <item>
    <widget class="QFrame" name="header">
-    <property name="styleSheet">
-     <string notr="true">background-color: #1a1a1a; border: none;</string>
-    </property>
-    <layout class="QHBoxLayout" name="horizontalLayout">
+     <property name="styleSheet">
+      <string notr="true">background-color: #0f1117; border: none;</string>
+     </property>
+     <layout class="QHBoxLayout" name="horizontalLayout">
      <property name="leftMargin">
      <number>0</number>
      </property>
@@ -55,7 +58,7 @@
      <string>GAME QUEUE</string>
     </property>
     <property name="styleSheet">
-     <string notr="true">color: #ff8c00; font-weight: bold; font-size: 11px; background-color: #1a1a1a;</string>
+     <string notr="true">color: #ffb454; font-weight: bold; font-size: 11px; background-color: #0f1117;</string>
     </property>
    </widget>
   </item>
@@ -78,16 +81,16 @@
      <string>38 / 38</string>
     </property>
     <property name="styleSheet">
-     <string notr="true">color: #b0b0b0; font-weight: bold; font-size: 11px; background-color: #1a1a1a;</string>
+     <string notr="true">color: #b8c4d4; font-weight: bold; font-size: 11px; background-color: #0f1117;</string>
     </property>
    </widget>
   </item>
   <item>
    <widget class="QScrollArea" name="scrollArea">
-    <property name="styleSheet">
-     <string notr="true">background-color: #1a1a1a; border: none;</string>
-    </property>
-    <property name="widgetResizable">
+     <property name="styleSheet">
+      <string notr="true">background-color: #0f1117; border: none;</string>
+     </property>
+     <property name="widgetResizable">
      <bool>true</bool>
     </property>
     <property name="frameShape">
@@ -120,7 +123,7 @@
      <string>[Game cards render here - one per archive]</string>
     </property>
     <property name="styleSheet">
-     <string notr="true">color: #b0b0b0; font-size: 11px; background-color: #1a1a1a;</string>
+     <string notr="true">color: #b8c4d4; font-size: 11px; background-color: #0f1117;</string>
     </property>
     <property name="alignment">
      <set>Qt::AlignCenter</set>

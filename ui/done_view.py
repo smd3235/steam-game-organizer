@@ -17,11 +17,14 @@ delete/insert replaced with clear()/setPlainText().
 from __future__ import annotations
 
 from pathlib import Path
+import logging
 import shutil
 from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QTextEdit, QVBoxLayout
 
-from .theme import load_ui, BG, CYAN, DANGER, DANGER_HOVER, DANGER_TEXT, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, ACCENT_HI, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QTextEdit as _QTextEdit  # noqa: F401
+from .theme import load_ui, find_child, BG, CYAN, DANGER, DANGER_HOVER, DANGER_TEXT, GREEN, MUTED, ORANGE, PANEL, PANEL2, PANEL3, RED, TEXT, ACCENT_HI, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QTextEdit as _QTextEdit  # noqa: F401
 from ui.theme import panel  # noqa: F401
+
+log = logging.getLogger(__name__)
 
 # Outcome styling for the run report. Failures are the loudest thing on the screen on purpose: they are the
 # only rows the user has to act on, so they must never be scrolled past unnoticed.
@@ -91,9 +94,9 @@ def _replace_placeholder(placeholder, replacement):
 
 
 class DoneView(QFrame):
-    def __init__(self, parent, on_scan, on_undo=None, on_open_library=None, state=None, rollback=None, config=None, on_scan_artwork=None):
+    def __init__(self, parent, on_scan, on_undo=None, on_open_library=None, state=None, rollback=None, config=None, on_scan_artwork=None, logger=None):
         super().__init__(parent)
-        self.setStyleSheet(f"background-color: {BG}; border: none;")
+        self.logger = logger
         self.on_scan = on_scan
         self.on_undo = on_undo
         self.on_open_library = on_open_library
@@ -112,40 +115,43 @@ class DoneView(QFrame):
         self.on_scan_artwork = on_scan_artwork
 
         # Load the screen layout from the .ui file (designed in Qt Designer).
-        self._screen = load_ui(str(_UI_DIR / "done_view.ui"), self)
-        self._screen.setStyleSheet(f"background-color: {BG}; border: none;")
-        # 2026-12-23: DoneView is a plain QFrame with no layout of its own, so
-        # self.layout() was None and addWidget crashed. Give it a layout that
+        self._screen = load_ui(str(_UI_DIR / "done_view.ui"), self, logger=self.logger)
+        # Override the .ui file's hardcoded minimumSize (1400x900) so the screen can
+        # shrink on small displays and expand on large ones.
+        self._screen.setMinimumSize(0, 0)
+        # 2026-12-23: DoneView is a plain QFrame with no layout of its own,
+        # so self.layout() was None and addWidget crashed. Give it a layout that
         # holds the loaded .ui screen.
         self.setLayout(QVBoxLayout())
-        self.layout().addWidget(self._screen)
+        self.layout().addWidget(self._screen, stretch=1)
 
         # --- references to widgets defined in done_view.ui ---
-        self.summary = self._screen.findChild(QLabel, "summary")
+        self.summary = find_child(self._screen, QLabel, "summary", logger=self.logger)
 
         # Facts rail values (undo count, library root, free space)
-        facts_frame = self._screen.findChild(QFrame, "facts")
+        facts_frame = find_child(self._screen, QFrame, "facts", logger=self.logger)
         self.facts = {}
-        for key, widget_name in [("undo", "undoVal"), ("where", "whereVal"), ("free", "freeVal")]:
-            self.facts[key] = facts_frame.findChild(QLabel, widget_name)
+        self.facts["undo"] = find_child(facts_frame, QLabel, "undoVal", logger=self.logger)
+        self.facts["where"] = find_child(facts_frame, QLabel, "whereVal", logger=self.logger)
+        self.facts["free"] = find_child(facts_frame, QLabel, "freeVal", logger=self.logger)
 
         # Results list
-        self.result_list = self._screen.findChild(QTextEdit, "resultList")
+        self.result_list = find_child(self._screen, QTextEdit, "resultList", logger=self.logger)
         self.result_list.setReadOnly(True)
 
         # Action bar buttons
-        self.undo_btn = self._screen.findChild(QPushButton, "undoBtn")
+        self.undo_btn = find_child(self._screen,QPushButton, "undoBtn", logger=self.logger)
         self.undo_btn.clicked.connect(self._undo)
         self.undo_btn.setEnabled(False)
 
-        open_lib_btn = self._screen.findChild(QPushButton, "openLibBtn")
+        open_lib_btn = find_child(self._screen,QPushButton, "openLibBtn", logger=self.logger)
         open_lib_btn.clicked.connect(self._open_library)
 
-        scan_btn = self._screen.findChild(QPushButton, "scanBtn")
+        scan_btn = find_child(self._screen,QPushButton, "scanBtn", logger=self.logger)
         scan_btn.clicked.connect(self.on_scan)
 
         if self.on_scan_artwork is not None:
-            scan_art_btn = self._screen.findChild(QPushButton, "scanArtBtn")
+            scan_art_btn = find_child(self._screen,QPushButton, "scanArtBtn", logger=self.logger)
             scan_art_btn.clicked.connect(self.on_scan_artwork)
 
     def show(self, games):

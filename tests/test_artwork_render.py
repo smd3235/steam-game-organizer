@@ -27,10 +27,11 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from PySide6.QtWidgets import QApplication, QWidget
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tests.tk_support import require_tk, close_root
+from tests.tk_support import close_qapp
 
 ROOT = Path(__file__).resolve().parents[1]
 JPEG_MAGIC = b"\xff\xd8"
@@ -84,19 +85,19 @@ def _jpeg_bytes() -> bytes:
 
 
 class TestArtworkRenders(unittest.TestCase):
-    def setUp(self):
-        require_tk(self)
-        import tkinter as tk
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
 
-        self.root = tk.Tk()
-        self.addCleanup(close_root, self.root)
+    def setUp(self):
+        self.root = QWidget()
+        self.addCleanup(close_qapp, self.root)
         from core.models import ArtworkResult
         from ui.widgets.artwork_panel import ArtworkPanel
 
         self.ArtworkResult = ArtworkResult
         self.panel = ArtworkPanel(self.root)
-        self.panel.pack(fill="both", expand=True)
-        self.root.update()
+        self.app.processEvents()
         self.scratch_dir = tempfile.TemporaryDirectory(prefix="organizer-artwork-")
         self.addCleanup(self.scratch_dir.cleanup)
         # A system temp directory, not a folder under the project. The fixture is generated into another one
@@ -107,8 +108,8 @@ class TestArtworkRenders(unittest.TestCase):
 
     def _painted(self, result) -> bool:
         self.panel.show(result)
-        self.root.update()
-        return bool(str(self.panel.label.cget("image")).strip())
+        self.app.processEvents()
+        return self.panel.photo is not None
 
     def test_the_fixture_is_a_generated_jpeg_and_not_a_file_from_the_cache(self):
         """What the four tests below are drawn against, asserted rather than assumed.
@@ -148,15 +149,15 @@ class TestArtworkRenders(unittest.TestCase):
         path = self.scratch / "steam_header.jpg"
         path.write_bytes(_jpeg_bytes())
         result = self.ArtworkResult(path=path)
-        self.assertTrue(self._painted(result), f"a real JPEG drew nothing; panel says {self.panel.label.cget('text')!r}")
-        self.assertEqual("", str(self.panel.label.cget("text")), "the label kept its text over the image")
+        self.assertTrue(self._painted(result), f"a real JPEG drew nothing; panel says {self.panel.label.text()!r}")
+        self.assertEqual("", self.panel.label.text(), "the label kept its text over the image")
 
     def test_png_data_under_a_jpg_name_is_drawn(self):
         """The family that already worked, and the one that made the failure look intermittent."""
         path = self.scratch / "mislabeled.jpg"
         path.write_bytes(_png_bytes(64, 32, (200, 40, 60)))
         result = self.ArtworkResult(path=path)
-        self.assertTrue(self._painted(result), f"PNG data under a .jpg name drew nothing; panel says {self.panel.label.cget('text')!r}")
+        self.assertTrue(self._painted(result), f"PNG data under a .jpg name drew nothing; panel says {self.panel.label.text()!r}")
 
     def test_a_missing_decoder_is_named_rather_than_hidden(self):
         """When nothing can decode, the panel says which decoder is missing.
@@ -165,17 +166,22 @@ class TestArtworkRenders(unittest.TestCase):
         that only appears on a machine without Pillow is exactly the message nobody tests.
         """
         import builtins
+        import sys
         from ui.widgets import artwork_panel as panel_module
 
         path = self.scratch / "steam_header.jpg"
         path.write_bytes(_jpeg_bytes())
+        # PIL is imported at panel module load; remove it so `import PIL` in _why() can be blocked.
+        saved_pil = {}
+        for mod in ("PIL.Image", "PIL"):
+            saved_pil[mod] = sys.modules.pop(mod, None)
         # Image was imported when the panel module loaded, so block its decoder as well as future PIL imports.
         real_image_open = panel_module.Image.open
         real_import = builtins.__import__
         real_which = shutil.which
 
         def no_pillow(name, *args, **kwargs):
-            if name == "PIL" or name.startswith("PIL."):
+            if name == "PIL" or name == "PIL.Image":
                 raise ImportError("Pillow is hidden for this test")
             return real_import(name, *args, **kwargs)
 
@@ -194,14 +200,17 @@ class TestArtworkRenders(unittest.TestCase):
         self.addCleanup(setattr, panel_module.Image, "open", real_image_open)
         panel_module.shutil.which = no_ffmpeg
         self.addCleanup(setattr, panel_module.shutil, "which", real_which)
+        for mod, value in saved_pil.items():
+            if value is not None:
+                self.addCleanup(sys.modules.__setitem__, mod, value)
         # Cleared rather than left set, because a leftover image would mask the message.
-        self.panel.label.configure(image="")
+        self.panel.label.clear()
         self.panel.show(self.ArtworkResult(path=path))
-        self.root.update()
-        text = str(self.panel.label.cget("text"))
+        self.app.processEvents()
+        text = self.panel.label.text()
         self.assertIn("pillow", text.lower(), f"the panel did not name the missing decoder: {text!r}")
         self.assertIn("pip install", text.lower(), f"the panel did not say how to fix it: {text!r}")
-        self.assertEqual("", str(self.panel.label.cget("image")), "the panel should have no image to draw while no decoder can open the file")
+        self.assertIsNone(self.panel.photo, "the panel should have no image to draw while no decoder can open the file")
 
     def test_a_cached_jpeg_without_pillow_says_what_is_missing_rather_than_cache_hit(self):
         """Reproduces the bug where cached JPEG artwork shows 'Cache hit' as its placeholder text.
@@ -210,17 +219,22 @@ class TestArtworkRenders(unittest.TestCase):
         decoded because Pillow is absent, the panel must name the missing decoder - not echo the cache status.
         """
         import builtins
+        import sys
         from ui.widgets import artwork_panel as panel_module
 
         path = self.scratch / "steam_header.jpg"
         path.write_bytes(_jpeg_bytes())
+        # PIL is imported at panel module load; remove it so `import PIL` in _why() can be blocked.
+        saved_pil = {}
+        for mod in ("PIL.Image", "PIL"):
+            saved_pil[mod] = sys.modules.pop(mod, None)
         # Image was imported when the panel module loaded, so block its decoder as well as future PIL imports.
         real_image_open = panel_module.Image.open
         real_import = builtins.__import__
         real_which = shutil.which
 
         def no_pillow(name, *args, **kwargs):
-            if name == "PIL" or name.startswith("PIL."):
+            if name == "PIL" or name == "PIL.Image":
                 raise ImportError("Pillow is hidden for this test")
             return real_import(name, *args, **kwargs)
 
@@ -236,11 +250,14 @@ class TestArtworkRenders(unittest.TestCase):
         self.addCleanup(setattr, panel_module.Image, "open", real_image_open)
         panel_module.shutil.which = no_ffmpeg
         self.addCleanup(setattr, panel_module.shutil, "which", real_which)
-        self.panel.label.configure(image="")
+        for mod, value in saved_pil.items():
+            if value is not None:
+                self.addCleanup(sys.modules.__setitem__, mod, value)
+        self.panel.label.clear()
         result = self.ArtworkResult(status="cached", path=path, source="steam_cdn", reason="Cache hit")
         self.panel.show(result)
-        self.root.update()
-        text = str(self.panel.label.cget("text"))
+        self.app.processEvents()
+        text = self.panel.label.text()
         self.assertIn("pillow", text.lower(), f"a cached JPEG without Pillow showed {text!r} instead of naming the missing decoder")
         self.assertNotIn("cache hit", text.lower(), f"the panel showed the cache status {text!r} as an error message")
 
@@ -265,6 +282,36 @@ class TestArtworkRenders(unittest.TestCase):
         jpeg = self.scratch / "probe.jpg"
         jpeg.write_bytes(_jpeg_bytes())
         self.assertIsInstance(panel_module.ArtworkPanel._is_portrait(self.panel, jpeg), bool)
+
+    def test_local_artwork_loads_without_pillow_or_ffmpeg(self):
+        """A stock Windows box has neither Pillow nor ffmpeg, and this is where Steam artwork is shown.
+
+        The panel used to reach for both and, failing both, report "could not be rendered" for every game in
+        the library - which reads as broken rather than as a missing optional package. Qt reads PNG itself, so
+        the fix costs no dependency and no subprocess."""
+        from core.models import ArtworkResult
+        from ui.widgets.artwork_panel import ArtworkPanel
+        import struct, zlib
+
+        def png_bytes(width, height, rgb):
+            raw = b"".join(b"\x00" + bytes(rgb) * width for _ in range(height))
+
+            def chunk(kind, data):
+                payload = kind + data
+                return struct.pack(">I", len(data)) + payload + struct.pack(">I", zlib.crc32(payload) & 0xFFFFFFFF)
+
+            return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+        with tempfile.TemporaryDirectory() as folder:
+            art = Path(folder) / "header.png"
+            art.write_bytes(png_bytes(460, 215, (0x73, 0x53, 0xF5)))
+            panel = ArtworkPanel(self.root)
+            self.app.processEvents()
+            panel.show(ArtworkResult(path=art, assets={"library_hero": art}))
+            self.app.processEvents()
+            self.assertIsNotNone(panel.photo, "a valid PNG on disk loaded no image at all")
+            self.assertGreater(panel.photo.width(), 0, "the image loaded but has no width")
+            self.assertEqual(panel.label.text(), "", "the placeholder text was left on top of the artwork")
 
 
 if __name__ == "__main__":

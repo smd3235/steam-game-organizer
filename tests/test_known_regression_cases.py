@@ -65,7 +65,7 @@ class TestKnownRegressionCases(unittest.TestCase):
             config = AppConfig(root / "project-root")
             self.assertEqual(config.library_root, expected)
 
-    def test_scan_done_keeps_scan_visible_until_verification_finishes(self):
+    def test_scan_done_transitions_to_review_after_scan(self):
         window = SimpleNamespace()
         window.closing = False
         window.views = {"scan": Mock(), "review": Mock()}
@@ -78,8 +78,8 @@ class TestKnownRegressionCases(unittest.TestCase):
 
         window.views["scan"].set_result.assert_called_once_with(result)
         window.views["review"].load.assert_called_once_with(result.archives, download_artwork=True)
-        window.status.configure.assert_called_once()
-        window.show.assert_called_once_with("scan")
+        window.status.setText.assert_called_once()
+        window.show.assert_called_once_with("review")
 
     def test_scan_new_artwork_done_routes_to_review_without_calling_end(self):
         """Reproduced before the fix: _scan_new_artwork_done called _end and stopped on Scan, so the
@@ -97,8 +97,8 @@ class TestKnownRegressionCases(unittest.TestCase):
 
         window.views["scan"].finish_artwork_scan.assert_called_once_with(archives)
         window.views["review"].load.assert_called_once_with(archives, download_artwork=True)
-        window.status.configure.assert_called_once()
-        window.show.assert_called_once_with("scan")
+        window.status.setText.assert_called_once()
+        window.show.assert_called_once_with("review")
         # Must NOT have called _end: verification_done owns the run termination.
         self.assertFalse(
             hasattr(window, "_end") and window._end.called,

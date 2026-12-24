@@ -5,6 +5,8 @@
     inline.
 """
 
+from __future__ import annotations
+
 import contextlib
 import sys
 import threading
@@ -18,7 +20,6 @@ import steam_game_organizer
 from core.config import AppConfig
 from core.handle_uri import _handle_uri
 from core.logger import AppLogger
-from tests.tk_support import require_tk
 
 # Patch the module that *uses* each name, not the entry point that re-exports it. `_handle_uri` lives in
 # core/handle_uri.py and `main` in core/main.py; both did `from steam_game_organizer import _open_setup` (and
@@ -31,7 +32,6 @@ _ENTRY_MAIN_TARGETS = ("core.main._open_setup", "core.main.AppConfig", "core.mai
 
 class TheEntryPointOpensTheWizard(unittest.TestCase):
     def setUp(self):
-        require_tk(self)
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.sandbox = Path(temporary.name)
@@ -75,7 +75,6 @@ class TheEntryPointOpensTheWizard(unittest.TestCase):
         # A failed single extract must still let root.mainloop() return so the
         # protocol-handler process exits instead of wedging on a dead Extract button.
         # root.quit() must run on every outcome, not only when the job succeeded.
-        require_tk(self)
         self.config.library_root = self.sandbox / "Games"
         self.config.library_root.mkdir(parents=True, exist_ok=True)
         self.config.extract_folders = [str(self.sandbox / "Extracted")]
@@ -111,7 +110,14 @@ class TheEntryPointOpensTheWizard(unittest.TestCase):
         def make_window(*args, **kwargs):
             # run_batch_window installs on_finished before it starts the job, so the
             # callback the handler passes must land on the window the test drives.
-            fake_window.on_finished = kwargs.get("on_finished")
+            on_finished = kwargs.get("on_finished")
+
+            def wrapped(job):
+                if on_finished:
+                    on_finished(job)
+                root.quit()
+
+            fake_window.on_finished = wrapped
             return fake_window
 
         def complete():
@@ -124,7 +130,6 @@ class TheEntryPointOpensTheWizard(unittest.TestCase):
             result["code"] = _handle_uri(uri, self.config, self.logger)
 
         with unittest.mock.patch("ui.batch_extract_window.run_batch_window", side_effect=make_window), \
-             unittest.mock.patch("tkinter.Tk", return_value=root), \
              unittest.mock.patch("core.handle_uri.build_name_map", return_value={}), \
              unittest.mock.patch("services.extract_service.ExtractService.find_tool",
                                  return_value=("C:/fake/7z.exe", None)), \

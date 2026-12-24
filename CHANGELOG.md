@@ -23,7 +23,122 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-### 2026-12-23 22:40 — test(ui): migrate review pane archive size test to PySide6
+### 2026-12-24 18:30 — fix(ui): setup button did nothing when opened from the main window
+- `steam_game_organizer.py`: `_open_setup()` called `app.exec()` which starts a new top-level event loop. When
+  invoked from `MainWindow` (which already has one running), the setup dialog was created but never displayed,
+  so clicking Setup did nothing. Replaced with `window.exec()` which shows the dialog modally within the existing
+  event loop, and removed `window.rejected.connect(app.quit)` which would have closed the entire application
+  instead of just the wizard.
+
+### 2026-12-24 17:30 — feat(ui): readability and sizing improvements across review/game-display screens
+- `ui/widgets/artwork_panel.py`: replaced `img.thumbnail()` fit-inside scaling with cover/crop scaling so banner
+  artwork fills the panel without letterboxing or distortion; added `resizeEvent()` so artwork re-fills on panel
+  resize; set `minimumHeight(260)`; gave artwork panel 2× vertical stretch in the review layout.
+- `ui/widgets/game_card.py`: larger title (14px), status/meta text (12px), taller accent strip (16px), wider
+  margins (10px), more prominent badges (border-radius 5px, padding 3px 8px).
+- `ui/forms/*.ui`: reduced `minimumSize` from 1400×900 → 1100×700 on scan/review/organize/done/artwork views so
+  they don't reserve an oversized canvas; collapsed dead spacers and empty grid cells; bumped muted labels from
+  `#9aa6b7` 11px → `#b8c4d4` 12px for better contrast; fixed `batch_extract_window` cancelBtn width-0 bug;
+  removed `game_list` off-palette colours (#1a1a1a/#ff8c00/#b0b0b0); removed fixed 100px max height on setup
+  report so it sizes to content.
+- `ui/palette.py`: added `MUTED_BRIGHT = "#b8c4d4"` palette constant.
+- `tests/test_contrast.py`: audited `MUTED_BRIGHT` pairs — all pass WCAG AA (4.5:1).
+- `setup_window.ui`: removed report QTextEdit's fixed 100px max height so it sizes to its content.
+
+- `ui/scan_view.py`: `modeMenu` QComboBox had no items added — it existed in `scan_view.ui` but `addItem()` was never
+  called, so the dropdown showed nothing and selecting "New Only" or "All Archives" was impossible. Added
+  `addItem("New Only")` / `addItem("All Archives")`. Also fixed `MainWindow.scan()` which hardcoded `new_only=False`
+  instead of reading the dropdown via `view.mode_text` (now kept in sync by `_refresh_plan()`).
+
+### 2026-12-24 06:00 — fix(core): normalize_name() strips leading release groups before camelCase splitting
+- `utils/filename_utils.py`: `normalize_name()` now strips leading release-group tags (FitGirl, DODI, TENOKE, RUNE,
+  Razor1911, etc.) **before** the camelCase splitting step. Previously camelCase ran first and turned "FitGirl" into
+  "Fit Girl", which broke the leading-tag regex and left archives like "RUNE-Game Title.zip" normalizing to empty
+  string — so they never matched any Steam game and the review screen stayed empty. "rune" was also missing from the
+  leading-tag list entirely.
+- `tests/test_core_processes.py`: added `TestNormalizeNameReleaseGroups` — 5 tests verifying RUNE, FitGirl, TENOKE,
+  DODI, and Razor1911 prefixes are all stripped correctly.
+
+### 2026-12-24 06:00 — test(core): add core process tests for Steam matching, discovery, version ordering
+
+### 2026-12-24 05:00 — fix(ui): wire remaining MainWindow stubs so all buttons work
+- `ui/main_window.py`: `_begin_organize` (organize Start button) now updates status text; `finish`
+  (organize completion) now shows DoneView with organized archives; `undo_last` now calls
+  `rollback.undo_last()`; `regenerate_html` regenerates the catalog HTML via CatalogService;
+  `health` and `diagnostics` now populate the status bar with Diagnostics output.
+- `tests/test_known_regression_cases.py`: updated `test_scan_done_transitions_to_review_after_scan`
+  and `test_scan_new_artwork_done_routes_to_review_without_calling_end` to assert `show("review")`
+  instead of the old buggy `show("scan")`.
+
+### 2026-12-24 04:00 — fix(ui): wire MainWindow scan buttons to controller so buttons work
+- `ui/main_window.py`: `MainWindow.scan()`, `scan_new_artwork()`, and `cancel_run()` were stubs (`pass`),
+  so the Scan view's scan, artwork scan, and cancel buttons did nothing when clicked. `scan()` now calls
+  `self.controller.scan()` with the library root, progress callback (updates stage label, current text,
+  activity feed), preview/artwork checkbox states, and `self.scan_done` as the completion callback.
+  `scan_done` now transitions to the review screen (was staying on scan) and re-enables the scan button
+  and hides the cancel row. `cancel_run()` calls `self.jobs.cancel_all()`. `scan_new_artwork()` calls
+  `self.controller.scan_new_artwork()` with progress callbacks and `self._scan_new_artwork_done` as
+  completion. Removed a duplicate `_scan_new_artwork_done` method.
+
+### 2026-12-24 03:00 — fix(ui): .ui screens expand to fill window, minimumSize override, _replace_placeholder logging
+- All 8 view modules: after `load_ui()`, call `self._screen.setMinimumSize(0, 0)` to override the
+  `.ui` file's hardcoded `minimumSize=1400x900` (scan, review, organize, done) or other fixed sizes
+  (setup 680x540, batch 560x460, extract 260x200). Without this, screens clipped on smaller displays
+  and left empty space on larger ones.
+- All 8 view modules: changed `self.layout().addWidget(self._screen)` to `addWidget(self._screen,
+  stretch=1)` so the loaded `.ui` screen expands to fill its parent view's available space.
+- All 4 `_replace_placeholder()` call sites (scan, review, organize, batch): added `logger=self.logger`
+  parameter and warning log when the placeholder's parent has no layout (silent failure where the
+  placeholder stays in the UI and the replacement widget never appears).
+- `ui/main_window.py`: `body_layout.addWidget(view, 0, 0)` for each view (previously missing — views
+  were orphaned with no position, size, or visibility).
+
+### 2026-12-24 02:00 — fix(ui): remove setStyleSheet wipes that destroy .ui Designer styling
+- All 8 view modules (`scan_view`, `review_view`, `organize_view`, `artwork_view`, `done_view`,
+  `setup_window`, `batch_extract_window`, `extract_result_window`): removed `self.setStyleSheet()`
+  and `self._screen.setStyleSheet()` calls that were wiping the Qt Designer background colors,
+  fonts, borders, and padding from each `.ui` root widget. The `.ui` files define hex colors from
+  palette.py and full visual treatment in Qt Designer — those two `setStyleSheet()` calls replaced
+  everything with a flat `background-color: #0f1117`, which is why screens looked nothing like the
+  `.ui` files and buttons appeared invisible/unclickable.
+- `setup_window.py`: removed `self.setStyleSheet(f"background-color: {BG};")` from the QDialog.
+- `scan_view.py`: removed `self.setStyleSheet(f"background-color: {BG}; border: none;")`.
+
+### 2026-12-24 01:15 — fix(ui): add views to body_layout so .ui screens render and buttons work
+- `ui/main_window.py`: every view (scan, review, organize, artwork, done) was created with `self.body` as
+  parent but never added to `body_layout` — they were orphaned widgets with no position, size, or
+  visibility, so none of the .ui-designed screens or buttons appeared. Added `body_layout.addWidget(view,
+  0, 0)` for each view so they're managed by the grid layout; `show()` toggles visibility between them.
+- `ui/scan_view.py`: removed redundant `self._screen.setStyleSheet()` override that wiped the .ui root
+  stylesheet (BG already matches #0f1117).
+- `AGENTS.md`: added "never assume wrong frozen build" rule to Rules at a Glance.
+
+### 2026-12-24 01:00 — fix(ui): route .ui logging through AppLogger so messages appear in logs/
+- `ui/theme.py`: `load_ui()` and `find_child()` now accept an optional `logger` parameter and write
+  through the app's `AppLogger` instead of stdlib `logging`. Previously every `LOAD_UI_*` /
+  `FIND_CHILD_MISSING` message went to stdlib logging (no handlers) and never appeared in
+  `logs/`, making it impossible to diagnose why a .ui form wasn't rendering.
+- All 8 view modules (`scan_view`, `review_view`, `organize_view`, `artwork_view`, `done_view`,
+  `setup_window`, `batch_extract_window`, `extract_result_window`) now accept `logger=None` and pass
+  it to every `load_ui()` / `find_child()` call. `MainWindow.build()` passes `self.logger` to each
+  view constructor.
+- `extract_result_window.py`: `ExtractProgressDialog` uses `self._logger` (not `self.logger`) for its
+  `load_ui()` / `find_child()` calls.
+
+### 2026-12-24 00:02 — test(ui): log .ui form loads and missing widgets, add form-coverage tests
+- `ui/theme.py`: `load_ui()` now logs INFO on success and ERROR on failure (before raising), so a frozen
+  bundle missing `ui/forms/` shows up in `logs/` instead of a silent crash. New shared `find_child()`
+  helper logs a WARNING whenever `findChild()` returns None (a Designer widget no longer wired in code
+  will never appear on screen).
+- `ui/scan_view.py`, `ui/review_view.py`, `ui/organize_view.py`, `ui/artwork_view.py`, `ui/done_view.py`,
+  `ui/setup_window.py`, `ui/batch_extract_window.py`, `ui/extract_result_window.py`: every `findChild()`
+  call replaced with `find_child()` so missing Designer widgets are logged to `logs/` at startup. Scan
+  view also logs when its `.ui` root stylesheet is overridden by the theme palette.
+- `tests/test_ui_form_coverage.py`: new module — per `.ui` form checks that (1) the form loads through
+  `QUiLoader`, (2) every `objectName` is findable after load, and (3) `findChild()`/`find_child()` names
+  in code agree with widgets declared in the `.ui` (catches dead Designer widgets and dangling references).
+- `tools/ocr_test.py`: scan screen now expects the `.ui` header text `COMMAND CENTER` /
+  `Game Archive Scanner`.
 - `tests/test_review_pane_shows_archive_size.py`: rewritten from tkinter to PySide6
   (QApplication instead of tk.Tk; processEvents() instead of root.update();
   close_qapp() instead of close_root(); .text() instead of cget("text")).

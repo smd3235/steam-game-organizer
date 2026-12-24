@@ -107,7 +107,7 @@
      <string>&#10003; Cyberpunk 2077 &#8226; AppID 1091500</string>
     </property>
     <property name="styleSheet">
-     <string notr="true">color: #3fb878; background-color: #1e2430; font-size: 11px;</string>
+     <string notr="true">color: #48d597; background-color: #1e2430; font-size: 11px;</string>
     </property>
    </widget>
   </item>

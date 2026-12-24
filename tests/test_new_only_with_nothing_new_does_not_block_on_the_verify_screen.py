@@ -5,7 +5,11 @@
     inline.
 """
 
+from __future__ import annotations
+
 import unittest
+from PySide6.QtWidgets import QApplication, QWidget
+from tests.tk_support import close_qapp, sandbox_app
 
 
 class TestNewOnlyWithNothingNewDoesNotBlockOnTheVerifyScreen(unittest.TestCase):
@@ -18,41 +22,38 @@ class TestNewOnlyWithNothingNewDoesNotBlockOnTheVerifyScreen(unittest.TestCase):
     to hang on the verify screen with no way to continue.
     """
 
-    def setUp(self):
-        from tests.tk_support import require_tk, close_root, sandbox_app
-        require_tk(self)
-        self.close_root = close_root
-        import tkinter as tk
+    @classmethod
+    def setUpClass(cls):
+        cls.qapp = QApplication.instance() or QApplication([])
 
-        root = tk.Tk()
-        self.addCleanup(self.close_root, root)
-        self.app = sandbox_app(self, root)
+    def setUp(self):
+        self.root = QWidget()
+        self.addCleanup(close_qapp, self.root)
+        self.app = sandbox_app(self, self.qapp)
+        self.qapp.processEvents()
         self.view = self.app.window.views["review"]
         self.app.window.show("review")
-        self.root = self.app.root
-        self.root.update()
 
     def test_the_continue_button_is_enabled_on_an_empty_list(self):
         self.view.load([])
-        self.root.update()
-        self.assertEqual(
-            str(self.view.continue_button.cget("state")),
-            "normal",
+        self.qapp.processEvents()
+        self.assertTrue(
+            self.view.continue_button.isEnabled(),
             "a scan with nothing new left no way to finish the run",
         )
 
     def test_the_continue_button_is_clickable_while_games_are_unresolved(self):
         from core.models import GameArchive
-        from tkinter import messagebox
 
-        # Mock messagebox to capture the warning
+        # Mock QMessageBox.warning to capture the warning
+        from unittest.mock import patch
+
         shown = {}
-        original_showwarning = messagebox.showwarning
-        def capture_showwarning(title, message, **kwargs):
+        def capture_warning(parent, title, message, buttons=0, defaultButton=0):
             shown["title"] = title
             shown["message"] = message
-        messagebox.showwarning = capture_showwarning
-        try:
+
+        with patch("PySide6.QtWidgets.QMessageBox.warning", side_effect=capture_warning):
             archive = GameArchive(
                 self.app.config.library_root / "Game.zip",
                 "Game",
@@ -62,19 +63,17 @@ class TestNewOnlyWithNothingNewDoesNotBlockOnTheVerifyScreen(unittest.TestCase):
                 (0,),
             )
             self.view.load([archive])
-            self.root.update()
+            self.qapp.processEvents()
             # Button should be enabled (clickable) so user can see what's needed
-            self.assertEqual(str(self.view.continue_button.cget("state")), "normal")
+            self.assertTrue(self.view.continue_button.isEnabled())
             # Clicking it should show a message about what to do
             self.view.continue_to_organize()
-            self.root.update()
+            self.qapp.processEvents()
             self.assertIn("Steam identification required", shown.get("title", ""))
             self.assertIn("skip them first", shown.get("message", ""))
-        finally:
-            messagebox.showwarning = original_showwarning
 
     def test_the_empty_list_says_the_run_is_done(self):
         self.view.load([])
-        self.root.update()
-        self.assertIn("CONTINUE TO ORGANIZATION", self.view.continue_button.cget("text"))
-        self.assertIn("already ran", self.view.subtitle.cget("text"))
+        self.qapp.processEvents()
+        self.assertIn("Continue to Organization", self.view.continue_button.text())
+        self.assertIn("already ran", self.view.subtitle.text())

@@ -5,27 +5,33 @@
     inline.
 """
 
-import tkinter as tk
+from __future__ import annotations
+
 import threading
 import unittest
-from tests.tk_support import sandbox_app
-from tests.tk_support import close_root
+from PySide6.QtWidgets import QApplication, QWidget
+from tests.tk_support import close_qapp, sandbox_app
 
 
 class WorkerUpdatesReachTheUiThread(unittest.TestCase):
     """Scan, verification and organization all report progress from worker threads. Tk is not thread-safe,
     so the reporting path must never call into it directly."""
 
+    @classmethod
+    def setUpClass(cls):
+        cls.qapp = QApplication.instance() or QApplication([])
+
     def setUp(self):
-        self.root = tk.Tk()
-        self.app = sandbox_app(self, self.root)
+        self.root = QWidget()
+        self.addCleanup(close_qapp, self.root)
+        self.app = sandbox_app(self, self.qapp)
+        self.qapp.processEvents()
 
     def tearDown(self):
         try:
             self.app.shutdown()
         except Exception:
             pass
-        close_root(self.root)
 
     def test_a_worker_thread_dispatch_does_not_run_the_callback_inline(self):
         reached = threading.Event()
@@ -38,10 +44,10 @@ class WorkerUpdatesReachTheUiThread(unittest.TestCase):
         thread.join(5)
         self.assertFalse(reached.is_set(), "a worker-thread dispatch ran the callback on the worker")
         for _ in range(10):
-            self.root.update()
+            self.app._pump()
             if reached.is_set():
                 break
-        self.assertTrue(reached.is_set(), "a queued update never reached the Tk thread")
+        self.assertTrue(reached.is_set(), "a queued update never reached the GUI thread")
 
     def test_the_tk_thread_still_updates_inline(self):
         seen = []
@@ -58,12 +64,12 @@ class WorkerUpdatesReachTheUiThread(unittest.TestCase):
         thread = threading.Thread(target=worker)
         thread.start()
         thread.join(5)
-        # Driving one drain directly is the only way to observe the boundary: root.update() re-fires timers
+        # Driving one drain directly is the only way to observe the boundary: _pump() re-fires timers
         # that fall due while it is running, so several drains can legitimately happen inside one call.
         self.app._pump()
         self.assertEqual(len(count), 200, "a single drain did not stop at its bound")
         for _ in range(30):
-            self.root.update()
+            self.app._pump()
         self.assertEqual(len(count), 600, "queued updates were dropped rather than drained")
 
     def test_one_bad_callback_does_not_stop_the_drain_loop(self):
@@ -77,7 +83,7 @@ class WorkerUpdatesReachTheUiThread(unittest.TestCase):
 
         threading.Thread(target=worker, daemon=True).start()
         for _ in range(10):
-            self.root.update()
+            self.app._pump()
         self.assertEqual(reached, [1], "a failing callback stopped the drain loop")
 
     def test_shutdown_stops_the_drain_loop(self):
@@ -87,5 +93,5 @@ class WorkerUpdatesReachTheUiThread(unittest.TestCase):
         worker.start()
         worker.join(5)
         for _ in range(5):
-            self.root.update()
+            self.app._pump()
         self.assertEqual(count, [], "a queued update ran after shutdown")

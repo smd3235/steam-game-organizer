@@ -525,20 +525,41 @@ def tooltip(widget: QWidget, text: str):
     return Tooltip(widget, text)
 
 
-def load_ui(ui_path: str, parent: QWidget | None = None) -> QWidget:
+def load_ui(ui_path: str, parent: QWidget | None = None, logger=None) -> QWidget:
     """Load a .ui form file and return its root widget.
 
     Use this to inject widget .ui files (game_card, metadata_panel, etc.) into
     screen placeholders at runtime, so the visual design done in Qt Designer is
     what actually appears in the app.
     """
+    if logger:
+        logger.info("UI", f"LOAD_UI {ui_path}")
     loader = QUiLoader()
     file = QFile(ui_path)
     if not file.open(QFile.ReadOnly):
+        if logger:
+            logger.error("UI", f"LOAD_UI_FAILED cannot open {ui_path}")
         raise FileNotFoundError(f"Cannot open .ui file: {ui_path}")
     widget = loader.load(file, parent)
     file.close()
     if widget is None:
+        if logger:
+            logger.error("UI", f"LOAD_UI_FAILED QUiLoader returned None for {ui_path}")
         raise RuntimeError(f"QUiLoader failed to load: {ui_path}")
+    if logger:
+        logger.info("UI", f"LOAD_UI_OK {ui_path} root={type(widget).__name__} objectName={widget.objectName()}")
+    return widget
+
+
+def find_child(screen: QWidget, widget_type, name: str, logger=None, screen_name: str | None = None):
+    """Return a widget found by objectName, logging a WARNING if it is absent.
+
+    A None result means the .ui file no longer declares a widget with that
+    objectName, so the designed control will never appear on screen.
+    """
+    widget = screen.findChild(widget_type, name)
+    if widget is None and logger:
+        tag = screen_name or type(screen).__name__
+        logger.warning("UI", f"FIND_CHILD_MISSING screen={tag} type={widget_type.__name__} name={name}")
     return widget
 

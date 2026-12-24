@@ -22,10 +22,13 @@ and fails if any byte or mtime moved. The writes are aimed at a temporary tree -
 second test here is what holds that mechanism to this same rule.
 """
 
+from __future__ import annotations
+
 import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from PySide6.QtWidgets import QApplication
 
 from app.controller import AppController
 from app.events import EventBus
@@ -36,7 +39,7 @@ from core.models import ScanResult
 from core.state import StateStore
 from services.organizer_service import OrganizerService
 from services.rollback_service import RollbackService
-from tests.tk_support import close_root, require_tk, sandbox_app
+from tests.tk_support import sandbox_app
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_DIR = ROOT / "config"
@@ -82,6 +85,10 @@ class TheSuiteDoesNotWriteThisProjectsOwnState(unittest.TestCase):
     rest of the suite builds one. The second is the shape that actually caused the corruption, so testing only
     the first would leave the mechanism that reached the file uncovered."""
 
+    @classmethod
+    def setUpClass(cls):
+        cls.qapp = QApplication.instance() or QApplication([])
+
     def _assert_untouched(self, before, after):
         self.assertEqual(sorted(before), sorted(after), f"a file appeared under {CONFIG_DIR.name}/ during the run: {sorted(set(after) - set(before))}")
         for path, (data, mtime) in sorted(before.items()):
@@ -107,21 +114,17 @@ class TheSuiteDoesNotWriteThisProjectsOwnState(unittest.TestCase):
         self._assert_untouched(before, snapshot_config())
 
     def test_a_real_window_writes_nothing_into_this_projects_own_config(self):
-        require_tk(self)
-        import tkinter as tk
-
         before = self._assert_config_has_files_to_protect()
-        root = tk.Tk()
-        self.addCleanup(close_root, root)
 
-        app = sandbox_app(self, root, project_root=PROJECT_UNDER_TEST)
+        app = sandbox_app(self, self.qapp, project_root=PROJECT_UNDER_TEST)
+        self.qapp.processEvents()
         app.window.show("review")
-        root.update()
+        self.qapp.processEvents()
         # The save every scan starts with, driven through the window rather than through AppConfig, so this
         # covers the composition as well: a MainWindow holding a config rooted at the project.
-        app.window.views["scan"].api_var.set("sandbox-key")
+        app.window.views["scan"].api_entry.setText("sandbox-key")
         app.window.save_api()
-        root.update()
+        self.qapp.processEvents()
         app.shutdown()
 
         # The controls, and they come first on purpose. Without the log the run never reached the code that

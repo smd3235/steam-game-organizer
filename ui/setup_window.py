@@ -25,14 +25,17 @@ tag_config replaced with QTextCharFormat.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from PySide6.QtWidgets import QDialog, QLabel, QLineEdit, QPushButton, QTextEdit, QFileDialog, QVBoxLayout
-from PySide6.QtGui import QTextCharFormat, QColor
+from PySide6.QtGui import QTextCharFormat, QColor, QTextCursor
 
 from core.constants import APP_NAME
 from core.uri_actions import SetupRequest
 from services.setup_service import SetupService
-from .theme import load_ui, ACCENT, ACCENT_HI, ACCENT_HOVER, BG, BORDER, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, RED, TEXT, QFrame as _QFrame, QLabel as _QLabel, QLineEdit as _QLineEdit, QPushButton as _QPushButton, QTextEdit as _QTextEdit  # noqa: F401
+from .theme import load_ui, find_child, ACCENT, ACCENT_HI, ACCENT_HOVER, BG, BORDER, ENTRY_BG, GREEN, MUTED, ORANGE, PANEL, PANEL2, RED, TEXT, QFrame as _QFrame, QLabel as _QLabel, QLineEdit as _QLineEdit, QPushButton as _QPushButton, QTextEdit as _QTextEdit  # noqa: F401
+
+log = logging.getLogger(__name__)
 
 _UI_DIR = Path(__file__).resolve().parent / "forms"
 
@@ -66,7 +69,6 @@ class SetupWindow(QDialog):
         self.service = service or SetupService(logger)
         self.saved = False
         self.setWindowTitle(f"Set up {APP_NAME} on this PC")
-        self.setStyleSheet(f"background-color: {BG};")
         self.setMinimumSize(560, 440)
         self.resize(680, 540)
 
@@ -91,30 +93,37 @@ class SetupWindow(QDialog):
         self.extract_value = self.prefill.extract or str(config.extract_folder)
 
         # Load the screen layout from the .ui file (designed in Qt Designer).
-        self._screen = load_ui(str(_UI_DIR / "setup_window.ui"), self)
-        self._screen.setStyleSheet(f"background-color: {BG};")
+        self._screen = load_ui(str(_UI_DIR / "setup_window.ui"), self, logger=self.logger)
+        # Override the .ui file's hardcoded minimumSize so the screen can
+        # shrink on small displays and expand on large ones.
+        self._screen.setMinimumSize(0, 0)
         # 2026-12-23: SetupWindow is a QDialog with no layout of its own, so
         # self.layout() was None and addWidget crashed. Give it a layout that
         # holds the loaded .ui screen.
         self.setLayout(QVBoxLayout())
-        self.layout().addWidget(self._screen)
+        self.layout().addWidget(self._screen, stretch=1)
 
         # --- references to widgets defined in setup_window.ui ---
-        self.library_entry = self._screen.findChild(QLineEdit, "libraryEntry")
-        self.app_entry = self._screen.findChild(QLineEdit, "appEntry")
-        self.extract_entry = self._screen.findChild(QLineEdit, "extractEntry")
-        self.report = self._screen.findChild(QTextEdit, "report")
+        self.library_entry = find_child(self._screen,QLineEdit, "libraryEntry", logger=self.logger)
+        self.app_entry = find_child(self._screen,QLineEdit, "appEntry", logger=self.logger)
+        self.extract_entry = find_child(self._screen,QLineEdit, "extractEntry", logger=self.logger)
+        # Prefill values computed above must be applied to the entry widgets;
+        # the .ui file defines them empty, so we set them here.
+        self.library_entry.setText(self.library_value)
+        self.app_entry.setText(self.app_value)
+        self.extract_entry.setText(self.extract_value)
+        self.report = find_child(self._screen,QTextEdit, "report", logger=self.logger)
         self.report.setReadOnly(True)
-        self.status = self._screen.findChild(QLabel, "status")
-        self.save_btn = self._screen.findChild(QPushButton, "saveBtn")
+        self.status = find_child(self._screen,QLabel, "status", logger=self.logger)
+        self.save_btn = find_child(self._screen,QPushButton, "saveBtn", logger=self.logger)
         self.save_btn.clicked.connect(self.save)
 
         # Wire browse buttons
-        browse1 = self._screen.findChild(QPushButton, "browseBtn1")
+        browse1 = find_child(self._screen,QPushButton, "browseBtn1", logger=self.logger)
         browse1.clicked.connect(lambda *_: self._browse_for(self.library_entry))
-        browse2 = self._screen.findChild(QPushButton, "browseBtn2")
+        browse2 = find_child(self._screen,QPushButton, "browseBtn2", logger=self.logger)
         browse2.clicked.connect(lambda *_: self._browse_for(self.app_entry))
-        browse3 = self._screen.findChild(QPushButton, "browseBtn3")
+        browse3 = find_child(self._screen,QPushButton, "browseBtn3", logger=self.logger)
         browse3.clicked.connect(lambda *_: self._browse_for(self.extract_entry))
 
         # Text formats for the three levels
@@ -142,12 +151,12 @@ class SetupWindow(QDialog):
         self.report.clear()
         for level, message in rows:
             cursor = self.report.textCursor()
-            cursor.movePosition(cursor.End)
+            cursor.movePosition(QTextCursor.MoveOperation.End)
             bullet = "\u2022 "
             cursor.insertText(bullet + message + "\n", self._fmt_for(level))
         # Scroll to top
         cursor = self.report.textCursor()
-        cursor.movePosition(cursor.Start)
+        cursor.movePosition(QTextCursor.MoveOperation.Start)
         self.report.setTextCursor(cursor)
 
     def _fmt_for(self, level):

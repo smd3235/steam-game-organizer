@@ -1,40 +1,36 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
+ <!-- 2026-12-24: Readability + sizing fix. Removed fixed geometry so the view sizes to content
+      rather than reserving 1400x900 of dead space. Fixed modeMenu height conflict (52px min size
+      vs 38px styleSheet min-height). Bumped muted stat labels from 11px #9aa6b7 to 12px #b8c4d4
+      so hint text meets contrast on the dark background. -->
  <class>ScanView</class>
- <widget class="QFrame" name="ScanView">
-  <property name="geometry">
-   <rect>
-    <x>0</x>
-    <y>0</y>
-    <width>1400</width>
-    <height>900</height>
-   </rect>
-  </property>
-  <property name="minimumSize">
-   <size>
-    <width>1400</width>
-    <height>900</height>
-   </size>
-  </property>
-  <property name="styleSheet">
-   <string notr="true">background-color: #0f1117; border: none;</string>
-  </property>
-  <layout class="QVBoxLayout" name="verticalLayout">
-   <property name="spacing">
-    <number>12</number>
+  <widget class="QFrame" name="ScanView">
+   <property name="minimumSize">
+    <size>
+     <width>1200</width>
+     <height>700</height>
+    </size>
    </property>
-   <property name="leftMargin">
-    <number>16</number>
+   <property name="styleSheet">
+    <string notr="true">background-color: #0f1117; border: none;</string>
    </property>
-   <property name="topMargin">
-    <number>16</number>
-   </property>
-   <property name="rightMargin">
-    <number>16</number>
-   </property>
-   <property name="bottomMargin">
-    <number>16</number>
-   </property>
+   <layout class="QVBoxLayout" name="verticalLayout">
+    <property name="spacing">
+     <number>10</number>
+    </property>
+    <property name="leftMargin">
+     <number>16</number>
+    </property>
+    <property name="topMargin">
+     <number>16</number>
+    </property>
+    <property name="rightMargin">
+     <number>16</number>
+    </property>
+    <property name="bottomMargin">
+     <number>16</number>
+    </property>
    <item>
     <widget class="QLabel" name="headerLabel">
      <property name="styleSheet">
@@ -129,7 +125,7 @@
          <item>
           <widget class="QLabel" name="libraryStats">
            <property name="styleSheet">
-            <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #0f1117;</string>
+            <string notr="true">color: #b8c4d4; font-size: 12px; background-color: #0f1117;</string>
            </property>
            <property name="text">
             <string>No previous scan summary</string>
@@ -142,7 +138,7 @@
          <item>
           <widget class="QLabel" name="lastScanLabel">
            <property name="styleSheet">
-            <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #0f1117;</string>
+            <string notr="true">color: #b8c4d4; font-size: 12px; background-color: #0f1117;</string>
            </property>
            <property name="text">
             <string>No previous scan summary</string>
@@ -153,17 +149,17 @@
           </widget>
          </item>
          <item>
-          <widget class="QComboBox" name="modeMenu">
-           <property name="minimumSize">
-            <size>
-             <width>180</width>
-             <height>52</height>
-            </size>
-           </property>
-           <property name="styleSheet">
-            <string notr="true">background-color: #11151c; color: #f4f7fb; border: 1px solid #303949; border-radius: 6px; padding: 6px 10px; font-size: 12px; min-height: 38px;</string>
-           </property>
-          </widget>
+           <widget class="QComboBox" name="modeMenu">
+            <property name="minimumSize">
+             <size>
+              <width>180</width>
+              <height>38</height>
+             </size>
+            </property>
+            <property name="styleSheet">
+             <string notr="true">background-color: #11151c; color: #f4f7fb; border: 1px solid #303949; border-radius: 6px; padding: 6px 10px; font-size: 12px; min-height: 38px;</string>
+            </property>
+           </widget>
          </item>
          <item>
           <widget class="QCheckBox" name="convertVar">
@@ -243,7 +239,7 @@
          <item>
           <widget class="QLabel" name="apiLabel">
            <property name="styleSheet">
-            <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #0f1117;</string>
+            <string notr="true">color: #b8c4d4; font-size: 12px; background-color: #0f1117;</string>
            </property>
            <property name="text">
             <string>SteamGridDB API key</string>
@@ -352,7 +348,7 @@
          <item>
           <widget class="QLabel" name="stageLabel">
            <property name="styleSheet">
-            <string notr="true">color: #9aa6b7; font-size: 11px; background-color: #0f1117;</string>
+            <string notr="true">color: #b8c4d4; font-size: 12px; background-color: #0f1117;</string>
            </property>
            <property name="text">
             <string>Idle</string>

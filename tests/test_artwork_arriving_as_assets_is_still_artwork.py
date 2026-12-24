@@ -5,18 +5,21 @@
     inline.
 """
 
-import tkinter as tk
+from __future__ import annotations
+
 import unittest
 import shutil
 from pathlib import Path
 from tempfile import mkdtemp
+from PySide6.QtWidgets import QApplication, QWidget
 from core.models import ConversionResult
 from core.models import GameArchive
 from core.models import ScanResult
 from core.models import SteamMatch
 from core.state import StateStore
-from tests.tk_support import require_tk
-from tests.tk_support import close_root
+from tests.tk_support import close_qapp
+from ui.done_view import DoneView
+from ui.organize_view import OrganizeView
 
 
 class ArtworkArrivingAsAssetsIsStillArtwork(unittest.TestCase):
@@ -32,10 +35,13 @@ class ArtworkArrivingAsAssetsIsStillArtwork(unittest.TestCase):
     full of artwork, which is the outcome that sends someone re-downloading images that are already there.
     """
 
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
     def setUp(self):
-        require_tk(self)
-        self.root = tk.Tk()
-        self.addCleanup(close_root, self.root)
+        self.root = QWidget()
+        self.addCleanup(close_qapp, self.root)
         self.assets_dir = Path(mkdtemp())
         self.addCleanup(shutil.rmtree, self.assets_dir, ignore_errors=True)
 
@@ -60,40 +66,32 @@ class ArtworkArrivingAsAssetsIsStillArtwork(unittest.TestCase):
         )
 
     def test_the_done_summary_counts_assets_when_there_is_no_primary_image(self):
-        from ui.done_view import DoneView
-
         view = DoneView(self.root, lambda: None)
         game = self._game(assets={"header_image": self._asset("header_image.jpg")})
         view.show([game])
-        self.root.update()
-        summary = str(view.summary.cget("text"))
+        self.app.processEvents()
+        summary = view.summary.text()
         self.assertIn("1 artwork copied", summary, f"a game with a downloaded asset and no primary image is reported as having no artwork: {summary!r}")
 
     def test_a_game_with_no_artwork_at_all_is_still_reported_as_having_none(self):
         """The other half. Counting assets must not turn the total into a number that is simply always >= 1."""
-        from ui.done_view import DoneView
-
         view = DoneView(self.root, lambda: None)
         view.show([self._game()])
-        self.root.update()
-        self.assertIn("0 artwork copied", str(view.summary.cget("text")))
+        self.app.processEvents()
+        self.assertIn("0 artwork copied", view.summary.text())
 
     def test_an_asset_that_is_not_on_disk_is_not_counted(self):
         """OrganizerService only copies assets whose path is a real file, so a path left over from a pruned
         cache would be counted here as artwork the run never wrote."""
-        from ui.done_view import DoneView
-
         view = DoneView(self.root, lambda: None)
         game = self._game(assets={"header_image": self.assets_dir / "gone.jpg"})
         view.show([game])
-        self.root.update()
-        self.assertIn("0 artwork copied", str(view.summary.cget("text")))
+        self.app.processEvents()
+        self.assertIn("0 artwork copied", view.summary.text())
 
     def test_the_organize_plan_does_not_say_artwork_unavailable_when_assets_are_present(self):
         """The same wrong answer on the screen shown *before* the run, which is where a user decides whether to
         bother running it at all."""
-        from ui.organize_view import OrganizeView
-
         state = StateStore()
         game = self._game(assets={"header_image": self._asset("header_image.jpg")})
         state.update(scan_result=ScanResult(archives=[game]))
@@ -105,6 +103,6 @@ class ArtworkArrivingAsAssetsIsStillArtwork(unittest.TestCase):
 
         view = OrganizeView(self.root, controller, state, lambda *a: None)
         view.refresh()
-        self.root.update()
-        text = str(view.list.get("1.0", "end"))
+        self.app.processEvents()
+        text = view.list.toPlainText()
         self.assertIn("artwork included", text, f"the plan calls a game with downloaded artwork 'artwork unavailable': {text!r}")
