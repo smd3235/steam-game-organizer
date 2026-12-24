@@ -208,9 +208,8 @@ class TestTestModulesHaveNoImportCycles(unittest.TestCase):
     order-dependent: unittest discovery imports modules alphabetically, and whichever one it reaches
     second sees a partially initialised first, raising `ImportError: cannot import name X from partially
     initialized module`. That has broken this suite repeatedly (test_release_structure ↔
-    test_version_rule_behaviour, test_uri_actions ↔ typed_destination_tests, test_workflow_smoke ↔
-    test_real_workflow). Fixtures the new module needs belong in tests/test_helpers.py, which imports
-    nothing from tests/ and can never take part in a cycle.
+    test_version_rule_behaviour, test_uri_actions ↔ typed_destination_tests). Fixtures the new module needs
+    belong in tests/test_helpers.py, which imports nothing from tests/ and can never take part in a cycle.
 
     Checked statically with `ast` so the answer does not depend on which modules happen to be imported
     already when this test runs.

@@ -9,10 +9,16 @@ import os
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
 from core.logger import AppLogger
 from services.catalog_service import CatalogService
 from services.organizer_service import OrganizerService
 
+def _tmp_dir(test_case):
+    """A temporary directory that is cleaned up when the test finishes."""
+    tmp = Path(tempfile.mkdtemp())
+    test_case.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+    return tmp
 
 class TestTheCatalogLauncherIsUsable(unittest.TestCase):
     """A launcher beside the catalog must be a file this machine can actually open.
@@ -53,11 +59,8 @@ class TestTheCatalogLauncherIsUsable(unittest.TestCase):
 
     def test_no_launcher_is_written_when_the_machine_already_opens_html(self):
         from pathlib import Path as _Path
-        from tests.test_ui_regressions import _tmp_dir
 
         service = OrganizerService(AppLogger(_Path(_tmp_dir(self)) / "x.log"))
-        # The real registry, not a mock: the whole defect was that this question was answered from a file that does
-        # not exist here rather than from the platform that does.
         handler = service.html_handler()
         self.assertTrue(
             handler,

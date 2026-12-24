@@ -23,6 +23,18 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-24 19:45 — test: removed obsolete Tkinter test files
+- Removed 6 test modules (~2,125 lines) that tested the old CustomTkinter UI, which has been fully replaced by PySide6:
+  - `tests/test_render_integrity.py` — CustomTkinter colour/palette audit, `tk.Tk()` root
+  - `tests/test_ui_regressions.py` — `tk.Tk()`, `cget("state")`, `CTkButton` references
+  - `tests/test_real_workflow.py` — `tk.Tk()`, `cget()`, `tkinter.messagebox`, full workflow through Tk
+  - `tests/test_ui_geometry.py` — 1,002 lines of Tkinter geometry tests, many `tk.Tk()` roots
+  - `tests/test_the_populated_review_screen_tests.py` — `tk.Tk()`, `cget("text")`, `cget("wraplength")`
+  - `tests/test_workflow_smoke.py` — re-export module importing from the two above
+- Fixed imports in `test_the_catalog_launcher_is_usable.py`, `test_the_app_stops_reporting_work_it_did_not_do.py`
+  (added local `_tmp_dir`), `test_zero_skips.py` (removed `test_ui_geometry.py` from required list),
+  `test_module_split_safety.py` (stale docstring), `test_helpers.py` (stale comment)
+
 ### 2026-12-24 19:30 — fix(uri): Pick launcher button on game library.html did nothing
 - `core/handle_pick_launcher_uri.py`: opened a file picker with Tkinter `tk.Tk()` + `filedialog.askopenfilename()`,
   which conflicts with the PySide6 `QApplication` used by the other protocol handlers — the picker never appeared,

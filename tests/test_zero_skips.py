@@ -134,7 +134,7 @@ class TestNothingInThisSuiteCanSkip(unittest.TestCase):
         tests are named one by one.
         """
         names = {path.name for path in self._files()}
-        for required in ("test_artwork_render.py", "tk_support.py", "test_ui_geometry.py", "test_conversion_safety.py", "test_zero_skips.py"):
+        for required in ("test_artwork_render.py", "tk_support.py", "test_conversion_safety.py", "test_zero_skips.py"):
             self.assertIn(required, names, f"the walk no longer reaches {required}")
 
     def test_every_construct_the_rule_names_is_caught(self):

@@ -11,6 +11,7 @@ import json
 import shutil
 import unittest
 from pathlib import Path
+from tempfile import mkdtemp
 from types import SimpleNamespace
 from unittest.mock import Mock
 from unittest.mock import patch
@@ -23,10 +24,15 @@ from services.rollback_service import RollbackService
 from ui.artwork_view import ArtworkView
 from ui.artwork_view import _asset_prefix_for
 from ui.done_view import DoneView
-from tests.test_ui_regressions import _tmp_dir
 from tests.tk_support import close_qapp
 from utils.formatting import human_size
 
+
+def _tmp_dir(test_case):
+    """A temporary directory that is cleaned up when the test finishes."""
+    tmp = Path(mkdtemp())
+    test_case.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+    return tmp
 
 def _label_texts_pyside(widget):
     """Collect the text of every QLabel inside a widget, recursively."""
