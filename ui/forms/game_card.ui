@@ -32,17 +32,17 @@
    </property>
   </layout>
   <item>
-   <widget class="QFrame" name="strip">
-    <property name="fixedSize">
-     <size>
-      <width>0</width>
-      <height>14</height>
-     </size>
-    </property>
-    <property name="styleSheet">
-     <string notr="true">background-color: #ffb454; border: none; border-radius: 2px;</string>
-    </property>
-   </widget>
+    <widget class="QFrame" name="strip">
+     <property name="fixedSize">
+      <size>
+       <width>4</width>
+       <height>14</height>
+      </size>
+     </property>
+     <property name="styleSheet">
+      <string notr="true">background-color: #ffb454; border: none; border-radius: 2px;</string>
+     </property>
+    </widget>
   </item>
   <item>
    <widget class="QFrame" name="top">
