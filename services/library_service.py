@@ -610,7 +610,7 @@ class LibraryService:
         # minutes of silence: on a library of a few hundred games it fetches artwork for every one of them over
         # the network, which is the slowest thing a scan does and the part a user most needs to see moving.
         try:
-            folders = [game for category in sorted(p for p in library_root.iterdir() if p.is_dir() and p.name not in LIBRARY_RESERVED_DIRS) for game in sorted(p for p in category.iterdir() if p.is_dir())]
+            folders = [game for category in sorted(p for p in library_root.iterdir() if p.is_dir() and p.name not in LIBRARY_RESERVED_DIRS and not is_app_folder(p)) for game in sorted(p for p in category.iterdir() if p.is_dir())]
         except OSError as exc:
             self.logger.warning("LIBRARY", f"AUDIT_LIST_FAILED path=[{library_root}] error={type(exc).__name__}")
             return dict(self.EMPTY_AUDIT)

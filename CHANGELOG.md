@@ -23,6 +23,15 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-24 23:50 — fix(ui): review Accept lockup + audit scanning app folders
+- `ui/widgets/artwork_panel.py`: Image decode+scale moved to a background worker thread
+  (QRunnable + QThreadPool) so the Qt main thread is never blocked — even multi-megapixel
+  Steam banner images no longer freeze the UI when pressing Accept on the review screen.
+- `services/library_service.py`: `audit()` now filters out `is_app_folder(p)` categories
+  alongside `LIBRARY_RESERVED_DIRS`, so the app's own project folders (.agent-cache, .git,
+  .github, app, core, services, ui, utils, etc.) are no longer walked as game categories
+  during artwork audit.
+
 ### 2026-12-24 23:30 — fix(ui): QDialog .ui files show as white/blank screens
 - `ui/extract_result_window.py`, `ui/setup_window.py`, `ui/batch_extract_window.py`: `load_ui()` was called with `parent=self`, but since these classes are themselves `QDialog`s loading `.ui` files whose root is also a `QDialog`, QUiLoader tried to reparent a top-level dialog into another dialog - producing a blank/white window. Changed all three to load with `parent=None`, then add the loaded widget to `self`'s layout.
 

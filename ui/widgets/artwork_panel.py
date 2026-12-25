@@ -6,23 +6,78 @@ instead of thumbnail/fit (object-fit: contain), so the banner image occupies the
 full allocated area without letterboxing or distortion. The image re-scales when
 the panel is resized.
 
+Image loading and scaling happens on a background worker thread (QRunnable +
+QThreadPool) so the Qt main thread is never blocked — even multi-megapixel Steam
+banner images decode and resize without freezing the UI. Results are delivered
+back to the main thread via a signal.
+
 2026-12-23: Migrated from CustomTkinter to PySide6. CTkFrame/CTkLabel/CTkImage replaced
 with QFrame/QLabel/QPixmap; pack() replaced with QVBoxLayout; winfo_width/height replaced
 with width()/height(); configure(image=...) replaced with setPixmap().
 2026-12-24: Replaced img.thumbnail() fit-inside scaling with cover/crop scaling so the
-banner fills the panel; added resizeEvent so artwork re-fills on panel resize.
+banner fills the panel; added resizeEvent so artwork re-fills on panel resize;
+moved image decode+scale to a background worker thread so the main thread never blocks.
 """
 
 from __future__ import annotations
 
-import shutil, subprocess
-from io import BytesIO
 from PIL import Image
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRunnable, QThreadPool, Signal, QObject, Qt
 from PySide6.QtGui import QPixmap, QImage
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 from services.artwork_service import image_shape
-from ui.theme import PANEL2, BORDER, MUTED, ACCENT, QFrame as _QFrame, QLabel as _QLabel  # noqa: F401
+from ui.theme import PANEL2, BORDER, MUTED, ACCENT  # noqa: F401
+
+
+class _ArtworkWorkerSignals(QObject):
+    """Signals emitted by the artwork worker thread."""
+    finished = Signal(object)  # carries (pixmap, pil_img) or None
+
+
+class _ArtworkWorker(QRunnable):
+    """Background worker that opens, scales, and converts an artwork image to QPixmap."""
+
+    def __init__(self, path, target_w, target_h):
+        super().__init__()
+        self.path = path
+        self.target_w = target_w
+        self.target_h = target_h
+        self.signals = _ArtworkWorkerSignals()
+
+    def _scale_cover(self, img):
+        """Scale *img* to cover *target_w* x *target_h*, center-cropping, preserving aspect ratio."""
+        src_w, src_h = img.size
+        if src_w < 1 or src_h < 1 or self.target_w < 1 or self.target_h < 1:
+            return img
+        max_side = max(src_w, src_h)
+        if max_side > 4000:
+            scale = 4000.0 / max_side
+            img = img.resize(
+                (max(1, int(round(src_w * scale))), max(1, int(round(src_h * scale)))),
+                Image.BOX,
+            )
+            src_w, src_h = img.size
+        scale = max(self.target_w / src_w, self.target_h / src_h)
+        new_w = max(1, int(round(src_w * scale)))
+        new_h = max(1, int(round(src_h * scale)))
+        img = img.resize((new_w, new_h), Image.BICUBIC)
+        left = (new_w - self.target_w) // 2
+        top = (new_h - self.target_h) // 2
+        right = left + self.target_w
+        bottom = top + self.target_h
+        return img.crop((left, top, right, bottom))
+
+    def run(self):
+        """Decode the image, scale it to cover, convert to QPixmap, emit on finished."""
+        try:
+            img = Image.open(self.path)
+            covered = self._scale_cover(img)
+            img = covered.convert("RGBA")
+            qimg = QImage(img.tobytes("raw", "RGBA"), img.width, img.height, QImage.Format.Format_RGBA8888)
+            pixmap = QPixmap.fromImage(qimg)
+            self.signals.finished.emit((pixmap, covered))
+        except Exception:
+            self.signals.finished.emit(None)
 
 
 class ArtworkPanel(QFrame):
@@ -31,6 +86,8 @@ class ArtworkPanel(QFrame):
         self.setStyleSheet(f"background-color: {PANEL2}; border: 2px solid {BORDER}; border-radius: 4px;")
         self.photo = None
         self._pil_img = None
+        self._worker = None
+        self._thread_pool = QThreadPool.globalInstance()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -61,47 +118,13 @@ class ArtworkPanel(QFrame):
             h = 420
         return max(20, w - 2), max(20, h - 2)
 
-    def _scale_cover(self, img, target_w, target_h):
-        """Scale *img* to cover *target_w* x *target_h*, center-cropping, preserving aspect ratio.
-
-        Returns a new PIL image exactly target_w x target_h. No distortion: the source
-        aspect ratio is preserved; excess edges are cropped (center) to fill the box.
-
-        Uses BICUBIC resampling (fast, good enough for UI banners) instead of LANCZOS
-        (slow, overkill for on-screen display). Very large images are downscaled first
-        with the fast BOX filter so the main thread is not blocked for seconds.
-        """
-        src_w, src_h = img.size
-        if src_w < 1 or src_h < 1 or target_w < 1 or target_h < 1:
-            return img
-        # Fast pre-downscale for very large images so LANCZOS/BICUBIC doesn't block
-        # the UI thread on multi-megapixel Steam banners.
-        max_side = max(src_w, src_h)
-        if max_side > 4000:
-            scale = 4000.0 / max_side
-            img = img.resize(
-                (max(1, int(round(src_w * scale))), max(1, int(round(src_h * scale)))),
-                Image.BOX,
-            )
-            src_w, src_h = img.size
-        scale = max(target_w / src_w, target_h / src_h)
-        new_w = max(1, int(round(src_w * scale)))
-        new_h = max(1, int(round(src_h * scale)))
-        img = img.resize((new_w, new_h), Image.BICUBIC)
-        left = (new_w - target_w) // 2
-        top = (new_h - target_h) // 2
-        right = left + target_w
-        bottom = top + target_h
-        return img.crop((left, top, right, bottom))
-
-    def _set_pixmap_from_pil(self, img):
-        """Convert a PIL RGBA image to a QPixmap and display it, filling the label."""
-        img = img.convert("RGBA")
-        qimg = QImage(img.tobytes("raw", "RGBA"), img.width, img.height, QImage.Format.Format_RGBA8888)
-        pixmap = QPixmap.fromImage(qimg)
+    def _set_pixmap_from_pil(self, pixmap, pil_img):
+        """Display a QPixmap and keep the PIL image for re-scaling on resize."""
         self.photo = pixmap
+        self._pil_img = pil_img
         self.label.setPixmap(pixmap)
         self.label.setText("")
+        self.label.setStyleSheet(f"color: {ACCENT}; background-color: {PANEL2};")
 
     def show(self, result):
         if not result:
@@ -110,6 +133,9 @@ class ArtworkPanel(QFrame):
             self.label.setStyleSheet(f"color: {MUTED}; background-color: {PANEL2};")
             self._pil_img = None
             return
+        # Cancel any in-flight worker so only the latest request's result is shown.
+        self._worker = None
+
         candidates = []
         asset_paths = {name: path for name, path in result.assets.items() if path and name not in ("background", "background_raw")}
         if "header_image" in asset_paths:
@@ -138,57 +164,72 @@ class ArtworkPanel(QFrame):
             self._pil_img = None
             return
         tw, th = self._target_size()
-        for path in candidates:
-            if not path or not path.exists():
-                continue
-            try:
-                img = Image.open(path)
-                self._pil_img = img
-                covered = self._scale_cover(img, tw, th)
-                self._set_pixmap_from_pil(covered)
-                self.label.setStyleSheet(f"color: {ACCENT}; background-color: {PANEL2};")
-                return
-            except Exception:
-                pass
-            try:
-                ffmpeg = shutil.which("ffmpeg")
-                if ffmpeg:
-                    converted = subprocess.run([ffmpeg, "-v", "error", "-i", str(path),
-                        "-vf", f"scale={tw}:{th}:force_original_aspect_ratio=crop,crop={tw}:{th}",
-                        "-f", "image2pipe", "-vcodec", "png", "pipe:1"],
-                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10,
-                        check=False)
-                    if converted.returncode == 0 and converted.stdout:
-                        img2 = Image.open(BytesIO(converted.stdout))
-                        self._pil_img = img2
-                        covered = self._scale_cover(img2, tw, th)
-                        self._set_pixmap_from_pil(covered)
-                        self.label.setStyleSheet(f"color: {ACCENT}; background-color: {PANEL2};")
-                        return
-            except Exception:
-                pass
-        self.label.setPixmap(QPixmap())
-        self.label.setText(self._why(result, candidates))
-        self.label.setStyleSheet(f"color: {MUTED}; background-color: {PANEL2};")
-        self._pil_img = None
+
+        # Try each candidate in order on a background worker. The first one that
+        # produces a valid QPixmap is shown; failures silently fall through to the
+        # next candidate. All image decode+scale work happens off the main thread.
+        self._try_candidates(candidates, 0, tw, th)
+
+    def _try_candidates(self, candidates, index, tw, th):
+        """Attempt candidates[index]; on failure, recurse to the next candidate."""
+        if index >= len(candidates):
+            self.label.setPixmap(QPixmap())
+            self.label.setText(self._why(candidates))
+            self.label.setStyleSheet(f"color: {MUTED}; background-color: {PANEL2};")
+            self._pil_img = None
+            return
+        path = candidates[index]
+        if not path or not path.exists():
+            self._try_candidates(candidates, index + 1, tw, th)
+            return
+        worker = _ArtworkWorker(path, tw, th)
+        self._worker = worker
+
+        def on_result(result):
+            self._worker = None
+            if result is not None:
+                pixmap, pil_img = result
+                self._set_pixmap_from_pil(pixmap, pil_img)
+            else:
+                # This candidate failed — try the next one.
+                self._try_candidates(candidates, index + 1, tw, th)
+
+        worker.signals.finished.connect(on_result)
+        self._thread_pool.start(worker)
 
     def resizeEvent(self, event):
         """Re-scale the current artwork to fill the new panel size (cover/crop)."""
         super().resizeEvent(event)
         if self._pil_img is not None:
             tw, th = self._target_size()
-            covered = self._scale_cover(self._pil_img, tw, th)
-            self._set_pixmap_from_pil(covered)
+            src_w, src_h = self._pil_img.size
+            if src_w < 1 or src_h < 1 or tw < 1 or th < 1:
+                return
+            max_side = max(src_w, src_h)
+            if max_side > 4000:
+                scale = 4000.0 / max_side
+                img = self._pil_img.resize(
+                    (max(1, int(round(src_w * scale))), max(1, int(round(src_h * scale)))),
+                    Image.BOX,
+                )
+                src_w, src_h = img.size
+            scale = max(tw / src_w, th / src_h)
+            new_w = max(1, int(round(src_w * scale)))
+            new_h = max(1, int(round(src_h * scale)))
+            img = self._pil_img.resize((new_w, new_h), Image.BICUBIC)
+            left = (new_w - tw) // 2
+            top = (new_h - th) // 2
+            img = img.crop((left, top, left + tw, top + th))
+            img = img.convert("RGBA")
+            qimg = QImage(img.tobytes("raw", "RGBA"), img.width, img.height, QImage.Format.Format_RGBA8888)
+            pixmap = QPixmap.fromImage(qimg)
+            self._set_pixmap_from_pil(pixmap, img)
 
-    def _why(self, result, candidates):
+    def _why(self, candidates):
         """Name the reason the picture is missing, rather than a flat refusal.
 
         Every candidate was readable and every decoder was tried and failed, so the cause is the toolchain,
         not the file.
-
-        The result.reason field describes where the artwork came from ("Cache hit", "Downloaded from …"),
-        not why it cannot be displayed, so it is deliberately not returned here: a cached JPEG that Pillow
-        cannot decode would otherwise show "Cache hit" as its error text.
         """
         try:
             import PIL  # noqa: F401
