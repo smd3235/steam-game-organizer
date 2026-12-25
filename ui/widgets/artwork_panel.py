@@ -8,8 +8,10 @@ the panel is resized.
 
 Image loading and scaling happens on a background worker thread (QRunnable +
 QThreadPool) so the Qt main thread is never blocked — even multi-megapixel Steam
-banner images decode and resize without freezing the UI. Results are delivered
-back to the main thread via a signal.
+banner images decode and resize without freezing the UI. The worker thread only
+does PIL image processing (thread-safe) and returns raw RGBA bytes; the QPixmap
+is created on the GUI thread from those bytes, avoiding cross-thread Qt object
+creation crashes.
 
 2026-12-23: Migrated from CustomTkinter to PySide6. CTkFrame/CTkLabel/CTkImage replaced
 with QFrame/QLabel/QPixmap; pack() replaced with QVBoxLayout; winfo_width/height replaced
@@ -17,6 +19,9 @@ with width()/height(); configure(image=...) replaced with setPixmap().
 2026-12-24: Replaced img.thumbnail() fit-inside scaling with cover/crop scaling so the
 banner fills the panel; added resizeEvent so artwork re-fills on panel resize;
 moved image decode+scale to a background worker thread so the main thread never blocks.
+2026-12-25: Worker thread no longer creates QPixmap/QImage (not thread-safe). It returns
+raw RGBA bytes + dimensions; the GUI thread builds the QPixmap. Fixed autoclose-on-Accept
+caused by cross-thread QPixmap creation.
 """
 
 from __future__ import annotations
@@ -31,11 +36,15 @@ from ui.theme import PANEL2, BORDER, MUTED, ACCENT  # noqa: F401
 
 class _ArtworkWorkerSignals(QObject):
     """Signals emitted by the artwork worker thread."""
-    finished = Signal(object)  # carries (pixmap, pil_img) or None
+    finished = Signal(object)  # carries (bytes, width, height) or None
 
 
 class _ArtworkWorker(QRunnable):
-    """Background worker that opens, scales, and converts an artwork image to QPixmap."""
+    """Background worker that opens, scales, and converts an artwork image to raw RGBA bytes.
+
+    Only PIL operations run here (thread-safe). QPixmap/QImage creation happens on the GUI
+    thread in _on_result(), avoiding cross-thread Qt object creation crashes.
+    """
 
     def __init__(self, path, target_w, target_h):
         super().__init__()
@@ -68,14 +77,13 @@ class _ArtworkWorker(QRunnable):
         return img.crop((left, top, right, bottom))
 
     def run(self):
-        """Decode the image, scale it to cover, convert to QPixmap, emit on finished."""
+        """Decode the image, scale it to cover, convert to RGBA bytes, emit on finished."""
         try:
             img = Image.open(self.path)
             covered = self._scale_cover(img)
             img = covered.convert("RGBA")
-            qimg = QImage(img.tobytes("raw", "RGBA"), img.width, img.height, QImage.Format.Format_RGBA8888)
-            pixmap = QPixmap.fromImage(qimg)
-            self.signals.finished.emit((pixmap, covered))
+            raw = img.tobytes("raw", "RGBA")
+            self.signals.finished.emit((raw, img.width, img.height))
         except Exception:
             self.signals.finished.emit(None)
 
@@ -118,13 +126,35 @@ class ArtworkPanel(QFrame):
             h = 420
         return max(20, w - 2), max(20, h - 2)
 
-    def _set_pixmap_from_pil(self, pixmap, pil_img):
-        """Display a QPixmap and keep the PIL image for re-scaling on resize."""
+    def _set_pixmap_from_bytes(self, raw, width, height):
+        """Create a QPixmap from raw RGBA bytes on the GUI thread and display it."""
+        qimg = QImage(raw, width, height, QImage.Format.Format_RGBA8888)
+        pixmap = QPixmap.fromImage(qimg)
         self.photo = pixmap
-        self._pil_img = pil_img
         self.label.setPixmap(pixmap)
         self.label.setText("")
         self.label.setStyleSheet(f"color: {ACCENT}; background-color: {PANEL2};")
+
+    def _set_pixmap_from_pil(self, pil_img):
+        """Create a QPixmap from a PIL image on the GUI thread (for resize re-scale)."""
+        pil_img = pil_img.convert("RGBA")
+        raw = pil_img.tobytes("raw", "RGBA")
+        self._set_pixmap_from_bytes(raw, pil_img.width, pil_img.height)
+        self._pil_img = pil_img
+
+    def _on_result(self, result):
+        """Callback invoked on the main thread when the worker finishes."""
+        self._worker = None
+        if result is None:
+            self.label.setPixmap(QPixmap())
+            self.label.setText("No artwork")
+            self.label.setStyleSheet(f"color: {MUTED}; background-color: {PANEL2};")
+            self._pil_img = None
+            return
+        raw, width, height = result
+        self._set_pixmap_from_bytes(raw, width, height)
+        # Keep a PIL image for resize re-scaling.
+        self._pil_img = Image.frombytes("RGBA", (width, height), raw)
 
     def show(self, result):
         if not result:
@@ -133,7 +163,7 @@ class ArtworkPanel(QFrame):
             self.label.setStyleSheet(f"color: {MUTED}; background-color: {PANEL2};")
             self._pil_img = None
             return
-        # Cancel any in-flight worker so only the latest request's result is shown.
+        # Drop any in-flight worker so only the latest request's result is shown.
         self._worker = None
 
         candidates = []
@@ -166,7 +196,7 @@ class ArtworkPanel(QFrame):
         tw, th = self._target_size()
 
         # Try each candidate in order on a background worker. The first one that
-        # produces a valid QPixmap is shown; failures silently fall through to the
+        # produces a valid result is shown; failures silently fall through to the
         # next candidate. All image decode+scale work happens off the main thread.
         self._try_candidates(candidates, 0, tw, th)
 
@@ -188,8 +218,8 @@ class ArtworkPanel(QFrame):
         def on_result(result):
             self._worker = None
             if result is not None:
-                pixmap, pil_img = result
-                self._set_pixmap_from_pil(pixmap, pil_img)
+                raw, width, height = result
+                self._set_pixmap_from_bytes(raw, width, height)
             else:
                 # This candidate failed — try the next one.
                 self._try_candidates(candidates, index + 1, tw, th)
@@ -220,10 +250,7 @@ class ArtworkPanel(QFrame):
             left = (new_w - tw) // 2
             top = (new_h - th) // 2
             img = img.crop((left, top, left + tw, top + th))
-            img = img.convert("RGBA")
-            qimg = QImage(img.tobytes("raw", "RGBA"), img.width, img.height, QImage.Format.Format_RGBA8888)
-            pixmap = QPixmap.fromImage(qimg)
-            self._set_pixmap_from_pil(pixmap, img)
+            self._set_pixmap_from_pil(img)
 
     def _why(self, candidates):
         """Name the reason the picture is missing, rather than a flat refusal.

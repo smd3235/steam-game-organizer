@@ -23,6 +23,15 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-25 18:45 — fix(ui): review Accept autoclose — cross-thread QPixmap crash
+- `ui/widgets/artwork_panel.py`: The background worker thread created `QPixmap`/`QImage`
+  objects via `QPixmap.fromImage()`, which is a GUI-thread-only Qt operation. Creating
+  them from a worker thread caused undefined behavior — the exe autoclosing (crashing)
+  when Accept triggered artwork loading for the next game. The worker now only does PIL
+  image processing (thread-safe) and returns raw RGBA bytes + dimensions; the GUI thread
+  builds the QPixmap via queued signal delivery. Also stores a PIL image for resize
+  re-scaling.
+
 ### 2026-12-25 17:50 — fix(ui): .ui design issues and blank-screen audit
 - `ui/forms/game_card.ui`: category accent strip had `width=0` (invisible); changed to `width=4` so it renders as a visible colored bar. This .ui is a design reference (game_card.py builds UI programmatically) but kept consistent for Qt Designer editing.
 - Audited all runtime `.ui` files: all 8 QDialog/QFrame forms are bundled in `build_frozen.py`'s SIBLINGS list (`ui/` moved to bundle root), none are missing from production. QDialog-based forms (`setup_window`, `extract_result_window`, `batch_extract_window`) verified to load with `parent=None` so QUiLoader doesn't produce blank windows from QDialog-into-QDialog reparenting.
