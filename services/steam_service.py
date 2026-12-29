@@ -225,26 +225,41 @@ class SteamService:
             time.sleep(min(remaining, 5.0))
             if ctx:
                 ctx.checkpoint()
-        # Use shared connection pool for keep-alive
-        response = _SHARED_POOL.request("GET", url, headers={"User-Agent": self.user_agent, "Accept": "application/json"})
-        data = response.read()
-        if ctx:
-            ctx.checkpoint()
-        # HTTP 429 Too Many Requests: Steam is rate-limiting us. Record when the
-        # limit expires (honoring Retry-After if present) and back off so the
-        # next request doesn't just get rejected again.
-        if response.status == 429:
-            retry_after = response.headers.get("Retry-After")
-            now = time.monotonic()
-            if retry_after:
-                delay = _parse_retry_after(retry_after)
-                _rate_limited_until = now + (delay if delay is not None else _backoff_delay)
-            else:
-                _rate_limited_until = now + _backoff_delay
-            _backoff_delay = min(_backoff_delay * 2, _MAX_BACKOFF)
-            self.logger.warning("STEAM", f"RATE_LIMITED url=[{url}] retry_after={retry_after} backoff={_backoff_delay:.1f}s")
-            raise RuntimeError(f"Steam rate-limited (HTTP 429), retry after {_rate_limited_until - time.monotonic():.0f}s")
-        return json.loads(data.decode("utf-8", errors="replace"))
+        # Use shared connection pool for keep-alive.
+        # http.client.HTTPSConnection can intermittently fail with FileNotFoundError
+        # on base_library.zip inside the PyInstaller frozen bundle. Retry on a fresh
+        # connection with backoff so transient socket errors self-heal instead of
+        # failing every Steam lookup.
+        last_error = None
+        for attempt in range(3):
+            try:
+                response = _SHARED_POOL.request("GET", url, headers={"User-Agent": self.user_agent, "Accept": "application/json"})
+                data = response.read()
+                if ctx:
+                    ctx.checkpoint()
+                # HTTP 429 Too Many Requests: Steam is rate-limiting us. Record when the
+                # limit expires (honoring Retry-After if present) and back off so the
+                # next request doesn't just get rejected again.
+                if response.status == 429:
+                    retry_after = response.headers.get("Retry-After")
+                    now = time.monotonic()
+                    if retry_after:
+                        delay = _parse_retry_after(retry_after)
+                        _rate_limited_until = now + (delay if delay is not None else _backoff_delay)
+                    else:
+                        _rate_limited_until = now + _backoff_delay
+                    _backoff_delay = min(_backoff_delay * 2, _MAX_BACKOFF)
+                    self.logger.warning("STEAM", f"RATE_LIMITED url=[{url}] retry_after={retry_after} backoff={_backoff_delay:.1f}s")
+                    raise RuntimeError(f"Steam rate-limited (HTTP 429), retry after {_rate_limited_until - time.monotonic():.0f}s")
+                return json.loads(data.decode("utf-8", errors="replace"))
+            except (http.client.HTTPException, OSError) as exc:
+                last_error = exc
+                self.logger.debug("STEAM", f"REQUEST_RETRY url=[{url}] attempt={attempt + 1} error={type(exc).__name__}:{exc}")
+                if attempt < 2:
+                    if ctx:
+                        ctx.checkpoint()
+                    time.sleep(0.5 * (attempt + 1))
+        raise last_error or OSError(f"Steam request failed after retries for {url}")
 
     def lookup(self, title: str, ctx=None, refresh: bool = False, archive_path: str | Path | None = None):
         global _rate_limited_until, _backoff_delay

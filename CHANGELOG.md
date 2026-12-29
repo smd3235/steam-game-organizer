@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-29 — fix(steam): Steam lookups fail from frozen bundle on HTTPS connection errors
+- `services/steam_service.py:_request_json()`: Added a 3-attempt retry loop with backoff on `http.client.HTTPException` and `OSError` (including `FileNotFoundError`). `http.client.HTTPSConnection` intermittently fails with `FileNotFoundError: ...\_internal\base_library.zip` inside the PyInstaller frozen bundle. The connection pool's single retry was not enough — every Steam lookup attempt could fail. Now `_request_json` retries on a fresh connection, so transient socket errors self-heal and games are matched instead of showing "no Steam match found" in review.
+
 ### 2026-12-29 — fix(ui): scan_view SteamGridDB API calls fail from frozen bundle
 - `ui/scan_view.py:_safe_urlopen()`: Switched from `urllib.request.urlopen` to `core.connection_pool._SHARED_POOL.request()` (http.client). `urllib.request.urlopen` fails from the PyInstaller frozen bundle with `FileNotFoundError: ...\_internal\base_library.zip` on every request. This was why SteamGridDB API key tests and Steam lookups silently failed and the app never reached review.
 
