@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-29 — refactor(steam): protect against misspelled archive filenames
+- `config/steam-preseed.json`: new user-maintained map of misspelled identity keys to Steam AppIDs (e.g. `skedulei` → Schedule I, AppID 3164500). Wired up in `app/application.py:SteamService(..., preseed_file=...)`.
+- `services/steam_service.py:_lookup_store()`: when Steam storesearch returns nothing for a misspelled filename (Steam does no fuzzy matching), tries Levenshtein distance-1 edits of the query as storesearch terms before giving up.
+- `services/steam_service.py:_lookup_store()` + `core/models.py:SteamMatch`: when the best score is below threshold, surfaces up to 5 close candidates as "did you mean?" so the user can pick the right game on review.
+- `ui/review_view.py`: status badge shows candidate suggestions when a match fails but close Steam results exist.
+
 ### 2026-12-29 — refactor(ui): final conversion pass before Done catches missed .rar→.7z conversions
 - `app/controller.py:organize()`: Added a post-organize conversion pass after catalog generation, so any `.zip/.rar` left in category folders (a failed extraction on move, e.g. unrar exit 9) gets a second go at `.7z` conversion before the run ends and the user goes to Done. Scan already checks already-sorted games via `convert_pending_archives`; this runs that same check at the end of organize too.
 
