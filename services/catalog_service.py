@@ -131,6 +131,7 @@ class CatalogService:
             html = self._render({}, self.extract_folders, library_root)
             if not self._atomic_write_text(path, html):
                 return []
+            self._write_catalog_rev(library_root)
             # Only remove legacy variants once the replacement page is safely on disk.
             self._remove_previous(library_root)
             if not (library_root / STATUS_NAME).exists():
@@ -143,6 +144,7 @@ class CatalogService:
         html = self._render(categories, self.extract_folders, library_root)
         if not self._atomic_write_text(path, html):
             return []
+        self._write_catalog_rev(library_root)
         # Only remove legacy variants once the replacement page is safely on disk.
         self._remove_previous(library_root)
         # The status file is written only when it is not already there. A run's result is the thing a reader
@@ -350,6 +352,22 @@ class CatalogService:
         except OSError as exc:
             self.logger.warning("CATALOG", f"WRITE_FAILED path=[{path}] error={type(exc).__name__}")
             return False
+
+    def _write_catalog_rev(self, library_root):
+        """Write a tiny JS file holding a regeneration timestamp so an open catalog page can
+        detect when the app has re-generated it and reload itself without the user re-running.
+
+        A file:// page cannot fetch() or XHR a sibling file, but a classic <script src> tag
+        is allowed. The page polls catalog-rev.js (cache-busted) and location.reload()s when
+        the timestamp changes, so Extract→Play etc. updates appear on the open page.
+        """
+        try:
+            from datetime import datetime, timezone
+            rev = datetime.now(timezone.utc).isoformat()
+            text = "window.__CATALOG_REV=" + json.dumps(rev) + ";"
+            self._atomic_write_text(library_root / "catalog-rev.js", text)
+        except Exception as exc:
+            self.logger.warning("CATALOG", f"CATALOG_REV_FAILED error={type(exc).__name__}: {exc}")
 
     def _write_chrome_launcher(self, library_root, html_path):
         # Only written when the machine has no browser association for .html at all, in which case double
@@ -861,6 +879,7 @@ class CatalogService:
      into a page that was written before it ran. Loading it first means the data is already on window by the
      time the script below looks for it. If the file is absent the tag is a no-op and the page is unaffected. -->
 <script src="{escape(STATUS_NAME)}"></script>
+<script src="catalog-rev.js"></script>
 <script>
 {self._script()}
 </script>
@@ -1211,6 +1230,32 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
    var counts=Array.prototype.slice.call(document.querySelectorAll('[data-toc-count]'));
    var tally=document.getElementById('result-count');
    var root;
+   // Auto-refresh: detect when the app re-generates this page so Extract→Play etc. appears
+   // on the page already open instead of requiring the user to re-run the app. catalog-rev.js
+   // is written on every generate() and carries a timestamp; the page polls it (cache-busted)
+   // and location.reload()s when it changes. A file:// page can load a classic <script src>
+   // sibling but cannot fetch() one, so this is script-tag based.
+   (function(){
+     var curRev = typeof window.__CATALOG_REV !== 'undefined' ? window.__CATALOG_REV : '';
+     var lastRev = store('catalogRev');
+     if (lastRev && lastRev !== curRev) {
+       location.reload();
+       return;
+     }
+     store('catalogRev', curRev);
+     setInterval(function(){
+       var s=document.createElement('script');
+       s.src='catalog-rev.js?t='+Date.now();
+       document.head.appendChild(s);
+       setTimeout(function(){
+         var newRev = typeof window.__CATALOG_REV !== 'undefined' ? window.__CATALOG_REV : '';
+         if (newRev && newRev !== curRev) {
+           store('catalogRev', newRev);
+           location.reload();
+         }
+       }, 1000);
+     }, 30000);
+   })();
    function store(key,value){
      try{if(value===undefined){return window.localStorage.getItem(key);}window.localStorage.setItem(key,value);}catch(e){return null;}
    }

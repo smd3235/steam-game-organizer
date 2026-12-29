@@ -77,19 +77,16 @@ def _handle_uri(uri, config, logger):
             # has to happen in the app. Re-walk the library, re-check what is
             # unpacked against the extract folder, and re-write the page.
             # Runs on a background thread so the UI never freezes while the
-            # library is re-walked and the HTML page is generated. The HTML
-            # file is opened on the main thread once generation finishes.
+            # library is re-walked and the HTML page is generated. The open page
+            # detects the new catalog-rev.js timestamp and reloads itself via
+            # the auto-refresh poller embedded in the HTML - no os.startfile
+            # pop-up window needed.
             from services.catalog_service import CatalogService
 
             def _refresh_and_open():
                 try:
                     svc = CatalogService(logger, extract_folders=config.extract_folders)
                     svc.generate(config.library_root)
-                    html = config.library_root / CatalogService.CATALOG_NAME
-                    if html.is_file():
-                        import os
-
-                        os.startfile(str(html))
                 except Exception as exc:
                     logger.warning("REFRESH", f"CATALOG_REFRESH_FAILED error={type(exc).__name__}: {exc}")
                     print(f"{APP_NAME}: {exc}")
