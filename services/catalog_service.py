@@ -1230,32 +1230,33 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
    var counts=Array.prototype.slice.call(document.querySelectorAll('[data-toc-count]'));
    var tally=document.getElementById('result-count');
    var root;
-   // Auto-refresh: detect when the app re-generates this page so Extract→Play etc. appears
-   // on the page already open instead of requiring the user to re-run the app. catalog-rev.js
-   // is written on every generate() and carries a timestamp; the page polls it (cache-busted)
-   // and location.reload()s when it changes. A file:// page can load a classic <script src>
-   // sibling but cannot fetch() one, so this is script-tag based.
-   (function(){
-     var curRev = typeof window.__CATALOG_REV !== 'undefined' ? window.__CATALOG_REV : '';
-     var lastRev = store('catalogRev');
-     if (lastRev && lastRev !== curRev) {
-       location.reload();
-       return;
-     }
-     store('catalogRev', curRev);
-     setInterval(function(){
-       var s=document.createElement('script');
-       s.src='catalog-rev.js?t='+Date.now();
-       document.head.appendChild(s);
-       setTimeout(function(){
-         var newRev = typeof window.__CATALOG_REV !== 'undefined' ? window.__CATALOG_REV : '';
-         if (newRev && newRev !== curRev) {
-           store('catalogRev', newRev);
-           location.reload();
-         }
-       }, 1000);
+    // Auto-refresh: detect when the app re-generates this page so Extract→Play etc. appears
+    // on the page already open instead of requiring the user to re-run the app. catalog-rev.js
+    // is written on every generate() and carries a timestamp; the page polls it (cache-busted)
+    // and location.reload()s when it changes. A file:// page can load a classic <script src>
+    // sibling but cannot fetch() one, so this is script-tag based.
+    (function(){
+      var curRev = typeof window.__CATALOG_REV !== 'undefined' ? window.__CATALOG_REV : '';
+      var lastRev = store('catalogRev');
+      store('catalogRev', curRev);
+      if (lastRev && lastRev !== curRev) {
+        location.reload();
+        return;
+      }
+      setInterval(function(){
+        var s=document.createElement('script');
+        s.src='catalog-rev.js?t='+Date.now();
+        document.head.appendChild(s);
+        setTimeout(function(){
+          var newRev = typeof window.__CATALOG_REV !== 'undefined' ? window.__CATALOG_REV : '';
+          var oldRev=store('catalogRev');
+          if(newRev && newRev!==oldRev){
+            store('catalogRev', newRev);
+            location.reload();
+          }
+        }, 1000);
       }, 5000);
-   })();
+    })();
    function store(key,value){
      try{if(value===undefined){return window.localStorage.getItem(key);}window.localStorage.setItem(key,value);}catch(e){return null;}
    }
