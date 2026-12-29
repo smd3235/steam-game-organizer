@@ -129,3 +129,55 @@ def score(query: str, name: str) -> float:
             if remainder_tokens and remainder_tokens <= name_tokens:
                 result = max(result, 0.90)
     return result
+
+
+def fuzzy_variants(query: str, max_variants: int = 40) -> list[str]:
+    """Generate Levenshtein distance-1 edits of a query for misspelled Steam titles.
+
+    When Steam's own storesearch returns nothing for a misspelled filename
+    (e.g. "Skedule-I" finds nothing but "Schedule I" exists), single-character
+    edits can recover the real title. Returns at most max_variants strings,
+    deduplicated, excluding the original query.
+    """
+    query = query.strip()
+    if not query:
+        return []
+    edits: set[str] = set()
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    # Deletions: remove one character
+    for i in range(len(query)):
+        edits.add(query[:i] + query[i + 1 :])
+    # Transpositions: swap adjacent characters
+    for i in range(len(query) - 1):
+        if query[i] != query[i + 1]:
+            edits.add(query[:i] + query[i + 1] + query[i] + query[i + 2 :])
+    # Substitutions: replace one character with another letter
+    for i in range(len(query)):
+        for c in letters:
+            if c != query[i]:
+                edits.add(query[:i] + c + query[i + 1 :])
+    # Insertions: add one letter at any position
+    for i in range(len(query) + 1):
+        for c in letters:
+            edits.add(query[:i] + c + query[i:])
+    # Remove the original and empty strings, keep only plausible-length variants
+    edits.discard(query)
+    edits.discard("")
+    results = [e for e in edits if 2 <= len(e) <= len(query) + 2]
+    # Sort so more conservative edits (deletions/transpositions) come first
+    results.sort(key=lambda e: (abs(len(e) - len(query)), e))
+    return results[:max_variants]
+
+
+def rank_candidates(query: str, items: list[dict]) -> list[tuple[dict, float]]:
+    """Score each Steam search result against the query, highest first.
+
+    Returns (item, score) tuples. Used to surface "did you mean?" candidates
+    when no result clears STORE_MATCH_MIN_SCORE.
+    """
+    ranked = sorted(
+        ((score(query, str(item.get("name", ""))), item) for item in items),
+        key=lambda row: row[0],
+        reverse=True,
+    )
+    return [(item, score) for score, item in ranked if score > 0.0]

@@ -40,6 +40,7 @@ class SteamMatch:
     score: float = 0.0
     artwork_url: str = ""
     asset_urls: dict[str, str] = field(default_factory=dict)
+    candidates: list[tuple[str, str, float]] = field(default_factory=list)
 
 
 @dataclass

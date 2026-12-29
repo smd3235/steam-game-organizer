@@ -235,6 +235,12 @@ class ReviewView(QFrame):
         else:
             self.status_badge.setText("NO STEAM MATCH — review before organizing")
             self.status_badge.setStyleSheet(f"color: {ORANGE}; font-weight: bold; font-size: 12px; background-color: {PANEL2}; border-radius: 8px; padding: 4px 10px;")
+        # Did-you-mean candidates when a misspelled filename still produced close Steam results
+        candidates = getattr(steam, "candidates", None) if steam else None
+        if candidates:
+            names = "  •  ".join(f"{name} (AppID {appid})" for name, appid, score in candidates[:3])
+            self.status_badge.setText(f"NO STEAM MATCH — did you mean: {names}")
+            self.status_badge.setStyleSheet(f"color: {ORANGE}; font-weight: bold; font-size: 11px; background-color: {PANEL2}; border-radius: 8px; padding: 4px 10px;")
 
         # Artwork panel — show the matched game's Steam artwork
         self.artwork_panel.show(getattr(archive, "artwork", None))

@@ -44,7 +44,7 @@ class Application:
         self.jobs = JobManager()
         services = type("Services", (), {})()
         services.archive = ArchiveService(self.logger, mock=mock, config_dir=self.config.config_dir)
-        services.steam = SteamService(self.logger, mock=mock, cache_file=self.config.config_dir / "steam-matches.json")
+        services.steam = SteamService(self.logger, mock=mock, cache_file=self.config.config_dir / "steam-matches.json", preseed_file=self.config.config_dir / "steam-preseed.json")
         services.artwork = ArtworkService(
             self.config.artwork_dir,
             self.logger,

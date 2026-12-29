@@ -18,7 +18,7 @@ from core.connection_pool import _SHARED_POOL
 from core.constants import ARCHIVE_EXTENSIONS, USER_AGENT, NO_WINDOW
 from core.models import SteamMatch
 from core.exceptions import CancellationError
-from core.steam_query_utils import expand_acronyms, score, swap_trailing_numeral, to_roman, from_roman
+from core.steam_query_utils import expand_acronyms, score, swap_trailing_numeral, to_roman, from_roman, fuzzy_variants, rank_candidates
 from services.extract_service import ExtractService
 from utils.filename_utils import identity_key, normalize_name
 
@@ -572,12 +572,31 @@ class SteamService:
                         steam_match.reason = f"Steam Store match score={score:.3f}"
                         return steam_match
             if not items:
-                self.logger.info("STEAM", f"LOOKUP_NO_ITEMS title=[{title}] query=[{query}] variants={len(variants)}")
-                return SteamMatch(found=False, source="steam_store", reason="No Steam Store search result")
+                # Fuzzy fallback: Steam's own search returns nothing for misspelled titles
+                # (e.g. "Skedule-I" finds nothing but "Schedule I" exists). Try single-character
+                # edits of the query as Steam storesearch terms.
+                fuzzy = fuzzy_variants(query)
+                self.logger.info("STEAM", f"FUZZY_FALLBACK title=[{title}] query=[{query}] variants={len(fuzzy)}")
+                for variant in fuzzy:
+                    url = "https://store.steampowered.com/api/storesearch/?term=" + quote(variant) + "&cc=US&l=english"
+                    data = self._request_json(url, ctx)
+                    for item in (data.get("items") or [])[:100]:
+                        appid = str(item.get("id") or item.get("appid") or "")
+                        if appid and appid not in seen:
+                            seen.add(appid)
+                            items.append(item)
+                    if items:
+                        break
+                if not items:
+                    self.logger.info("STEAM", f"LOOKUP_NO_ITEMS title=[{title}] query=[{query}] variants={len(variants)} fuzzy={len(fuzzy)}")
+                    return SteamMatch(found=False, source="steam_store", reason="No Steam Store search result")
             chosen, score = self._choose(items, query)
             if not chosen:
+                # Surface close candidates as "did you mean?" so a misspelled filename
+                # can still be matched by the user on the review screen.
+                candidates = rank_candidates(query, items)
                 self.logger.info("STEAM", f"LOOKUP_LOW_CONFIDENCE title=[{title}] query=[{query}] candidates={len(items)}")
-                return SteamMatch(found=False, source="steam_store", reason="No confident Steam Store match")
+                return SteamMatch(found=False, source="steam_store", reason="No confident Steam Store match", candidates=candidates[:5])
             appid = str(chosen.get("id") or chosen.get("appid") or "")
             details = self._details(appid, ctx)
             steam_match = self._build_match(appid, chosen, details)
