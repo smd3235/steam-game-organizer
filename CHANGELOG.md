@@ -23,6 +23,10 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-29 — fix(protocol): stale registry entry kills catalog buttons when app moves
+- `core/main.py:_ensure_handler_registered()`: previously returned early when the `steamgameorganizer://` registry key existed, without checking whether the command's executable still exists. When the app was moved to a different folder, every Extract/Open/Play/Open Source button in the catalog was a dead link. Now it parses the executable from the first quoted segment of the registered command and re-registers against this checkout's entry point when that path is missing.
+- `core/main.py:_exe_from_command()`: new helper that extracts the executable path from a Windows protocol-handler command value (first quoted segment).
+
 ### 2026-12-29 — refactor(steam): protect against misspelled archive filenames
 - `config/steam-preseed.json`: new user-maintained map of misspelled identity keys to Steam AppIDs (e.g. `skedulei` → Schedule I, AppID 3164500). Wired up in `app/application.py:SteamService(..., preseed_file=...)`.
 - `services/steam_service.py:_lookup_store()`: when Steam storesearch returns nothing for a misspelled filename (Steam does no fuzzy matching), tries Levenshtein distance-1 edits of the query as storesearch terms before giving up.

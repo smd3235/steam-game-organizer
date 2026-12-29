@@ -198,12 +198,23 @@ def _ensure_handler_registered(config, logger):
     registration itself silently failed, which left every Extract/Open/Play button in the
     catalog as a dead link. Self-healing here means a fresh PC gets working protocol links
     on the first launch without the user having to run the setup wizard or the installer by hand.
+
+    A registration that exists but points at a path that no longer exists (the app was moved
+    to a different folder, or the registry was written from another checkout) is treated the
+    same as no registration: the handler is re-registered against this checkout's entry point
+    so every Extract/Open/Play button in the catalog works again.
     """
     import sys
 
     setup = SetupService(logger)
-    if setup._registered():
-        return
+    registered = setup._registered()
+    if registered:
+        # _registered() only answers "is there a command value?" — not whether the path it
+        # names still exists. Parse the executable from the first quoted segment and refuse
+        # a stale registration whose executable has disappeared.
+        exe_path = _exe_from_command(registered)
+        if exe_path and Path(exe_path).is_file():
+            return
     entry = config.project_root / ENTRY_POINT
     if not entry.is_file():
         entry = config.project_root / ENTRY_POINT.replace(".py", ".exe")
@@ -212,3 +223,19 @@ def _ensure_handler_registered(config, logger):
     except OSError as exc:
         # Best effort: registration failing must not keep the app from opening.
         logger.warning("HANDLER", f"AUTO_REGISTER_FAILED error={type(exc).__name__}")
+
+
+def _exe_from_command(command: str) -> str:
+    """Extract the executable path from a protocol-handler command value.
+
+    Windows stores the command as `"C:\\path\\to\\python.exe" "C:\\path\\to\\entry.py" --uri "%1"`.
+    The first quoted segment is the interpreter/executable. Return it stripped of quotes,
+    or "" when nothing can be parsed.
+    """
+    command = command.strip()
+    if not command or command[0] != '"':
+        return ""
+    end = command.find('"', 1)
+    if end < 0:
+        return ""
+    return command[1:end]
