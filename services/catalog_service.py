@@ -1852,12 +1852,20 @@ search.addEventListener('input',apply);
      document.querySelectorAll('.card').forEach(function(card){card.classList.remove('multi-selected');});
      updateMultiCount();
    });
-   extractSelected.addEventListener('click',function(){
+    extractSelected.addEventListener('click',function(){
       var selected=[];
       document.querySelectorAll('.card-check:checked').forEach(function(cb){selected.push(cb.getAttribute('data-archive-path'));});
       if(selected.length<2){alert('Select at least two games to extract them together.');return;}
       var params=selected.map(function(f){return 'src='+encodeURIComponent(f);}).join('&');
-      window.location.href='steamgameorganizer://extract-multi?'+params;
+      // Use a temporary anchor click instead of window.location.href. Some browsers
+      // block or mishandle window.location.href navigation to custom protocol URLs
+      // (steamgameorganizer://), especially when the query string contains & between
+      // multiple src parameters. Clicking an anchor is the same mechanism the single
+      // Extract buttons use and reliably reaches the protocol handler.
+      var a=document.createElement('a');
+      a.href='steamgameorganizer://extract-multi?'+params;
+      a.target='_blank';
+      a.click();
     });
     function updateMultiCount(){
       var count=document.querySelectorAll('.card-check:checked').length;
