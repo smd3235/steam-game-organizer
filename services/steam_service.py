@@ -542,7 +542,11 @@ class SteamService:
         # raised by the connection pool when reusing a stale socket that already has a request in flight. Without
         # this, a transient pool error propagated out of _lookup_store and crashed the entire verify operation,
         # leaving every game as "no Steam match found" in review. Now it degrades to a per-game miss instead.
-        except (http.client.HTTPException, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
+        # 2026-12-29: Added RuntimeError to the caught exceptions. _request_json raises RuntimeError when Steam
+        # rate-limits (HTTP 429). Without this, a rate limit on the first _lookup_store call escaped both
+        # _lookup_store and lookup(), crashing the verify. Now it degrades to a per-game miss, and lookup()'s
+        # retry loop (attempts 2-3) retries after the rate limit clears.
+        except (http.client.HTTPException, RuntimeError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             self.logger.warning("STEAM", f"LOOKUP_ERROR title=[{title}] error={type(exc).__name__}")
             return SteamMatch(found=False, source="steam_store", reason=f"Steam Store lookup failed: {type(exc).__name__}")
 
