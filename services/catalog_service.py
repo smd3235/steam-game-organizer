@@ -1591,7 +1591,31 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
   var refreshBtn=document.getElementById('refresh-catalog');
   if(refreshBtn){
     refreshBtn.addEventListener('click',function(){
+      // Trigger the protocol handler so the app regenerates Game Library.html
+      // and catalog-rev.js in the background. Then fast-poll catalog-rev.js and
+      // reload the page the moment the timestamp changes - no need to wait up
+      // to 30 seconds for the background poller.
       window.location.href=refreshBtn.getAttribute('data-refresh');
+      show('Refreshing catalogue…', 2000);
+      var attempts=0;
+      var timer=setInterval(function(){
+        var s=document.createElement('script');
+        s.src='catalog-rev.js?t='+Date.now();
+        document.head.appendChild(s);
+        attempts++;
+        setTimeout(function(){
+          var newRev=typeof window.__CATALOG_REV!=='undefined'?window.__CATALOG_REV:'';
+          var oldRev=store('catalogRev');
+          if(newRev && newRev!==oldRev){
+            store('catalogRev',newRev);
+            clearInterval(timer);
+            location.reload();
+          }else if(attempts>=15){
+            clearInterval(timer);
+            show('Refresh timed out - open Game Library.html again', 3000);
+          }
+        }, 800);
+      }, 1200);
     });
   }
   // Sorting reorders cards inside each category's own grid, so a section never bleeds into another one.
