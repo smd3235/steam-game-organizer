@@ -1,6 +1,7 @@
 # Replaced real Steam game names with fictional ones in _mock() to avoid intellectual property concerns. Full dated entry in CHANGELOG.md.
 
 import contextlib
+import http.client
 import json
 import os
 import re
@@ -537,7 +538,11 @@ class SteamService:
         except HTTPError as exc:
             self.logger.warning("STEAM", f"LOOKUP_HTTP_ERROR title=[{title}] code={exc.code}")
             return SteamMatch(found=False, source="steam_store", reason=f"Steam Store HTTP {exc.code}")
-        except (URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
+        # 2026-12-28: Added http.client.HTTPException to the caught exceptions. CannotSendRequest (a subclass) is
+        # raised by the connection pool when reusing a stale socket that already has a request in flight. Without
+        # this, a transient pool error propagated out of _lookup_store and crashed the entire verify operation,
+        # leaving every game as "no Steam match found" in review. Now it degrades to a per-game miss instead.
+        except (http.client.HTTPException, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             self.logger.warning("STEAM", f"LOOKUP_ERROR title=[{title}] error={type(exc).__name__}")
             return SteamMatch(found=False, source="steam_store", reason=f"Steam Store lookup failed: {type(exc).__name__}")
 

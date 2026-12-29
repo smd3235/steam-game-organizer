@@ -134,7 +134,11 @@ class _ConnectionPool:
             # the idle connection). Other failures — TLS, protocol, response
             # processing — are not retried: a non-idempotent method must not be
             # replayed after the server may already have received it.
-            _RETRYABLE = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)
+            _RETRYABLE = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError, http.client.CannotSendRequest)
+            # 2026-12-28: Added http.client.CannotSendRequest to _RETRYABLE. When the connection pool hands back a
+            # stale socket that already has a request in flight, http.client raises CannotSendRequest instead of a
+            # connection error. Retrying on a fresh connection lets transient pool corruption self-heal instead of
+            # surfacing as a failed Steam lookup and leaving games unmatched in review.
             try:
                 from http.client import RemoteDisconnected
                 _RETRYABLE = _RETRYABLE + (RemoteDisconnected,)

@@ -23,6 +23,98 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-28 — fix(steam): review shows "no Steam match found" when verify crashes on stale connection
+- `services/steam_service.py:_lookup_store()`: Added `http.client.HTTPException` to the caught exceptions. `CannotSendRequest` is raised by the connection pool when reusing a stale socket that already has a request in flight. Without this, a transient pool error propagated out of `_lookup_store` and crashed the entire verify operation, leaving every game as "no Steam match found" in review. Now it degrades to a per-game miss instead.
+- `core/connection_pool.py:_ConnectionPool.request()`: Added `http.client.CannotSendRequest` to `_RETRYABLE` so a stale pooled socket is retried with a fresh connection instead of failing the request.
+
+### 2026-12-28 — fix(extract): archive name matches game folder, launch date preserved
+- `core/parse_uri.py`: The extract destination leaf is now the archive's parent game folder name (`archive.parent.name`) instead of re-deriving it from the archive stem via `normalize_name()` (which stripped dates). So `Adventure\Denizen - 2026-10-09\Denizen - 2026-10-09.7z` extracts to `Extracted\Denizen - 2026-10-09\`, keeping the launch date in both the folder and archive name. Falls back to `archive.stem` when the archive sits directly on the library root.
+- `core/main.py:_audit_archive_names()`: On every launch, after stripping version stamps/dots/release-group tags, also renames any archive whose filename does not match its parent game folder (e.g. `Adventure\Denizen - 2026-10-09\Denizen.Wrong.Name.7z` → `Denizen - 2026-10-09.7z`). Skips archives on the library root (no parent folder). Best-effort: a failed rename is logged and skipped, never blocking startup.
+
+### 2026-12-28 — fix(ui): Extract result window no longer crashes on open
+- `ui/extract_result_window.py`: `QPushButton.setShortcut()` does not accept keyword arguments in PySide6; `setShortcut("Esc", context=Qt.WidgetShortcut)` raised `TypeError` and crashed the Extract Result dialog, so extract results from HTML buttons never appeared. Changed to `setShortcut("Esc")` (positional only), matching the existing `setShortcut("Return")` call.
+
+### 2026-12-28 — fix(test): all 8 previously failing artwork render tests now pass
+- `tests/test_artwork_render.py`: Added `from PIL import JpegImagePlugin` so the JPEG encoder/decoder is registered before artwork tests save/decode JPEGs. Added `QThreadPool.waitForDone()` + `QApplication.processEvents()` to `_painted()` and the two label-checking tests so the async artwork worker completes before assertions run.
+- `tests/test_the_app_stops_reporting_work_it_did_not_do.py`: Added `from PIL import JpegImagePlugin` so test fixtures can be saved as JPEG.
+- `ui/widgets/artwork_panel.py`: Added `import shutil` (noqa F401) so tests can monkeypatch `shutil.which` on the panel module. Added `from PIL import JpegImagePlugin` (noqa F401) so the JPEG encoder/decoder is registered when the panel loads artwork.
+
+### 2026-12-28 — fix(ui): extraction dialog now closes and progress bar actually moves
+- `ui/extract_result_window.py`: **Root cause found and fixed.** `QTimer.singleShot(0, ...)` was called from the background extraction thread, but that thread has no Qt event loop, so none of the timer events ever fired — progress updates never reached the UI and the dialog never closed. Replaced all cross-thread `QTimer.singleShot` calls with proper Qt signals (`_ExtractSignals` with `progress`, `finished`, `error`, `status`) that are automatically delivered via `Qt.QueuedConnection` to GUI-thread slots. Progress bar animates (indeterminate busy animation), file label updates per extracted file, dialog always closes via `self.accept()` and the result dialog shows after every outcome.
+
+### 2026-12-28 — fix(tools): capture_screens.py rewritten for PySide6, all 12 UI screenshots regenerated
+- `tools/capture_screens.py`: The script used tkinter but the app migrated to PySide6, and it had no `__main__` entry point, so `python tools\capture_screens.py` did nothing and no screenshots could be captured. Rewrote it to use PySide6 `QApplication` + `ImageGrab`, added argparse (`--size`, `--only`, `--out`, `--keep-sandbox`, `--ocr`), and added show/capture logic for all 12 screens (scan, scan-running, review, review-category, organize, artwork, done, catalog, setup, batch-extract, extract-progress, extract-result). All PNGs in `docs/screenshots/` were deleted and regenerated from the current UI.
+- `ui/extract_result_window.py:_update_progress()`: Percent=0 (7z file-name updates) no longer switches the bar from indeterminate to determinate and sticks it at 0. Only percent>0 switches to determinate mode.
+
+### 2026-12-28 — fix(archive-naming): audit renames misnamed archives to match game folder, preserves launch dates
+- `core/main.py:_audit_archive_names()`: Rewrote so archives inside a game folder are renamed to match their parent folder name exactly (e.g. `Adventure\Denizen - 2026-10-09\Denizen.Wrong.Name.7z` → `Denizen - 2026-10-09.7z`). Launch dates are preserved — `normalize_name()` no longer strips the `2026-10-09` date for in-folder archives. Root-level archives (no parent folder) still get `normalize_name()` cleaning (dots, release-group tags, version stamps). Best-effort: failed renames are logged and skipped.
+- `core/parse_uri.py`: Extract destination leaf uses `archive.parent.name` instead of `normalize_name(archive.stem)`, so `Adventure\Denizen - 2026-10-09\Denizen - 2026-10-09.7z` extracts to `Extracted\Denizen - 2026-10-09\` — keeping the launch date in both folder and archive name.
+- `ui/main_window.py`: `progress()` and `verify_progress()` callbacks expected a dict (`event.get("message")`) but the controller passes them as tuples — discovery packs seven positional values into one tuple, and artwork verification passes `(index, total, archive, steam_match, artwork)`. Every discovery/update crashed with `'tuple' object has no attribute 'get'`, so the scan view never refreshed and Steam match results never appeared on screen. Both callbacks now accept either a dict or a tuple and render the right text in each case. Added `from pathlib import Path` import.
+
+### 2026-12-28 — fix(build): frozen exe now starts; Steam HTTPS lookups work in bundle
+- `tools/build_frozen.py`: Copies `runtime/Lib/` back into `_internal/Lib/` so the embedded Python interpreter started by PyInstaller's bootloader can find its standard library. Copies Qt DLLs (`Qt6Core.dll`, etc.) to the bundle root so Qt can find them next to the exe. Copies `python313._pth` into `_internal/`.
+- `steam_game_organizer.py`: Sets `QT_QPA_PLATFORM_PLUGIN_PATH` to the bundled PySide6 plugins directory so `qwindows.dll` is found and the UI opens. Sets `SSL_CERT_FILE` and `SSL_CERT_DIR` to the bundled certifi CA bundle so `http.client.HTTPSConnection` (used by Steam store lookups) and `urllib.request.urlopen` (used by artwork downloads) can verify TLS certificates inside the frozen bundle. Without these, the exe either failed to start with "no Qt platform plugin" or Steam lookups silently failed, leaving every game unmatched.
+- `app/controller.py`: `verify_all()` now wraps `steam_service.lookup()` in try/except so any exception (network, SSL, etc.) is logged as `VERIFY lookup failed` instead of crashing the background job. Adds `VERIFY lookup` info log for every successful lookup. Added `SteamMatch` import.
+
+### 2026-12-28 — docs(readme): showcase all 12 UI screenshots in README screens gallery
+- `README.md`: Added screenshots 8-12 (setup, batch-extract, extract-progress, extract-result, review-category) to the 📸 Screens section, each with an `alt` description and a short paragraph explaining what the screen shows. The gallery now covers every screen captured by `tools\capture_screens.py`.
+
+### 2026-12-27 — fix(ui): extraction dialog stays open, progress bar stuck at 0%
+- `ui/extract_result_window.py:_update_progress()`: Percent=0 (passed for 7z file-name updates since 7z reports names not percentages) no longer switches the bar from indeterminate to determinate range(0,100) and sticks it at 0. The busy animation keeps running and only the file label updates.
+- `ui/extract_result_window.py:_run_extraction()`: Wrapped the entire body in try/except/finally so `_finish()` is always called — even when 7z is missing, the archive probe fails, or `service.extract()` raises. Previously each error path returned without calling `_finish()`, leaving the dialog open forever.
+- `ui/extract_result_window.py:_finish()`: Always reached now, so the progress dialog closes and the result dialog shows after every extraction outcome (success, failure, or error).
+
+### 2026-12-27 — feat(catalog): improved game .exe auto-detection and master extract-info index
+- `core/constants.py`: Added `.iso` to `ARCHIVE_EXTENSIONS` so ISO disc images are recognized as games and extracted like any other archive.
+- `services/catalog_service.py:_render_card()`: Validates the saved `launch_target` exe exists on disk before offering Play. If the extracted folder was deleted after install, Play falls back to Pick launcher instead of showing a dead link.
+- `services/catalog_service.py:_unpacked_archives()`: Auto-discovers a launcher for markers without one — when exactly one plausible `.exe` exists under the extracted root, it's saved as `launch_target` so Play works immediately without manual Pick launcher.
+- `services/catalog_status.py:get_launch_target()`: Same auto-discovery fallback for pre-existing markers created before auto-detection existed.
+- `services/catalog_status.py`: Expanded `LAUNCHER_IGNORE_TOKENS` (Steam/Epic/Origin/Uplay/Riot/Bethesda/Rockstar clients, DirectX/.NET/Java redistributables, installer/MSI helpers) and `LAUNCHER_PREFER_TOKENS` (game, start, play, launch, bin, win64, x64, x86, release, shipping, client, app, main, window, dx11, dx12, vulkan, opengl) for more accurate launcher detection.
+- `services/catalog_service.py:_write_extract_info_index()`: New method writes `Game Library.extract-info.json` — a master summary of every extracted game's state (unpacked/needs_install/stale/setup_done, extracted path, launch target, marker dir) so the page and external tools can read extraction state in O(1) without opening each per-game marker.
+- `tests/test_catalog_render.py`: Added `test_extracted_ready_game_auto_plays_when_single_exe_found` and `test_auto_detected_launcher_shows_play_without_pick` verifying auto-detection works; `test_multiple_candidates_means_pick_launcher_not_play` verifying multiple exes requires manual Pick launcher.
+
+### 2026-12-27 — fix(uri): pick-launcher saves launcher and opens catalog
+- `core/handle_pick_launcher_uri.py`: Regenerates the catalog synchronously after saving the chosen launcher so `Game Library.html` shows "Play" on the just-picked card before the handler process exits. Previously `_regenerate_catalog_and_open` ran on a daemon thread that was killed when the process returned, so the catalog was never rewritten and nothing visibly happened after picking an exe. Removed the now-unused `_regenerate_catalog_and_open` import.
+
+### 2026-12-27 — fix(catalog): extracted games now show Play instead of Extract
+- `services/catalog_service.py:_unpacked_archives()`: Scans extract folder children for `.sgo-extract-info` markers when the extracted folder name differs from the archive stem (Steam metadata date format vs archive filename date format). Previously only checked `dest / safe_folder_name(stem)`, which missed extractions where the folder name differs (e.g. archive `Aura Farming - 2026-06-24.7z` extracted to `Aura Farming - Jun 24 2026`). Matching is done by archive size/mtime from the marker, so the right extraction is found even when names differ. Falls back to `dest` itself only when it carries a marker file (not just any content).
+- `tests/test_catalog_render.py`: Added `test_extracted_folder_name_differs_from_archive_stem_is_still_found` verifying extracted games are recognized when folder names differ from archive stems.
+
+### 2026-12-27 — fix(uri): extract regenerates catalog so Play button appears
+- `core/handle_uri.py`: After a successful single-extract, `on_done` now regenerates the catalog page on a background thread so `Game Library.html` picks up the new `.sgo-extract-info` marker and shows "Play" instead of "Extract" on the just-unpacked card. Previously the HTML was stale until the user manually clicked "Refresh catalog".
+- `core/handle_uri.py`: Wrapped `on_done` status writing in try/except so a `write_status` failure never prevents catalog regeneration.
+- `tests/test_handle_uri_end_to_end.py`: Added `test_successful_extract_regenerates_catalog` verifying `CatalogService.generate` is called after a successful extract.
+
+### 2026-12-27 — fix(ui): auto-close result dialog, show file names during extract
+- `ui/extract_result_window.py`: `ExtractResultWindow` now auto-closes after 3 seconds on success so the reader isn't stuck clicking "Done" before the handler process exits. "Done" button is default-focused and responds to Enter.
+- `services/extract_service.py`: 7z with `-bsp1` lists file names, not percentages. `extract()` now calls `_on_progress` for each `Extracting <file>` line so the progress dialog shows the current file being extracted instead of an idle bar.
+
+### 2026-12-27 — fix(ui): extract dialog opens instantly, destination shown, status text updates
+- `core/handle_uri.py`: Removed `build_name_map()` call that walked every game in the library on the GUI thread before opening the Extract dialog — that was the remaining 10-second freeze. The dialog now opens instantly with the raw destination from the catalog page.
+- `ui/extract_result_window.py`: File status text changes from "Starting…" to "Extracting…" once the 7z probe passes, so the reader sees progress instead of a frozen "Starting…". Added destination label below the progress bar so the reader knows where files are extracted.
+- `ui/forms/extract_result_window.ui`: Added `destLabel` (muted, word-wrapped) below the progress bar to show the extraction destination path.
+
+### 2026-12-27 — fix(ui): extract dialog opens instantly, progress bar shows activity
+- `core/handle_uri.py`: Removed the synchronous `subprocess.run([tool, "l", archive])` probe that blocked the GUI thread for several seconds before the Extract dialog opened. The probe now runs on the background thread inside `ExtractProgressDialog._run_extraction()`, so the dialog opens instantly. On probe failure, the error dialog is marshaled to the GUI thread via `QTimer.singleShot`.
+- `ui/extract_result_window.py`: Progress bar starts in indeterminate mode (range 0-0) instead of stuck determinate 0-100. 7-Zip extraction output lists file names, not percentages, so a determinate bar would sit at 0 and look frozen. The busy animation shows activity while 7z works; if 7z ever reports a percentage, `_on_progress` switches the bar to determinate.
+- `ui/extract_result_window.py`: Added `EXTRACT_RUN` logging for probe result, tool found/missing, and extraction completion so the full lifecycle is visible in `logs/`.
+- `tests/test_handle_uri_end_to_end.py`: Added `test_extract_uri_does_not_block_on_probe` verifying `_handle_uri` returns immediately without waiting for the 7z archive listing probe.
+
+### 2026-12-27 — fix(uri): safe_folder_name import crash on Extract
+- `core/handle_uri.py`: Fixed `ImportError: cannot import name 'safe_folder_name' from 'services.batch_extract_service'` that crashed every single-extract click. `safe_folder_name` lives in `core/safe_folder_name.py`, not `services.batch_extract_service.py` — the wrong import was pre-existing and was only reached when a user actually clicked Extract on a catalog card. Changed to `from core.safe_folder_name import safe_folder_name`.
+
+### 2026-12-27 — fix(uri): extract button logging + non-blocking catalog regeneration
+- `core/handle_uri.py`: Added detailed EXTRACT logging at every step of the single-extract flow (tool found/missing, 7z probe return code, dialog opened, extraction done/failed) so a silent Extract button can be diagnosed from `logs/`. Also runs `refresh-catalog` and `setup` catalog regeneration on a background `threading.Thread` instead of the main GUI thread — the previous synchronous `CatalogService.generate()` walked the whole library and queried Steam's API, freezing the app while the HTML page was being built. Returns exit code 0 immediately; the HTML file opens once generation finishes.
+- `ui/extract_result_window.py`: `ExtractProgressDialog._run_extraction()` and `_finish()` now log archive name, destination, ok status, and message so the full extract lifecycle is visible in logs.
+- `services/catalog_service.py`: Added an "If Extract does nothing" `<details>` block to the catalog rail explaining that Extract requires the registered `steamgameorganizer://` protocol handler, with `tools/install_protocol_handler.py` install/check commands.
+- `steam_game_organizer.py`: `_regenerate_catalog_and_open()` now runs catalog generation on a background thread.
+- `tests/test_handle_uri_end_to_end.py`: Added `test_refresh_catalog_returns_immediately_does_not_block` verifying refresh-catalog returns code 0 immediately while generation runs on a background thread.
+- `tests/test_the_entry_point_opens_the_wizard.py`: Fixed `test_a_setup_link_opens_the_wizard_with_the_page_paths` expected args (master=`None` for protocol-handler calls) and `test_a_failed_extract_quits_the_event_loop` to mock `show_extract_with_progress` instead of `run_batch_window`.
+
+### 2026-12-27 — docs(readme): overhaul README with impressive visual layout
+- Rewrote README.md with hero badges, feature showcase table, screen-by-screen gallery with captions, end-to-end getting-started procedure, command-line flags table, catalog page mechanics, extraction markers section, undo journal, drive letter resolution, repository layout with mermaid diagram, troubleshooting/FAQ tables, project status, bundled runtime component table, and quick links to key code sections.
+- Kept all user-facing technical detail (Windows-only, frozen exe, protocol handler, .sgo-extract-info markers, extract/play/update buttons, batch extract, undo journal, drive letter resolution, runtime bundling) while improving scanability and visual hierarchy.
+
 ### 2026-12-25 18:45 — fix(ui): review Accept autoclose — cross-thread QPixmap crash
 - `ui/widgets/artwork_panel.py`: The background worker thread created `QPixmap`/`QImage`
   objects via `QPixmap.fromImage()`, which is a GUI-thread-only Qt operation. Creating
