@@ -82,16 +82,12 @@ def _handle_uri(uri, config, logger):
             # the auto-refresh poller embedded in the HTML - no os.startfile
             # pop-up window needed.
             from services.catalog_service import CatalogService
-
-            def _refresh_and_open():
-                try:
-                    svc = CatalogService(logger, extract_folders=config.extract_folders)
-                    svc.generate(config.library_root)
-                except Exception as exc:
-                    logger.warning("REFRESH", f"CATALOG_REFRESH_FAILED error={type(exc).__name__}: {exc}")
-                    print(f"{APP_NAME}: {exc}")
-
-            threading.Thread(target=_refresh_and_open, daemon=True).start()
+            try:
+                svc = CatalogService(logger, extract_folders=config.extract_folders)
+                svc.generate(config.library_root)
+            except Exception as exc:
+                logger.warning("REFRESH", f"CATALOG_REFRESH_FAILED error={type(exc).__name__}: {exc}")
+                print(f"{APP_NAME}: {exc}")
             return 0
         request = parse_uri(uri, config.library_root, config.extract_folders)
     except UriRefused as refused:
@@ -148,19 +144,17 @@ def _handle_uri(uri, config, logger):
 
         # After a successful extraction, regenerate the catalog so the HTML page
         # picks up the new .sgo-extract-info marker and shows "Play" instead of
-        # "Extract" on the just-unpacked card. Runs on a background thread so it
-        # never blocks while the result dialog is still on screen.
+        # "Extract" on the just-unpacked card. Runs synchronously before the
+        # handler process exits so the catalog is actually rewritten (a daemon
+        # thread would be killed by QApplication.quit() before it could finish).
         if result.ok:
-            def _regen_after_extract():
-                try:
-                    from services.catalog_service import CatalogService
-                    svc = CatalogService(logger, extract_folders=config.extract_folders)
-                    svc.generate(config.library_root)
-                    logger.info("EXTRACT", f"CATALOG_REGEN_OK archive=[{request.archive.name}]")
-                except Exception as exc:
-                    logger.warning("EXTRACT", f"CATALOG_REGEN_FAILED archive=[{request.archive.name}] error={type(exc).__name__}: {exc}")
-
-            threading.Thread(target=_regen_after_extract, daemon=True).start()
+            try:
+                from services.catalog_service import CatalogService
+                svc = CatalogService(logger, extract_folders=config.extract_folders)
+                svc.generate(config.library_root)
+                logger.info("EXTRACT", f"CATALOG_REGEN_OK archive=[{request.archive.name}]")
+            except Exception as exc:
+                logger.warning("EXTRACT", f"CATALOG_REGEN_FAILED archive=[{request.archive.name}] error={type(exc).__name__}: {exc}")
         # Do NOT call app.quit() here - it would kill the event loop before
         # _finish() in extract_result_window.py can show the result dialog.
         # Let the dialog close naturally via self.accept() after the result
