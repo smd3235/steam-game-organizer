@@ -23,6 +23,14 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-29 — fix(steam): intermittent Steam lookup failures on stale pooled connections
+- `core/connection_pool.py:_ConnectionPool.request()`: Added `FileNotFoundError` to `_RETRYABLE`. On Windows, Winsock failures (ENOENT) surface as `FileNotFoundError` from `http.client` when a pooled socket has gone stale. Retrying on a fresh connection lets these transient socket errors self-heal instead of failing Steam lookups and leaving games unmatched in review.
+- `services/steam_service.py:_lookup_store()`: `http.client.HTTPException` (including `CannotSendRequest` and `FileNotFoundError`) is now caught, so a transient pool error degrades to a per-game miss instead of crashing the verify operation.
+
+### 2026-12-29 — fix(artwork): artwork missing on every game from frozen exe
+- `services/artwork_service.py`: Switched all Steam CDN and SteamGridDB requests from `urllib.request.urlopen` to `core.connection_pool._SHARED_POOL.request()` (http.client). `urllib.request.urlopen` fails from the PyInstaller frozen bundle with `URLError: [Errno 2] No such file or directory: ...\_internal\base_library.zip` on every artwork download. http.client through the shared pool works reliably.
+- `tests/test_artwork_warnings_have_to_be_true.py`: Updated the network mock to patch `core.connection_pool._SHARED_POOL.request` instead of `services.artwork_service.urlopen`.
+
 ### 2026-12-28 — fix(steam): review shows "no Steam match found" when verify crashes on stale connection
 - `services/steam_service.py:_lookup_store()`: Added `http.client.HTTPException` to the caught exceptions. `CannotSendRequest` is raised by the connection pool when reusing a stale socket that already has a request in flight. Without this, a transient pool error propagated out of `_lookup_store` and crashed the entire verify operation, leaving every game as "no Steam match found" in review. Now it degrades to a per-game miss instead.
 - `core/connection_pool.py:_ConnectionPool.request()`: Added `http.client.CannotSendRequest` to `_RETRYABLE` so a stale pooled socket is retried with a fresh connection instead of failing the request.

@@ -1,9 +1,8 @@
 from pathlib import Path
 from core.constants import USER_AGENT
+from core.connection_pool import _SHARED_POOL
 from core.models import ArtworkResult
-from urllib.request import Request, urlopen
 from urllib.parse import urlparse
-from urllib.error import HTTPError
 import json
 import time
 import shutil
@@ -11,13 +10,17 @@ from core.exceptions import CancellationError
 from utils.filename_utils import identity_key
 
 
-# 2026-11-20: Bandit B310 — validate URL scheme before urlopen to prevent
+# 2026-11-20: Bandit B310 — validate URL scheme before requesting to prevent
 # file:// or custom scheme attacks from compromised API responses.
-def _safe_urlopen(req, timeout=12):
-    parsed = urlparse(req.full_url)
+# 2026-12-29: Switched from urllib.request.urlopen to core.connection_pool._SHARED_POOL
+# (http.client) because urllib.request.urlopen fails from the PyInstaller frozen bundle
+# with "No such file or directory: ...\_internal\base_library.zip" on every artwork
+# download. http.client through the shared pool works reliably for Steam CDN requests.
+def _safe_urlopen(url, headers=None, timeout=12):
+    parsed = urlparse(url)
     if parsed.scheme not in ("http", "https"):
         raise ValueError(f"Unsafe URL scheme: {parsed.scheme}")
-    return urlopen(req, timeout=timeout)  # nosec B310 — scheme validated above
+    return _SHARED_POOL.request("GET", url, headers=headers or {})  # nosec B310 — scheme validated above
 
 # image_shape extracted to services\image_shape.py — see that module for its definition.
 from services.image_shape import image_shape
@@ -171,9 +174,8 @@ class ArtworkService:
             if ctx:
                 ctx.checkpoint()
             headers = {"Authorization": f"Bearer {self.api_key}", "Accept": "application/json", "User-Agent": USER_AGENT}
-            req = Request(f"https://www.steamgriddb.com/api/v2/games/steam/{appid}", headers=headers)
-            with _safe_urlopen(req, timeout=12) as response:
-                game_payload = json.loads(response.read().decode("utf-8", errors="replace"))
+            response = _safe_urlopen(f"https://www.steamgriddb.com/api/v2/games/steam/{appid}", headers=headers)
+            game_payload = json.loads(response.read().decode("utf-8", errors="replace"))
             games = game_payload.get("data") or []
             if isinstance(games, dict):
                 games = [games]
@@ -186,9 +188,8 @@ class ArtworkService:
                 return ""
             if ctx:
                 ctx.checkpoint()
-            req = Request(f"https://www.steamgriddb.com/api/v2/grids/game/{game_id}", headers=headers)
-            with _safe_urlopen(req, timeout=12) as response:
-                grid_payload = json.loads(response.read().decode("utf-8", errors="replace"))
+            response = _safe_urlopen(f"https://www.steamgriddb.com/api/v2/grids/game/{game_id}", headers=headers)
+            grid_payload = json.loads(response.read().decode("utf-8", errors="replace"))
             grids = grid_payload.get("data") or []
             portrait = [row for row in grids if isinstance(row, dict) and row.get("width") and row.get("height") and float(row["width"]) / float(row["height"]) < 0.85]
             for row in portrait:
@@ -231,9 +232,12 @@ class ArtworkService:
             if ctx:
                 ctx.checkpoint()
             try:
-                req = Request(url, headers={"User-Agent": USER_AGENT})
-                with _safe_urlopen(req, timeout=12) as r:
-                    data = r.read()
+                response = _safe_urlopen(url, headers={"User-Agent": USER_AGENT})
+                data = response.read()
+                if response.getcode() >= 400:
+                    last[0] = OSError(f"HTTP {response.getcode()}")
+                    self.logger.debug("ARTWORK", f"SOURCE_404 appid={appid} url=[{url}]")
+                    return None
                 if len(data) < 1024:
                     raise OSError("Steam returned an empty/invalid artwork response")
                 primary_url = "library_600x900" in url or "library_capsule" in url
@@ -252,9 +256,6 @@ class ArtworkService:
                 source = "steamgriddb" if "steamgriddb.com" in url else "steam_cdn"
                 self.logger.info("ARTWORK", f"DOWNLOADED appid={appid} file=[{target.name}] bytes={len(data)} source=[{source}] shape=[{shape_name(shape)}]")
                 return ArtworkResult("downloaded", target, source, f"Downloaded from {source}")
-            except HTTPError as exc:
-                last[0] = exc
-                self.logger.debug("ARTWORK", f"SOURCE_404 appid={appid} url=[{url}]")
             except Exception as exc:
                 last[0] = exc
                 self.logger.debug("ARTWORK", f"SOURCE_FAIL appid={appid} url=[{url}] error={type(exc).__name__}:{exc}")
@@ -319,9 +320,8 @@ class ArtworkService:
             try:
                 if ctx:
                     ctx.checkpoint()
-                req = Request(url, headers={"User-Agent": USER_AGENT})
-                with _safe_urlopen(req, timeout=12) as response:
-                    data = response.read()
+                response = _safe_urlopen(url, headers={"User-Agent": USER_AGENT})
+                data = response.read()
                 if len(data) < 1024:
                     continue
                 tmp = target.with_suffix(f".tmp.{__import__('os').getpid()}")
@@ -334,7 +334,7 @@ class ArtworkService:
                 raise
             except Exception as exc:
                 self.logger.debug("ARTWORK", f"ASSET_FAILED appid={appid} name=[{name}] url=[{url}] error={type(exc).__name__}")
-                detail = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
+                detail = type(exc).__name__
                 report(name, "failed", detail)
         primary.assets = assets
         # Only now is the verdict knowable. A game with a primary image, with assets, or with both has artwork

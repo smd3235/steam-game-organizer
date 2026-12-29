@@ -11,7 +11,6 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from core.logger import AppLogger
 
-
 class ArtworkWarningsHaveToBeTrue(unittest.TestCase):
     """A run that obtained artwork must not log that artwork was unavailable.
 
@@ -35,7 +34,6 @@ class ArtworkWarningsHaveToBeTrue(unittest.TestCase):
         The primary image is deliberately not among the URLs that succeed, because that is the situation being
         covered - a missing library capsule with working asset URLs behind it.
         """
-        from urllib.error import HTTPError
         from services.artwork_service import ArtworkService
 
         cache = root / "cache"
@@ -56,13 +54,12 @@ class ArtworkWarningsHaveToBeTrue(unittest.TestCase):
 
         _Response.payload = self.PAYLOAD
 
-        def fake_urlopen(request, timeout=None):
-            url = getattr(request, "full_url", None) or str(request)
+        def fake_request(method, url, headers=None):
             if url in working:
                 return _Response()
-            raise HTTPError(url, 404, "Not Found", {}, None)
+            raise OSError(f"HTTP 404 for {url}")
 
-        with patch("services.artwork_service.urlopen", side_effect=fake_urlopen):
+        with patch("core.connection_pool._SHARED_POOL.request", side_effect=fake_request):
             result = ArtworkService(cache, AppLogger(log)).download_assets("888888", dict(self.ASSETS), preferred_url=preferred_url)
         return result, log.read_text(encoding="utf-8", errors="replace")
 
