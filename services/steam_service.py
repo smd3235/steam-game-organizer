@@ -225,11 +225,17 @@ class SteamService:
             time.sleep(min(remaining, 5.0))
             if ctx:
                 ctx.checkpoint()
-        # Use shared connection pool for keep-alive.
-        # http.client.HTTPSConnection can intermittently fail with FileNotFoundError
-        # on base_library.zip inside the PyInstaller frozen bundle. Retry on a fresh
-        # connection with backoff so transient socket errors self-heal instead of
-        # failing every Steam lookup.
+        # Try multiple HTTP backends in order. http.client via the shared pool is
+        # first (fastest, keeps connections alive), urllib.request second (different
+        # code path inside the frozen bundle), curl.exe last (bypasses Python's
+        # networking stack entirely). Steam lookups fail from the PyInstaller frozen
+        # bundle with FileNotFoundError on _internal\base_library.zip because
+        # http.client/urllib intermittently cannot resolve the bundled certifi CA
+        # store or socket internals through PyInstaller's virtual filesystem.
+        #
+        # Only transient connection errors are retried here. HTTPError, URLError,
+        # TimeoutError and CancellationError propagate to _lookup_store which handles
+        # them with proper per-game reasons (e.g. "Steam Store HTTP 404").
         last_error = None
         for attempt in range(3):
             try:
@@ -237,9 +243,6 @@ class SteamService:
                 data = response.read()
                 if ctx:
                     ctx.checkpoint()
-                # HTTP 429 Too Many Requests: Steam is rate-limiting us. Record when the
-                # limit expires (honoring Retry-After if present) and back off so the
-                # next request doesn't just get rejected again.
                 if response.status == 429:
                     retry_after = response.headers.get("Retry-After")
                     now = time.monotonic()
@@ -252,14 +255,53 @@ class SteamService:
                     self.logger.warning("STEAM", f"RATE_LIMITED url=[{url}] retry_after={retry_after} backoff={_backoff_delay:.1f}s")
                     raise RuntimeError(f"Steam rate-limited (HTTP 429), retry after {_rate_limited_until - time.monotonic():.0f}s")
                 return json.loads(data.decode("utf-8", errors="replace"))
-            except (http.client.HTTPException, OSError) as exc:
+            except (http.client.HTTPException, ConnectionError, FileNotFoundError) as exc:
                 last_error = exc
-                self.logger.debug("STEAM", f"REQUEST_RETRY url=[{url}] attempt={attempt + 1} error={type(exc).__name__}:{exc}")
+                self.logger.debug("STEAM", f"REQUEST_RETRY_POOL url=[{url}] attempt={attempt + 1} error={type(exc).__name__}:{exc}")
                 if attempt < 2:
                     if ctx:
                         ctx.checkpoint()
                     time.sleep(0.5 * (attempt + 1))
-        raise last_error or OSError(f"Steam request failed after retries for {url}")
+        # Fallback 1: urllib.request.urlopen — different code path inside the frozen
+        # bundle, may succeed when http.client cannot.
+        try:
+            from urllib.request import Request, urlopen
+            req = Request(url, headers={"User-Agent": self.user_agent, "Accept": "application/json"})
+            with urlopen(req, timeout=15) as response:
+                data = response.read()
+            if ctx:
+                ctx.checkpoint()
+            return json.loads(data.decode("utf-8", errors="replace"))
+        except (http.client.HTTPException, ConnectionError, FileNotFoundError) as exc:
+            last_error = exc
+            self.logger.debug("STEAM", f"REQUEST_RETRY_URLOPEN url=[{url}] error={type(exc).__name__}:{exc}")
+        except Exception:
+            # HTTPError, URLError, CancellationError, etc. — propagate to _lookup_store
+            raise
+        # Fallback 2: curl.exe via subprocess — bypasses Python's networking stack
+        # entirely, works when both http.client and urllib.request are broken.
+        try:
+            import shutil
+            curl = shutil.which("curl")
+            if curl:
+                result = subprocess.run(
+                    [curl, "-sS", "-L", "--max-time", "15", "-H", f"User-Agent: {self.user_agent}", "-H", "Accept: application/json", url],
+                    capture_output=True, text=True, timeout=20
+                )
+                if result.returncode == 0 and result.stdout:
+                    if ctx:
+                        ctx.checkpoint()
+                    return json.loads(result.stdout)
+                self.logger.debug("STEAM", f"REQUEST_RETRY_CURL url=[{url}] rc={result.returncode} stderr={result.stderr[:200]}")
+            else:
+                self.logger.debug("STEAM", f"REQUEST_CURL_NOT_FOUND url=[{url}]")
+        except (http.client.HTTPException, ConnectionError, FileNotFoundError) as exc:
+            last_error = exc
+            self.logger.debug("STEAM", f"REQUEST_RETRY_CURL_EXC url=[{url}] error={type(exc).__name__}:{exc}")
+        except Exception:
+            # HTTPError, URLError, CancellationError, etc. — propagate to _lookup_store
+            raise
+        raise last_error or OSError(f"Steam request failed after all fallbacks for {url}")
 
     def lookup(self, title: str, ctx=None, refresh: bool = False, archive_path: str | Path | None = None):
         global _rate_limited_until, _backoff_delay

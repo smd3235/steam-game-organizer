@@ -155,11 +155,13 @@ class _ConnectionPool:
             # the idle connection). Other failures — TLS, protocol, response
             # processing — are not retried: a non-idempotent method must not be
             # replayed after the server may already have received it.
+            ok = False
             for attempt in range(self._MAX_RETRY_ATTEMPTS):
                 try:
                     conn.request(method, path, body=body, headers=headers or {})
                     response = conn.getresponse()
                     data = response.read()
+                    ok = True
                     return PooledResponse(response.status, data, response.getheaders())
                 except self._RETRYABLE:
                     # Connection failed, don't return it to pool
@@ -175,9 +177,20 @@ class _ConnectionPool:
                     else:
                         raise
         finally:
-            # Only release if we didn't already close it
+            # Only release connections that were used successfully. Failed
+            # connections are closed and discarded so they don't circulate
+            # back into the pool and cause every subsequent request to fail.
             try:
-                self._release_connection(host, conn)
+                if ok:
+                    self._release_connection(host, conn)
+                else:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                    with self._lock:
+                        in_use = self._in_use.get(host, set())
+                        in_use.discard(conn)
             except Exception:
                 pass
 
