@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-29 — refactor(ui): final conversion pass before Done catches missed .rar→.7z conversions
+- `app/controller.py:organize()`: Added a post-organize conversion pass after catalog generation, so any `.zip/.rar` left in category folders (a failed extraction on move, e.g. unrar exit 9) gets a second go at `.7z` conversion before the run ends and the user goes to Done. Scan already checks already-sorted games via `convert_pending_archives`; this runs that same check at the end of organize too.
+
 ### 2026-12-29 — refactor(ui): Steam name lookup and artwork download move from review to scan
 - `app/controller.py`: Added `_verify_archives_sync()` which performs Steam lookup, category suggestion, and artwork download for newly discovered archives. Called from `scan()`'s work function right after discovery, so archives arrive at the review screen already carrying Steam names, artwork, and suggested categories instead of being looked up after the user reaches review.
 - `app/controller.py:verify_all()`: Now delegates to `_verify_archives_sync()` instead of inlining the verification loop, keeping both code paths identical.

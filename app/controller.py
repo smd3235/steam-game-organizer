@@ -735,6 +735,13 @@ class AppController:
 
     def organize(self, archives, destination, done, on_progress=None):
         def work(ctx):
+            def phase(stage, message, **extra):
+                if not on_progress:
+                    return
+                try:
+                    self.dispatch(lambda: on_progress({"stage": stage, "message": message, **extra}))
+                except Exception:
+                    pass
             moved = []
             journal = []
             owned_dirs = set()
@@ -954,6 +961,23 @@ class AppController:
                 self.services.catalog.generate(target_root, self.services.organizer.needs_catalog_launcher())
             except Exception as exc:
                 self.logger.warning("APPLICATION", f"CATALOG_GENERATE_FAILED error={type(exc).__name__}: {exc}")
+            # A final conversion pass on the organized library catches any .zip/.rar that
+            # the organize pass missed (a failed extraction on move leaves the archive as
+            # .rar in its category folder). Running it here means a second go at conversion
+            # before the run ends and the user goes to Done.
+            try:
+                phase("post_organize_convert", "Checking organized folders for leftover ZIP/RAR archives")
+                converted = self.services.library.convert_pending_archives(
+                    target_root,
+                    self.services.organizer,
+                    ctx,
+                )
+                phase("post_organize_convert_done", f"Post-organize conversion finished — {converted} archive(s) converted" if converted else "Post-organize conversion finished — every organized archive is already 7z")
+            except CancellationError:
+                raise
+            except Exception as exc:
+                self.logger.warning("APPLICATION", f"POST_ORGANIZE_CONVERT_FAILED error={type(exc).__name__}: {exc}")
+                phase("post_organize_convert_done", f"Post-organize conversion skipped: {type(exc).__name__}", failed=True)
             # The games that could not be filed are handed back too. The Done screen counts what a run achieved
             # from this list, and a game that was quietly dropped from it is a game the user is never told about.
             return moved + failed
