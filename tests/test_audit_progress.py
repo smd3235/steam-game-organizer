@@ -67,7 +67,8 @@ class TestAuditProgress(unittest.TestCase):
             self.assertIn("no Steam AppID", items[0]["message"])
 
     def test_a_download_outcome_is_relayed_but_a_start_is_not(self):
-        # Relaying every 'started' report would put a second line per folder saying nothing on a library this size.
+        # Relaying every 'started' report puts a second line per folder showing what is being downloaded right
+        # now, so the user sees live progress instead of a silent wait during artwork downloads.
         with TemporaryDirectory() as d:
             root = self._library(Path(d), ["Alpha - 2020-01-01"])
             library, artwork, organizer = self._services(root)
@@ -80,9 +81,9 @@ class TestAuditProgress(unittest.TestCase):
                 or ArtworkResult())
             library.audit(root, artwork, organizer, None, on_progress=seen.append)
             messages = [event["message"] for event in seen if event.get("stage") == "audit_item"]
+            self.assertTrue(any("start" in message for message in messages), messages)
             self.assertTrue(any("downloaded" in message for message in messages), messages)
             self.assertTrue(any("failed" in message for message in messages), messages)
-            self.assertFalse(any("start" in message for message in messages), messages)
 
     def test_a_broken_progress_sink_cannot_abort_the_pass(self):
         # The pass rewrites Steam links and artwork across the whole library; a display callback that throws must

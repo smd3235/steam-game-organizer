@@ -659,7 +659,7 @@ class LibraryService:
                 continue
 
             def asset_event(event, index=index, name=name):
-                if event.get("state") not in ("downloaded", "failed"):
+                if event.get("state") not in ("start", "downloaded", "failed", "cached"):
                     return
                 detail = event.get("detail") or event.get("asset") or ""
                 report(stage="audit_item", index=index, total=total, state=event.get("state"), game=name, message=f"{index} of {total}: {name} — {event.get('asset', 'artwork')} {event.get('state')}" + (f" ({detail})" if detail else ""))

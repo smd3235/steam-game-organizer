@@ -23,6 +23,15 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-29 — fix(ui): scan_view SteamGridDB API calls fail from frozen bundle
+- `ui/scan_view.py:_safe_urlopen()`: Switched from `urllib.request.urlopen` to `core.connection_pool._SHARED_POOL.request()` (http.client). `urllib.request.urlopen` fails from the PyInstaller frozen bundle with `FileNotFoundError: ...\_internal\base_library.zip` on every request. This was why SteamGridDB API key tests and Steam lookups silently failed and the app never reached review.
+
+### 2026-12-29 — perf(artwork): live progress during audit artwork downloads
+- `services/artwork_service.py:download()`: Added `on_progress` parameter; `fetch()` now reports each URL attempt ("start" with position/total/URL) so the user sees live text during cover downloads instead of a silent wait.
+- `services/artwork_service.py:download_assets()`: Passes `on_progress` through to `download()` and reports cover download failure when no artwork came back.
+- `services/library_service.py:asset_event()`: Now relays "start" state in addition to "downloaded"/"failed"/"cached", so the audit feed shows what artwork is being fetched right now.
+- `tests/test_audit_progress.py`: Updated `test_a_download_outcome_is_relayed_but_a_start_is_not` to expect "start" messages (the old behavior of suppressing them left the scan looking hung).
+
 ### 2026-12-29 — refactor(steam): tighten connection pool and retry handling
 - `core/connection_pool.py:_ConnectionPool`: Moved `_RETRYABLE` to a class-level constant (was defined inline inside `request()` on every call). Added `_MAX_RETRY_ATTEMPTS` class attribute (was hardcoded `range(2)`). Removed inline import of `RemoteDisconnected`.
 - `services/steam_service.py:lookup()`: Removed dead `except RuntimeError` from the retry loop — `_lookup_store()` now catches `RuntimeError` internally and returns `found=False`, which the existing retry loop already handles with backoff.

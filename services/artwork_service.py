@@ -202,7 +202,7 @@ class ArtworkService:
             self.logger.debug("ARTWORK", f"STEAMGRIDDB_FAILED appid={appid} error={type(exc).__name__}")
         return ""
 
-    def download(self, appid, ctx=None, preferred_url="", expected_name=""):
+    def download(self, appid, ctx=None, preferred_url="", expected_name="", on_progress=None):
         if not appid:
             return ArtworkResult("unavailable", None, "", "No Steam AppID")
         steam_path = self.cached_path(appid, steam=True)
@@ -228,10 +228,12 @@ class ArtworkService:
                 return ArtworkResult("cached", cached, source, "Cache hit")
         last = [None]
 
-        def fetch(url):
+        def fetch(url, position=0, total=0):
             if ctx:
                 ctx.checkpoint()
             try:
+                if on_progress:
+                    on_progress({"asset": "cover", "state": "start", "appid": appid, "detail": f"{position} of {total}  •  {url}"})
                 response = _safe_urlopen(url, headers={"User-Agent": USER_AGENT})
                 data = response.read()
                 if response.getcode() >= 400:
@@ -263,20 +265,21 @@ class ArtworkService:
 
         steam_urls = self._urls(appid, preferred_url) if preferred_url or not self.api_key else []
         attempted = set()
-        for url in list(dict.fromkeys(steam_urls)):
+        steam_url_list = list(dict.fromkeys(steam_urls))
+        for position, url in enumerate(steam_url_list, 1):
             attempted.add(url)
-            result = fetch(url)
+            result = fetch(url, position=position, total=len(steam_url_list))
             if result:
                 return result
         steamgriddb_url = self._steamgriddb_url(appid, expected_name, ctx)
         if steamgriddb_url:
-            result = fetch(steamgriddb_url)
+            result = fetch(steamgriddb_url, position=1, total=1)
             if result:
                 return result
-        for url in list(dict.fromkeys(self._urls(appid, preferred_url))):
+        for position, url in enumerate(list(dict.fromkeys(self._urls(appid, preferred_url))), 1):
             if url in attempted:
                 continue
-            result = fetch(url)
+            result = fetch(url, position=position, total=len(list(dict.fromkeys(self._urls(appid, preferred_url)))))
             if result:
                 return result
         # Not a warning: only the primary image is missing here. The primary and the asset URLs are different
@@ -299,7 +302,9 @@ class ArtworkService:
                 pass
 
         report("cover", "start", expected_name or "")
-        primary = self.download(appid, ctx, preferred_url, expected_name)
+        primary = self.download(appid, ctx, preferred_url, expected_name, on_progress=on_progress)
+        if not primary.path:
+            report("cover", "failed", primary.reason or "no artwork came back")
         assets = dict(primary.assets)
         if not appid:
             return primary

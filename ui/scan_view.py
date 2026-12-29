@@ -22,7 +22,7 @@ from pathlib import Path
 import os
 import shutil
 import threading
-from urllib.request import Request, urlopen
+from core.connection_pool import _SHARED_POOL
 from urllib.parse import urlparse
 
 from PySide6.QtCore import Qt, QTimer
@@ -38,14 +38,17 @@ from .theme import (
 )  # noqa: F401
 from .custom_theme import panel  # noqa: F401
 
-# 2026-11-20: Bandit B310 — validate URL scheme before urlopen to prevent
+# 2026-11-20: Bandit B310 — validate URL scheme before requesting to prevent
 # file:// or custom scheme attacks. The SteamGridDB URL is hardcoded https,
 # but bandit cannot statically confirm this.
-def _safe_urlopen(req, timeout=12):
-    parsed = urlparse(req.full_url)
+# 2026-12-29: Switched from urllib.request.urlopen to core.connection_pool._SHARED_POOL
+# (http.client) because urllib.request.urlopen fails from the PyInstaller frozen bundle
+# with "No such file or directory: ...\_internal\base_library.zip".
+def _safe_urlopen(url, headers=None, timeout=12):
+    parsed = urlparse(url)
     if parsed.scheme not in ("http", "https"):
         raise ValueError(f"Unsafe URL scheme: {parsed.scheme}")
-    return urlopen(req, timeout=timeout)  # nosec B310 — scheme validated above
+    return _SHARED_POOL.request("GET", url, headers=headers or {})  # nosec B310 — scheme validated above
 
 # Every phase a scan runs through, in order. Shown as a live timeline so the user can always see which step
 # is running, which already finished, and which were skipped (Preview Only).
@@ -346,10 +349,9 @@ class ScanView(QFrame):
                 if urlparse(api_url).scheme != "https":
                     ok = False
                 else:
-                    req = Request(api_url, headers={"Authorization": f"Bearer {key}"})
-                    with _safe_urlopen(req, timeout=12) as response:
-                        response.read()
-                        ok = 200 <= getattr(response, "status", 200) < 300
+                    response = _safe_urlopen(api_url, headers={"Authorization": f"Bearer {key}"}, timeout=12)
+                    response.read()
+                    ok = 200 <= getattr(response, "status", 200) < 300
             except Exception:
                 ok = False
 
