@@ -100,6 +100,7 @@ class BatchExtractWindow(QDialog):
         self._timer = None
         self._closed = False
         self.rows = {}  # id(item) -> QTableWidget row index
+        self.queue = queue.Queue()
 
         self.setWindowTitle("Batch Extract")
         self.setModal(True)
@@ -199,11 +200,11 @@ class BatchExtractWindow(QDialog):
     def _on_progress(self, stage, item, detail=""):
         """Progress callback from BatchExtractJob (runs on the worker thread). Re-post to the Qt thread."""
         if item is not None:
-            self.job.queue.put(("progress", item))
+            self.queue.put(("progress", item))
 
     def _tick(self):
         try:
-            msg = self.job.queue.get_nowait()
+            msg = self.queue.get_nowait()
         except queue.Empty:
             pass
         else:
