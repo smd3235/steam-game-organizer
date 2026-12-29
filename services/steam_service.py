@@ -303,17 +303,10 @@ class SteamService:
                     ctx.checkpoint()
                 time.sleep(min(_backoff_delay, _MAX_BACKOFF))
                 self.logger.info("STEAM", f"RETRY_LOOKUP title=[{title}] attempt={attempt} reason=[initial_no_match]")
-                try:
-                    steam_match = self._lookup_store(title, ctx)
-                except RuntimeError:
-                    # Rate-limited: _request_json already slept and raised. Back
-                    # off longer and try again.
-                    _backoff_delay = min(_backoff_delay * 2, _MAX_BACKOFF)
-                    continue
+                steam_match = self._lookup_store(title, ctx)
                 if steam_match.found:
                     _backoff_delay = 1.0  # reset backoff on success
                     break
-        if steam_match.found:
             self.cache[key] = steam_match
             self._mark_cache_dirty()
         self.logger.info("STEAM", f"LOOKUP title=[{title}] found={int(steam_match.found)} appid={steam_match.appid or '-'} steam=[{steam_match.name or '-'}] score={steam_match.score:.3f} confidence=[{steam_match.confidence or '-'}] source=[{steam_match.source}]")

@@ -58,6 +58,27 @@ class _ConnectionPool:
     (~50-100ms per request). Maintains separate pools per host.
     """
 
+    # Errors from http.client that indicate a stale pooled socket. Retried once
+    # on a fresh connection. Non-idempotent failures (TLS, protocol, response
+    # processing) are not retried.
+    _RETRYABLE = (
+        ConnectionAbortedError,
+        ConnectionResetError,
+        BrokenPipeError,
+        http.client.CannotSendRequest,
+        FileNotFoundError,
+    )
+    try:
+        from http.client import RemoteDisconnected
+
+        _RETRYABLE = _RETRYABLE + (RemoteDisconnected,)
+    except ImportError:
+        pass
+
+    # Max attempts per request (1 initial + N retries). Only _RETRYABLE errors
+    # trigger a retry; other errors fail immediately.
+    _MAX_RETRY_ATTEMPTS = 2
+
     def __init__(self, max_connections=4, timeout=15):
         self._pools = {}  # host -> list of available connections
         self._in_use = {}  # host -> set of in-use connections
@@ -134,27 +155,13 @@ class _ConnectionPool:
             # the idle connection). Other failures — TLS, protocol, response
             # processing — are not retried: a non-idempotent method must not be
             # replayed after the server may already have received it.
-            _RETRYABLE = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError, http.client.CannotSendRequest, FileNotFoundError)
-            # 2026-12-28: Added http.client.CannotSendRequest to _RETRYABLE. When the connection pool hands back a
-            # stale socket that already has a request in flight, http.client raises CannotSendRequest instead of a
-            # connection error. Retrying on a fresh connection lets transient pool corruption self-heal instead of
-            # surfacing as a failed Steam lookup and leaving games unmatched in review.
-            # 2026-12-29: Added FileNotFoundError to _RETRYABLE. On Windows, Winsock failures (ENOENT) can surface
-            # as FileNotFoundError from http.client when a pooled socket has gone stale. Retrying on a fresh
-            # connection lets these transient socket errors self-heal instead of failing Steam lookups and
-            # urllib artwork downloads.
-            try:
-                from http.client import RemoteDisconnected
-                _RETRYABLE = _RETRYABLE + (RemoteDisconnected,)
-            except ImportError:
-                pass
-            for attempt in range(2):
+            for attempt in range(self._MAX_RETRY_ATTEMPTS):
                 try:
                     conn.request(method, path, body=body, headers=headers or {})
                     response = conn.getresponse()
                     data = response.read()
                     return PooledResponse(response.status, data, response.getheaders())
-                except _RETRYABLE:
+                except self._RETRYABLE:
                     # Connection failed, don't return it to pool
                     try:
                         conn.close()

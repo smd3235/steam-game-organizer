@@ -23,6 +23,10 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-29 — refactor(steam): tighten connection pool and retry handling
+- `core/connection_pool.py:_ConnectionPool`: Moved `_RETRYABLE` to a class-level constant (was defined inline inside `request()` on every call). Added `_MAX_RETRY_ATTEMPTS` class attribute (was hardcoded `range(2)`). Removed inline import of `RemoteDisconnected`.
+- `services/steam_service.py:lookup()`: Removed dead `except RuntimeError` from the retry loop — `_lookup_store()` now catches `RuntimeError` internally and returns `found=False`, which the existing retry loop already handles with backoff.
+
 ### 2026-12-29 — fix(steam): intermittent Steam lookup failures on stale pooled connections
 - `core/connection_pool.py:_ConnectionPool.request()`: Added `FileNotFoundError` to `_RETRYABLE`. On Windows, Winsock failures (ENOENT) surface as `FileNotFoundError` from `http.client` when a pooled socket has gone stale. Retrying on a fresh connection lets these transient socket errors self-heal instead of failing Steam lookups and leaving games unmatched in review.
 - `services/steam_service.py:_lookup_store()`: `http.client.HTTPException` (including `CannotSendRequest` and `FileNotFoundError`) is now caught, so a transient pool error degrades to a per-game miss instead of crashing the verify operation.
