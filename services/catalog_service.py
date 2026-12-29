@@ -1566,7 +1566,12 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
   var setupLink=document.getElementById('setup-link');
   var setupFallback=document.getElementById('setup-fallback');
   if(setupLink && setupFallback){
-    setupLink.addEventListener('click',function(event){event.preventDefault();setupFallback.hidden=false;});
+    setupLink.addEventListener('click',function(event){
+      // Let the link navigate via the protocol handler so the setup wizard opens.
+      // The fallback stays visible as a hint for browsers that block custom
+      // protocol navigation - the reader can copy the command and run it by hand.
+      setupFallback.hidden=false;
+    });
   }
   var setupCopy=document.getElementById('setup-copy');
   var setupCmd=document.getElementById('setup-cmd');
@@ -1593,9 +1598,17 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
   if(refreshBtn){
     refreshBtn.addEventListener('click',function(){
       // Trigger the protocol handler so the app regenerates Game Library.html
-      // and catalog-rev.js in the background. Then fast-poll catalog-rev.js and
-      // reload the page the moment the timestamp changes.
-      window.location.href=refreshBtn.getAttribute('data-refresh');
+      // and catalog-rev.js in the background. Use an anchor click (attached to
+      // the DOM) instead of window.location.href - some browsers block or
+      // mishandle location.href navigation to custom protocol URLs. Then
+      // fast-poll catalog-rev.js and reload the page the moment the timestamp
+      // changes.
+      var a=document.createElement('a');
+      a.href=refreshBtn.getAttribute('data-refresh');
+      a.target='_blank';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
       show('Refreshing catalogue…', 2000);
       var attempts=0;
       var timer=setInterval(function(){
