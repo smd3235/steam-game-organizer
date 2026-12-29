@@ -599,7 +599,7 @@ class LibraryService:
                 found.append((category_dir.name, game_dir, game_folder_is_prunable(game_dir), files))
         return found
 
-    def audit(self, library_root, artwork_service, organizer_service, ctx=None, on_progress=None, preview_only=False, download_artwork=True):
+    def audit(self, library_root, artwork_service, organizer_service, ctx=None, on_progress=None, preview_only=False, download_artwork=True, new_only_folders=None):
         library_root = Path(library_root).expanduser().resolve()
         # Returns its counts instead of only logging them. The scan feed used to say "Library links and
         # artwork refreshed" with no idea how much work that actually covered.
@@ -686,7 +686,7 @@ class LibraryService:
             escaped_prefix = globmod.escape(prefix)
             expected_name = metadata.get("name") or prefix
             has_any = any(game_dir.glob(f"{escaped_prefix}_*"))
-            if not download_artwork:
+            if not download_artwork or (new_only_folders is not None and str(game_dir) not in new_only_folders):
                 checked += 1
                 outcome = self.AUDIT_UP_TO_DATE if has_any else self.AUDIT_SKIP_ARTWORK
                 if outcome == self.AUDIT_UP_TO_DATE:

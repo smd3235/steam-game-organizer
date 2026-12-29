@@ -20,7 +20,10 @@ from datetime import datetime
 from pathlib import Path
 
 from core.constants import ARCHIVE_EXTENSIONS, NO_WINDOW
+from services.discover_game_launchers import discover_game_launchers
 from services.installer_detect import NEEDS_INSTALL_DIRNAME, find_installer
+from core.safe_folder_name import safe_folder_name
+from utils.filename_utils import normalize_name
 
 # ExtractResult extracted to services\extract_result.py — see that module for its definition.
 from services.extract_result import ExtractResult
@@ -459,6 +462,10 @@ class ExtractService:
                 steam_match = EXTRACT_PROGRESS_RE.search(line)
                 if steam_match and self._on_progress:
                     self._on_progress(stage="extracting", percent=int(steam_match.group(1)), name=(steam_match.group(2) or "").strip())
+                elif self._on_progress and line.startswith("Extracting "):
+                    # 7z with -bsp1 lists file names, not percentages. Show each file
+                    # so the reader sees progress instead of a frozen bar.
+                    self._on_progress(stage="extracting", percent=0, name=line[len("Extracting "):].strip())
                 # cancel= was accepted and never called, so a Cancel button wired to it would have looked real
                 # and done nothing: 7z would run to the end of the archive, which for a batch is hours. Checked
                 # on every line of tool output rather than on a timer because a large archive can be silent for
@@ -574,7 +581,28 @@ class ExtractService:
                 _v = preserved_marker.get(_k)
                 if _v not in (None, ""):
                     info[_k] = _v
+            # Auto-detect the game's main exe when not an installer and no saved target exists.
+            # If exactly one plausible candidate is found, save it as launch_target so Play
+            # works immediately without making the user pick a launcher manually.
+            if not needs_install and not info.get("launch_target"):
+                try:
+                    _candidates = discover_game_launchers(content_dest)
+                    if len(_candidates) == 1:
+                        info["launch_target"] = str(_candidates[0])
+                        self.logger.info("EXTRACT", f"AUTO_LAUNCHER dest=[{content_dest}] exe=[{_candidates[0]}]")
+                except Exception:
+                    pass
             (content_dest / EXTRACT_MARKER).write_text(_json.dumps(info), encoding="utf-8")
         except OSError as exc:
             self.logger.warning("EXTRACT", f"MARKER_WRITE_FAILED dest=[{content_dest}] error={type(exc).__name__}")
+        # Rename the archive file to match the clean extracted folder name so both live
+        # under the same recognizable identity. Best-effort: a rename that fails must
+        # never turn a successful extraction into a failure.
+        try:
+            clean_leaf = safe_folder_name(normalize_name(archive.stem)) + archive.suffix
+            clean_archive = archive.with_name(clean_leaf)
+            if clean_archive != archive and not clean_archive.exists():
+                archive.rename(clean_archive)
+        except OSError as exc:
+            self.logger.warning("EXTRACT", f"ARCHIVE_RENAME_FAILED archive=[{archive}] error={type(exc).__name__}")
         return ExtractResult(archive, content_dest, True, message, extracted_bytes=extracted, file_count=len(files), code=code, needs_install=needs_install)

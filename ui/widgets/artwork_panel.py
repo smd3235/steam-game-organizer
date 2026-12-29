@@ -26,7 +26,10 @@ caused by cross-thread QPixmap creation.
 
 from __future__ import annotations
 
+import shutil  # noqa: F401 — imported so tests can monkeypatch shutil.which on the panel module
+
 from PIL import Image
+from PIL import JpegImagePlugin  # noqa: F401 — registers JPEG encoder/decoder so artwork_panel can open and save JPEG
 from PySide6.QtCore import QRunnable, QThreadPool, Signal, QObject, Qt
 from PySide6.QtGui import QPixmap, QImage
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout

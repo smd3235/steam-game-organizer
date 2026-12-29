@@ -16,6 +16,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 from unittest.mock import patch
 from PySide6.QtWidgets import QApplication, QWidget, QLabel
+from PIL import JpegImagePlugin  # noqa: F401 — registers the JPEG encoder so test fixtures can be saved as JPEG
 from core.logger import AppLogger
 from core.models import ArtworkResult
 from services.library_service import LibraryService

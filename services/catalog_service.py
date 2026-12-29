@@ -152,6 +152,9 @@ class CatalogService:
             write_status(library_root, empty_status(), self.logger)
         if write_launcher:
             self._write_chrome_launcher(library_root, path)
+        # Write a master extract-info.json summarizing every extracted game's state
+        # so the page and any external tool can read it without opening each per-game marker.
+        self._write_extract_info_index(library_root, categories)
         self.logger.info("CATALOG", f"GENERATED files=1 games={sum(len(v) for v in categories.values())}")
         return [path]
 
@@ -241,6 +244,70 @@ class CatalogService:
         to the catalog.
         """
         return (folder / ENTRY_POINT).is_file()
+
+    def _write_extract_info_index(self, library_root, categories):
+        """Write Game Library.extract-info.json: a master summary of every extracted game's state.
+
+        Per-game .sgo-extract-info markers live beside each extracted folder, but reading one marker
+        per game means N file reads for N games. This index is written once per catalog generation and
+        lets any tool (or the page itself) answer "is game X extracted?" and "where is its exe?" in
+        O(1) without touching per-game markers. It complements the markers (still the source of truth
+        for launch_target preservation across re-extract) rather than replacing them.
+        """
+        import json as _json
+
+        extract_info = {"games": {}, "summary": {"total": 0, "unpacked": 0, "needs_install": 0, "stale": 0, "setup_done": 0}}
+        try:
+            unpacked, needs_install, stale, unpacked_at, extracted_paths, launch_targets, setup_done, marker_dirs = self._unpacked_archives(categories, self.extract_folders)
+        except Exception as exc:
+            self.logger.warning("EXTRACT_INFO", f"UNPACKED_SCAN_FAILED error={type(exc).__name__}: {exc}")
+            unpacked, needs_install, stale, unpacked_at, extracted_paths, launch_targets, setup_done, marker_dirs = set(), set(), set(), {}, {}, {}, set(), {}
+
+        # Build a flat archive->game map from categories
+        archive_to_game = {}
+        for _cat_name, games in categories.items():
+            for g in games:
+                archive_to_game[g["archive"]] = g
+
+        for archive_name in sorted(archive_to_game.keys()):
+            game = archive_to_game[archive_name]
+            is_unpacked = archive_name in unpacked
+            is_needs = archive_name in needs_install
+            is_stale_flag = archive_name in stale
+            is_done = archive_name in setup_done
+            extracted_path = extracted_paths.get(archive_name, "")
+            launch_target = launch_targets.get(archive_name, "")
+            marker_dir = marker_dirs.get(archive_name, "")
+
+            extract_info["games"][archive_name] = {
+                "name": game.get("name", ""),
+                "category": game.get("category", ""),
+                "archive": str(Path(game.get("folder", "")) / archive_name) if archive_name else "",
+                "appid": game.get("appid", ""),
+                "unpacked": is_unpacked,
+                "needs_install": is_needs,
+                "stale": is_stale_flag,
+                "setup_done": is_done,
+                "extracted_path": str(extracted_path) if extracted_path else "",
+                "launch_target": str(launch_target) if launch_target else "",
+                "marker_dir": str(marker_dir) if marker_dir else "",
+                "extracted_at": unpacked_at.get(archive_name, ""),
+            }
+            extract_info["summary"]["total"] += 1
+            if is_unpacked:
+                extract_info["summary"]["unpacked"] += 1
+            if is_needs:
+                extract_info["summary"]["needs_install"] += 1
+            if is_stale_flag:
+                extract_info["summary"]["stale"] += 1
+            if is_done:
+                extract_info["summary"]["setup_done"] += 1
+
+        path = library_root / "Game Library.extract-info.json"
+        try:
+            self._atomic_write_text(path, _json.dumps(extract_info, indent=2))
+        except OSError as exc:
+            self.logger.warning("EXTRACT_INFO", f"WRITE_FAILED path=[{path}] error={type(exc).__name__}: {exc}")
 
     def _remove_previous(self, library_root):
         for pattern in self.LEGACY_CATALOGS:
@@ -470,11 +537,35 @@ class CatalogService:
             leaf = safe_folder_name(stem)
             found = None
             for dest in folders:
+                # Check conventional layouts first: dest itself, dest / leaf, dest / Needs Install / leaf
                 for candidate in (dest / leaf, dest / NEEDS_INSTALL_DIRNAME / leaf):
                     if already_extracted(candidate):
                         found = candidate
                         break
                 if found:
+                    break
+                # The extracted folder name can differ from the archive stem (Steam
+                # metadata date format vs archive filename date format), so scan
+                # dest's immediate children for any folder carrying a marker file.
+                try:
+                    for child in dest.iterdir():
+                        if not child.is_dir():
+                            continue
+                        marker = read_extract_marker(child) or {}
+                        try:
+                            arc_stat = Path(archive_path).stat() if archive_path else None
+                        except OSError:
+                            arc_stat = None
+                        if arc_stat and marker.get("archive_size") == arc_stat.st_size and marker.get("archive_mtime_ns") == arc_stat.st_mtime_ns:
+                            found = child
+                            break
+                except OSError:
+                    pass
+                if found:
+                    break
+                # Fall back to dest itself only when it carries a marker (not just any content).
+                if already_extracted(dest) and read_extract_marker(dest):
+                    found = dest
                     break
             if not found:
                 continue
@@ -497,6 +588,17 @@ class CatalogService:
                     target_path = Path(str(launch_target)).expanduser()
                     if target_path.is_file() and target_path.suffix.lower() == ".exe" and (not folders or any(path_within(target_path, f) for f in folders)):
                         launch_targets[name] = str(target_path.resolve())
+                except Exception:
+                    pass
+            # Auto-discover a launcher when none was saved: if exactly one plausible exe
+            # exists under the extracted root, save it so Play works without Pick launcher.
+            if name not in launch_targets and not marker.get("needs_install"):
+                try:
+                    from services.discover_game_launchers import discover_game_launchers
+                    _candidates = discover_game_launchers(found)
+                    if len(_candidates) == 1:
+                        launch_targets[name] = str(_candidates[0])
+                        self.logger.info("CATALOG", f"AUTO_LAUNCHER archive=[{name}] exe=[{_candidates[0]}]")
                 except Exception:
                     pass
             if archive_path and archive_has_changed_since_extraction(found, archive_path):
@@ -722,6 +824,10 @@ class CatalogService:
 <div class="shell">
   <aside class="rail">
       <div id="batch-status" class="batch-status" role="status" aria-live="polite" hidden></div>
+      <div id="batch-results" class="batch-results" hidden>
+        <h3 class="batch-results-title">Last run results</h3>
+        <ul id="batch-results-list"></ul>
+      </div>
      <nav class="toc" aria-label="Categories"><p class="rail-title">Categories</p><ul>{toc_items}</ul></nav>
     {f'<nav class="years" aria-label="Release years"><p class="rail-title">Years</p><div class="chip-row">{year_chips}</div></nav>' if year_chips else ""}
     {f'<nav class="days" aria-label="Recently added"><p class="rail-title">Added</p><div class="chip-row">{day_chips}</div></nav>' if day_chips else ""}
@@ -733,6 +839,15 @@ class CatalogService:
     <details class="rail-help">
       <summary>How this page works</summary>
       <ul>{help_items}</ul>
+    </details>
+    <details class="rail-help">
+      <summary>If Extract does nothing</summary>
+      <ul>
+        <li>Extract opens a <code>steamgameorganizer://extract?src=...</code> link, which the browser hands to this desktop app through a registered protocol handler.</li>
+        <li>On first launch the app tries to register that handler automatically. If registration failed, clicking Extract does nothing visible in the browser.</li>
+        <li>Fix: run <strong>Set up on this PC</strong> above, or open a terminal in this app folder and run:<br><code>python tools\\install_protocol_handler.py</code></li>
+        <li>To check what Windows currently has registered: <code>python tools\\install_protocol_handler.py --check</code></li>
+      </ul>
     </details>
   </aside>
    <main>
@@ -1000,19 +1115,27 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
         launch_target_attr = f' data-launch-target="{escape(launch_target)}"' if launch_target else ""
         marker_dir_attr = f' data-marker-dir="{escape(marker_dir)}"' if marker_dir else ""
         state_attrs = f"{extracted_attr}{extracted_path_attr}{needs_install_attr}{setup_done_attr}{launch_target_attr}{marker_dir_attr}"
+        # Validate the saved launch target actually exists on disk before offering Play.
+        # If the extracted folder was deleted after install, fall back to Pick launcher.
+        launch_target_valid = False
+        if launch_target:
+            try:
+                launch_target_valid = Path(launch_target).is_file()
+            except Exception:
+                launch_target_valid = False
         play_action = ""
         pick_launcher_action = ""
         mark_installed_action = ""
         if (extracted_rel or extracted_path) and marker_dir:
             pick_launcher_action = f'<a class="btn btn-folder btn-pick-launcher" href="#" data-pick-launcher="1"{folder_attr}{archive_attr}{state_attrs} title="Choose the main game .exe once for Play">Pick launcher</a>'
-        if (extracted_rel or extracted_path) and launch_target and not is_needs_install and not is_stale:
+        if (extracted_rel or extracted_path) and launch_target_valid and not is_needs_install and not is_stale:
             play_action = f'<a class="btn btn-play" href="#" data-play="1"{folder_attr}{archive_attr}{state_attrs} title="Play using the saved launcher, or choose it once">Play</a>'
         if is_needs_install and not is_setup_done and marker_dir and (extracted_rel or extracted_path):
             mark_installed_action = f'<a class="btn btn-folder btn-mark-installed" href="#" data-mark-installed="1"{folder_attr}{archive_attr}{state_attrs} title="Mark setup/installation as complete so Play becomes available">Mark installed</a>'
 
         # Primary action: Extract / Re-extract / Play (ready) / Open installer / Open extracted
         if extract_link and is_stale:
-            primary_button = f'<a class="btn btn-extract btn-reextract" href="{extract_link}" data-extract="{extract_link}"{folder_attr}{archive_attr}{state_attrs} title="A newer archive is available - extract to update">Re-extract</a>'
+            primary_button = f'<a class="btn btn-extract btn-update" href="{extract_link}" data-extract="{extract_link}"{folder_attr}{archive_attr}{state_attrs} title="A newer archive is available - update this game">Update</a>'
         elif play_action:
             primary_button = play_action
         elif is_needs_install and (extracted_rel or extracted_path):
@@ -1211,10 +1334,23 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
        if(run.total) summary.push(run.extracted+'/'+run.total);
        if(run.failed) summary.push(run.failed+' failed');
        if(run.cancelled) summary.push('cancelled');
-       railChip.textContent=run.ran_at+' - '+(summary.length?summary.join(' '):'ok');
-       railChip.className='batch-status'+(run.failed||run.cancelled?' batch-status-warn':'');
-       railChip.hidden=false;
-     })();
+        railChip.textContent=run.ran_at+' - '+(summary.length?summary.join(' '):'ok');
+        railChip.className='batch-status'+(run.failed||run.cancelled?' batch-status-warn':'');
+        railChip.hidden=false;
+        renderBatchResults(run);
+      })();
+  function renderBatchResults(run){
+    var list=document.getElementById('batch-results-list'), container=document.getElementById('batch-results');
+    if(!list||!container||!run.items||!run.items.length){return;}
+    container.hidden=false;
+    list.innerHTML='';
+    run.items.forEach(function(item){
+      var li=document.createElement('li');
+      li.textContent=(item.name||'')+': '+(item.state||'')+(item.detail?' — '+item.detail:'');
+      li.className='batch-result-'+(item.state||'').toLowerCase();
+      list.appendChild(li);
+    });
+  }
   function escapeHtml(value){
     return String(value||'').replace(/[&<>"]/g,function(ch){
       return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch];
@@ -1694,15 +1830,16 @@ search.addEventListener('input',apply);
                                (run.destination?' - into '+run.destination:'');
              banner.hidden=false;
            }
-           if(railChip){
-             var summary=[];
-             if(run.total) summary.push(run.extracted+'/'+run.total);
-             if(run.failed) summary.push(run.failed+' failed');
-             if(run.cancelled) summary.push('cancelled');
-             railChip.textContent=run.ran_at+' - '+(summary.length?summary.join(' '):'ok');
-             railChip.className='batch-status'+(run.failed||run.cancelled?' batch-status-warn':'');
-             railChip.hidden=false;
-           }
+            if(railChip){
+              var summary=[];
+              if(run.total) summary.push(run.extracted+'/'+run.total);
+              if(run.failed) summary.push(run.failed+' failed');
+              if(run.cancelled) summary.push('cancelled');
+              railChip.textContent=run.ran_at+' - '+(summary.length?summary.join(' '):'ok');
+              railChip.className='batch-status'+(run.failed||run.cancelled?' batch-status-warn':'');
+              railChip.hidden=false;
+              renderBatchResults(run);
+            }
            // If run is complete (has elapsed and not cancelled), stop polling
            if(run.elapsed && !run.cancelled){
              stopStatusPoll();

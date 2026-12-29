@@ -58,7 +58,7 @@ class TheEntryPointOpensTheWizard(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(len(opened), 1)
         args, kwargs = opened[0]
-        self.assertEqual(args, (self.config, self.logger))
+        self.assertEqual(args, (None, self.config, self.logger))
         self.assertEqual(kwargs["prefill"].library, "F:/FunZone")
         self.assertEqual(kwargs["prefill"].extract, "F:/Out")
 
@@ -98,35 +98,36 @@ class TheEntryPointOpensTheWizard(unittest.TestCase):
         fake_window = FakeWindow()
         job = unittest.mock.MagicMock()
         # A failed extract: succeeded is 0 (falsy), so exit code must be 1.
-        job.succeeded = 0
+        job.ok = False
+        job.message = "failed"
         job.plan = unittest.mock.MagicMock(items=[], category="game",
                                            destination=str(self.sandbox / "Extracted" / "game"),
                                            already_done=0)
+        job.needs_install = False
 
         def make_window(*args, **kwargs):
-            # run_batch_window installs on_finished before it starts the job, so the
+            # show_extract_with_progress installs on_done before it starts the job, so the
             # callback the handler passes must land on the window the test drives.
-            on_finished = kwargs.get("on_finished")
+            on_done = kwargs.get("on_done")
 
-            def wrapped(job):
-                if on_finished:
-                    on_finished(job)
+            def wrapped(result):
+                if on_done:
+                    on_done(result)
                 fake_window._released.set()
 
-            fake_window.on_finished = wrapped
+            fake_window.on_done = wrapped
             return fake_window
 
         def complete():
             time.sleep(0.2)
-            fake_window.on_finished(job)
+            fake_window.on_done(job)
 
         result = {}
 
         def run():
             result["code"] = _handle_uri(uri, self.config, self.logger)
 
-        with unittest.mock.patch("ui.batch_extract_window.run_batch_window", side_effect=make_window), \
-             unittest.mock.patch("core.handle_uri.build_name_map", return_value={}), \
+        with unittest.mock.patch("ui.extract_result_window.show_extract_with_progress", side_effect=make_window), \
              unittest.mock.patch("services.extract_service.ExtractService.find_tool",
                                  return_value=("C:/fake/7z.exe", None)), \
              unittest.mock.patch("subprocess.run") as mock_run, \

@@ -13,10 +13,10 @@ from core.safe_folder_name import safe_folder_name
 from core.within import _within
 from core.setup_hint import _setup_hint
 from core.configured_bases import _configured_bases
+from core.destination_parent import _destination_parent
 from core.uri_actions import ExtractRequest
 from core.uri_actions import SCHEME
 from core.uri_actions import UriRefused
-from core.destination_parent import _destination_parent
 
 
 def parse_uri(uri: str, library_root: Path, extract_base):
@@ -53,9 +53,11 @@ def parse_uri(uri: str, library_root: Path, extract_base):
     if archive.suffix.lower() not in ARCHIVE_EXTENSIONS:
         raise UriRefused(f"Not an archive this can unpack: {archive.name}")
 
-    # Each game gets its own folder under the chosen parent, so extracting a second game does not mix it
-    # with the first and a typo cannot scatter files next to unrelated ones.
-    leaf = safe_folder_name(archive.stem)
+    # The destination folder is named after the archive's parent game folder, so the
+    # extracted folder matches the archive's on-disk name exactly
+    # (e.g. Adventure\Denizen - 2026-10-09\Denizen - 2026-10-09.7z → Extracted\Denizen - 2026-10-09).
+    # Falls back to the archive stem when the archive sits directly on the library root.
+    leaf = safe_folder_name(archive.parent.name) if archive.parent != library_root else safe_folder_name(archive.stem)
     raw_destination = (parse_qs(parts.query).get("dest") or [""])[0]
     parent = _destination_parent(raw_destination, bases, library_root)
     return ExtractRequest(archive=archive, destination=parent / leaf)

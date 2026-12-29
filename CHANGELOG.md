@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-29 — refactor(ui): Steam name lookup and artwork download move from review to scan
+- `app/controller.py`: Added `_verify_archives_sync()` which performs Steam lookup, category suggestion, and artwork download for newly discovered archives. Called from `scan()`'s work function right after discovery, so archives arrive at the review screen already carrying Steam names, artwork, and suggested categories instead of being looked up after the user reaches review.
+- `app/controller.py:verify_all()`: Now delegates to `_verify_archives_sync()` instead of inlining the verification loop, keeping both code paths identical.
+- `ui/review_view.py:load()`: No longer calls `controller.verify_all()` automatically; verification already happened during scan. Archives are rendered with their Steam matches and artwork already populated.
+- `tests/test_archive_shipped_app_i_d.py`: Updated source inspection from `verify_all` to `_verify_archives_sync` for the `archive_path=a.path` check.
+
 ### 2026-12-29 — fix(steam): Steam lookups fail from frozen bundle on HTTPS connection errors
 - `services/steam_service.py:_request_json()`: Added fallback HTTP backends so Steam lookups survive the PyInstaller frozen bundle where `http.client.HTTPSConnection` fails with `FileNotFoundError: ...\_internal\base_library.zip` on every request. Backends in order: shared connection pool (`http.client`, 3 attempts with backoff), `urllib.request.urlopen` (different code path), then `curl.exe` subprocess (bypasses Python's networking stack entirely). Only transient connection errors (`http.client.HTTPException`, `ConnectionError`, `FileNotFoundError`) are retried — `HTTPError`, `URLError`, `TimeoutError` and `CancellationError` propagate to `_lookup_store` for proper per-game handling ("Steam Store HTTP 404", "Steam Store lookup failed: URLError", etc.).
 - `core/connection_pool.py:_ConnectionPool.request()`: Failed connections are no longer returned to the pool. Only successful responses get recycled back; failed connections are closed and discarded so they don't circulate and cause every subsequent request to fail.

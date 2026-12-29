@@ -5,8 +5,9 @@
     inline.
 """
 
+import threading
+
 from core.constants import APP_NAME
-from core.constants import NO_WINDOW
 from core.handle_batch_uri import _handle_batch_uri
 from core.handle_multi_uri import _handle_multi_uri
 from core.handle_open_folder_uri import _handle_open_folder_uri
@@ -15,7 +16,6 @@ from steam_game_organizer import _handle_mark_installed_uri
 from steam_game_organizer import _handle_open_extracted_uri
 from steam_game_organizer import _handle_play_uri
 from steam_game_organizer import _open_setup
-from steam_game_organizer import build_name_map
 
 
 def _handle_uri(uri, config, logger):
@@ -25,7 +25,6 @@ def _handle_uri(uri, config, logger):
     extract shows the progress window. A refusal shows nothing on screen - the message is printed
     to stdout for the brief console the browser opens - because there is nothing to do.
     """
-    import subprocess
     from core.uri_actions import UriRefused
     from core.parse_uri import parse_uri
     from core.parse_setup_uri import parse_setup_uri
@@ -47,6 +46,8 @@ def _handle_uri(uri, config, logger):
             return _handle_mark_installed_uri(uri, config, logger)
         if action == "extract-all":
             return _handle_batch_uri(uri, config, logger)
+        if action == "extract-remaining":
+            return _handle_batch_uri(uri, config, logger)
         if action == "extract-multi":
             return _handle_multi_uri(uri, config, logger)
         if action == "setup":
@@ -57,33 +58,43 @@ def _handle_uri(uri, config, logger):
             result = _open_setup(None, config, logger, prefill=parse_setup_uri(uri))
             # Regenerate the catalog so the page's folder boxes reflect the
             # new config values instead of showing stale ones from before setup.
+            # Runs on a background thread so the UI never freezes while the
+            # library is re-walked and the HTML page is generated.
             if result is None:
-                try:
-                    from services.catalog_service import CatalogService
+                def _regen_setup():
+                    try:
+                        from services.catalog_service import CatalogService
 
-                    svc = CatalogService(logger, extract_folders=config.extract_folders)
-                    svc.generate(config.library_root)
-                except Exception as exc:
-                    logger.warning("SETUP", f"CATALOG_REGEN_FAILED error={type(exc).__name__}: {exc}")
+                        svc = CatalogService(logger, extract_folders=config.extract_folders)
+                        svc.generate(config.library_root)
+                    except Exception as exc:
+                        logger.warning("SETUP", f"CATALOG_REGEN_FAILED error={type(exc).__name__}: {exc}")
+
+                threading.Thread(target=_regen_setup, daemon=True).start()
             return result
         if action == "refresh-catalog":
             # The page is static and cannot re-scan disk itself, so regeneration
             # has to happen in the app. Re-walk the library, re-check what is
             # unpacked against the extract folder, and re-write the page.
+            # Runs on a background thread so the UI never freezes while the
+            # library is re-walked and the HTML page is generated. The HTML
+            # file is opened on the main thread once generation finishes.
             from services.catalog_service import CatalogService
 
-            try:
-                svc = CatalogService(logger, extract_folders=config.extract_folders)
-                svc.generate(config.library_root)
-                html = config.library_root / CatalogService.CATALOG_NAME
-                if html.is_file():
-                    import os
+            def _refresh_and_open():
+                try:
+                    svc = CatalogService(logger, extract_folders=config.extract_folders)
+                    svc.generate(config.library_root)
+                    html = config.library_root / CatalogService.CATALOG_NAME
+                    if html.is_file():
+                        import os
 
-                    os.startfile(str(html))
-            except Exception as exc:
-                logger.warning("REFRESH", f"CATALOG_REFRESH_FAILED error={type(exc).__name__}: {exc}")
-                print(f"{APP_NAME}: {exc}")
-                return 1
+                        os.startfile(str(html))
+                except Exception as exc:
+                    logger.warning("REFRESH", f"CATALOG_REFRESH_FAILED error={type(exc).__name__}: {exc}")
+                    print(f"{APP_NAME}: {exc}")
+
+            threading.Thread(target=_refresh_and_open, daemon=True).start()
             return 0
         request = parse_uri(uri, config.library_root, config.extract_folders)
     except UriRefused as refused:
@@ -101,63 +112,65 @@ def _handle_uri(uri, config, logger):
     QApplication.instance() or QApplication([])
     outcome = {"code": 0}
 
-    # Pre-validate the archive is readable by 7z before opening any UI. If 7z cannot
-    # open it (corrupt download, locked by another process, antivirus holding it,
-    # wrong archive format) the window would just flash and close - show a clear
-    # dialog instead so the reader knows exactly what is wrong.
-    tool, _tool_reason = ExtractService.find_tool()
-    if tool:
-        probe = subprocess.run([tool, "l", str(request.archive)], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
-        if probe.returncode != 0:
-            detail = (probe.stdout + probe.stderr).strip()[-300:]
-            QMessageBox.critical(
-                None,
-                "Cannot open archive",
-                f"7-Zip could not read {request.archive.name}.\n\nThe archive may be corrupt, "
-                f"still being copied, open in another program, or locked by antivirus on this "
-                f"PC.\n\n7-Zip said: {detail or '(no detail)'}")
-            return 1
-    else:
+    # Fast check: does 7z exist at all? The slow probe (7z l) moved into the
+    # background thread inside the dialog so the UI opens instantly instead of
+    # blocking on the GUI thread. build_name_map was removed entirely from the
+    # single-extract path - the raw destination from the catalog page is used
+    # directly (Steam-name cleanup was cosmetic only).
+    tool, tool_reason = ExtractService.find_tool()
+    logger.info("EXTRACT", f"TOOL_FOUND={bool(tool)} reason=[{tool_reason}]")
+    if not tool:
+        logger.warning("EXTRACT", "NO_EXTRACT_TOOL")
         QMessageBox.critical(
             None,
             "No extraction tool",
             "The bundled 7z.exe is missing beside the app, so nothing can be unpacked.\n\nThe app's runtime folder should contain 7z.exe. This copy may be incomplete.")
         return 1
 
-    # Build the destination synchronously so extraction can start immediately. The name map gives
-    # the clean Steam-name destination; falling back to the archive stem is fine on its own.
-    name_map = build_name_map(logger, config.library_root)
-
-    entry = name_map.get(request.archive)
+    # Open the single-extract progress dialog instantly with the raw destination
+    # from the catalog page. Steam-name destination cleanup happens in the
+    # background thread inside the dialog so it never blocks the UI.
     dest = request.destination
-    if entry:
-        steam_name, release_date = entry
-        clean = f"{steam_name or request.archive.stem}"
-        if release_date:
-            clean = f"{clean} - {release_date.replace(',', '')}"
-        from services.batch_extract_service import safe_folder_name
-
-        dest = dest.parent / safe_folder_name(clean)
 
     outcome = {"code": 0}
 
     def on_done(result):
-        outcome["code"] = 0 if result.ok else 1
-        from services.catalog_status import status_from_run, write_status
+        try:
+            outcome["code"] = 0 if result.ok else 1
+            logger.info("EXTRACT", f"DONE archive=[{request.archive.name}] ok={result.ok} dest=[{dest}]")
+            from services.catalog_status import status_from_run, write_status
 
-        # Build a minimal plan-shaped record for the catalog status file.
-        class _Job:
-            succeeded = result.ok
-            plan = BatchPlan(destination=dest, category=request.archive.stem,
-                             items=[BatchItem(archive=request.archive, destination=dest,
-                                              name=request.archive.stem, size=0)], total_bytes=0)
-        write_status(config.library_root, status_from_run(_Job().plan, _Job()), logger)
+            class _Job:
+                succeeded = result.ok
+                plan = BatchPlan(destination=dest, category=request.archive.stem,
+                                 items=[BatchItem(archive=request.archive, destination=dest,
+                                                  name=request.archive.stem, size=0)], total_bytes=0)
+            write_status(config.library_root, status_from_run(_Job().plan, _Job()), logger)
+        except Exception as exc:
+            logger.warning("EXTRACT", f"ON_DONE_FAILED archive=[{request.archive.name}] error={type(exc).__name__}: {exc}")
+
+        # After a successful extraction, regenerate the catalog so the HTML page
+        # picks up the new .sgo-extract-info marker and shows "Play" instead of
+        # "Extract" on the just-unpacked card. Runs on a background thread so it
+        # never blocks while the result dialog is still on screen.
+        if result.ok:
+            def _regen_after_extract():
+                try:
+                    from services.catalog_service import CatalogService
+                    svc = CatalogService(logger, extract_folders=config.extract_folders)
+                    svc.generate(config.library_root)
+                    logger.info("EXTRACT", f"CATALOG_REGEN_OK archive=[{request.archive.name}]")
+                except Exception as exc:
+                    logger.warning("EXTRACT", f"CATALOG_REGEN_FAILED archive=[{request.archive.name}] error={type(exc).__name__}: {exc}")
+
+            threading.Thread(target=_regen_after_extract, daemon=True).start()
         # Do NOT call app.quit() here - it would kill the event loop before
         # _finish() in extract_result_window.py can show the result dialog.
         # Let the dialog close naturally via self.accept() after the result
         # view is shown, then window.exec() returns and we return the code.
 
     # Open the single-extract progress dialog instantly, then the result dialog.
+    logger.info("EXTRACT", f"OPENING_DIALOG archive=[{request.archive.name}] dest=[{dest}]")
     window = show_extract_with_progress(
         None, request.archive, dest, logger,
         password=str(config.settings.get("zip_password", "") or ""),

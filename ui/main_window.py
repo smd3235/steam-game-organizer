@@ -17,6 +17,7 @@ root.protocol replaced with closeEvent. tk.TclError replaced with RuntimeError.
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from PySide6.QtWidgets import (
     QMainWindow, QFrame, QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QGridLayout,
     QApplication,
@@ -279,7 +280,14 @@ class MainWindow(QMainWindow):
             return
 
         def progress(event):
-            message = event.get("message", "")
+            # Discovery calls with seven positional values packed into a tuple
+            # (candidates, index, total, total_size, supported, skipped, path).
+            # phase() calls pass a dict. Accept both.
+            if isinstance(event, tuple):
+                _c, _i, _t, _ts, _sup, _sk, path = event[:7]
+                message = str(Path(path).name) if path else ""
+            else:
+                message = event.get("message", "")
             view.stage_label.setText(message)
             view.current.setText(message)
             view._feed(message)
@@ -323,7 +331,15 @@ class MainWindow(QMainWindow):
             view._feed(message)
 
         def verify_progress(event):
-            message = event.get("message", "")
+            # Called from the controller with (index, total, archive, steam_match, artwork)
+            # or (index, total, archive, steam_match, None, asset_event). Accept tuples.
+            if isinstance(event, tuple):
+                _i, _t, archive, steam_match, _art = event[:5]
+                name = getattr(archive, "display_name", None) or str(archive.path.name)
+                steam = getattr(archive, "steam", None)
+                message = f"{name} → {steam.name} (AppID {steam.appid})" if steam and steam.found else f"{name} → no Steam match"
+            else:
+                message = event.get("message", "")
             view.stage_label.setText(message)
             view.current.setText(message)
             view._feed(message)

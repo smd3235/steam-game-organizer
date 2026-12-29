@@ -15,6 +15,29 @@ _root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) e
 sys.path.insert(0, str(_root))
 sys.path.insert(0, str(_root / "runtime" / "Lib" / "site-packages"))
 
+# When frozen, Qt looks for its platform plugins (qwindows.dll) relative to the exe,
+# but PyInstaller bundles them deep inside runtime/Lib/site-packages/PySide6/Qt/plugins/.
+# Point QT_QPA_PLATFORM_PLUGIN_PATH there before QApplication is created, otherwise
+# QApplication fails with "This application failed to start because no Qt platform
+# plugin could be initialized" and the UI never opens.
+if getattr(sys, "frozen", False):
+    import os as _os
+    _qt_plugins = _root / "runtime" / "Lib" / "site-packages" / "PySide6" / "plugins"
+    if not _qt_plugins.is_dir():
+        _qt_plugins = _root / "_internal" / "Lib" / "site-packages" / "PySide6" / "plugins"
+    if _qt_plugins.is_dir():
+        _os.environ.setdefault("QT_QPA_PLATFORM_PLUGIN_PATH", str(_qt_plugins))
+
+    # Point Python's SSL at the bundled certifi CA bundle so http.client.HTTPSConnection
+    # (used by Steam lookups and urllib.request.urlopen) can verify certificates inside
+    # the frozen bundle where the system certificate store may not be accessible.
+    _certifi = _root / "runtime" / "Lib" / "site-packages" / "certifi" / "cacert.pem"
+    if _certifi.is_file():
+        _os.environ.setdefault("SSL_CERT_FILE", str(_certifi))
+    _certifi_dir = _root / "runtime" / "Lib" / "site-packages" / "certifi"
+    if _certifi_dir.is_dir():
+        _os.environ.setdefault("SSL_CERT_DIR", str(_certifi_dir))
+
 # PyInstaller marks services/catalog_service.py as an "invalid module" and cannot freeze it, so the
 # frozen build pre-loads it - and services/extract_service.py - from the bundle's own filesystem.
 #
@@ -105,18 +128,28 @@ def _handle_open_extracted_uri(uri, config, logger):
     return 0
 
 def _regenerate_catalog_and_open(config, logger):
-    """Regenerate catalog after a state-changing action and open it (best-effort)."""
-    try:
-        from services.catalog_service import CatalogService
+    """Regenerate catalog after a state-changing action and open it (best-effort).
 
-        CatalogService(logger, extract_folders=config.extract_folders).generate(config.library_root)
-        html = config.library_root / CatalogService.CATALOG_NAME
-        if html.is_file():
-            import os
+    Catalog generation walks the whole library and queries Steam's API for every
+    archive, so it runs on a background thread to keep the UI responsive. The HTML
+    file is opened once generation finishes.
+    """
+    import threading
 
-            os.startfile(str(html))
-    except Exception as exc:
-        logger.warning("CATALOG", f"CATALOG_REGEN_FAILED error={type(exc).__name__}: {exc}")
+    def _regen_and_open():
+        try:
+            from services.catalog_service import CatalogService
+
+            CatalogService(logger, extract_folders=config.extract_folders).generate(config.library_root)
+            html = config.library_root / CatalogService.CATALOG_NAME
+            if html.is_file():
+                import os
+
+                os.startfile(str(html))
+        except Exception as exc:
+            logger.warning("CATALOG", f"CATALOG_REGEN_FAILED error={type(exc).__name__}: {exc}")
+
+    threading.Thread(target=_regen_and_open, daemon=True).start()
 
 def _handle_play_uri(uri, config, logger):
     from core.uri_actions import UriRefused

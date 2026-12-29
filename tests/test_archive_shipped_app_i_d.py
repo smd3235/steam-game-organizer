@@ -159,8 +159,8 @@ class TestArchiveShippedAppID(unittest.TestCase):
         import inspect
         from app.controller import AppController
 
-        source = inspect.getsource(AppController.verify_all)
-        self.assertIn("archive_path=a.path", source, "verify_all no longer passes the archive, so the shipped AppID is unreachable")
+        source = inspect.getsource(AppController._verify_archives_sync)
+        self.assertIn("archive_path=a.path", source, "_verify_archives_sync no longer passes the archive, so the shipped AppID is unreachable")
 
     def test_appmanifest_appid_is_read_from_filename_without_extraction(self):
         """An appmanifest_*.acf names its AppID in its filename; the listing already carries the answer.

@@ -18,7 +18,7 @@ APP_NAME = "Steam Game Organizer"
 # the app is otherwise a change to this line alone.
 ENTRY_POINT = "steam_game_organizer.py"
 USER_AGENT = APP_NAME
-ARCHIVE_EXTENSIONS = {".zip", ".rar", ".7z"}
+ARCHIVE_EXTENSIONS = {".zip", ".rar", ".7z", ".iso"}
 # On Windows, pass this to subprocess.run/Popen so that console applications
 # (7z.exe etc.) don't flash a CMD window when the app itself runs windowed.
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

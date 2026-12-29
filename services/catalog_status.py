@@ -161,16 +161,116 @@ LAUNCHER_IGNORE_TOKENS = (
     "jcontrol",
     "jconsole",
     "jvisualvm",
+    # Launcher/store clients and platform helpers
+    "steam",
+    "steamapi",
+    "steamclient",
+    "steamservice",
+    "galaxy",
+    "galaxyclient",
+    "galaxywebhelper",
+    "epic",
+    "epiclauncher",
+    "unreal",
+    "ue4editor",
+    "ue5editor",
+    "origin",
+    "ea",
+    "battle",
+    "battlenet",
+    "agent",
+    "blizzard",
+    "uplay",
+    "upc",
+    "ubi",
+    "rockstar",
+    "rgl",
+    "rockstarlauncher",
+    "bethesda",
+    "bethesdanetlauncher",
+    "riot",
+    "riotclient",
+    "vanguard",
+    "riotvanguard",
+    # DirectX / graphics / audio redistributables
+    "directx",
+    "dxwebsetup",
+    "d3dcompiler",
+    "d3dx",
+    "d3d11",
+    "d3d12",
+    "dxgi",
+    "physx",
+    "physxloader",
+    "openal",
+    "oalinst",
+    "xact",
+    "xinput",
+    # .NET / Java / scripting runtimes
+    "dotnetfx",
+    "netfx",
+    "mscoree",
+    "clr",
+    "python",
+    "pythonw",
+    "pythonw.exe",
+    "node",
+    "electron",
+    "chromium",
+    "chrome",
+    "edge",
+    "cef",
+    "cefsharp",
+    # Installer/MSI helpers
+    "msiexec",
+    "msiexec.exe",
+    "msiexecui",
+    "msiexecui.exe",
+    "setupstub",
+    "bootstrapper",
+    "setupstub",
 )
-LAUNCHER_PREFER_TOKENS = ("game", "start", "play", "launch", "bin", "win64", "x64")
+
+LAUNCHER_PREFER_TOKENS = (
+    "game",
+    "start",
+    "play",
+    "launch",
+    "bin",
+    "win64",
+    "x64",
+    "x86",
+    "release",
+    "shipping",
+    "client",
+    "app",
+    "main",
+    "window",
+    "dx11",
+    "dx12",
+    "vulkan",
+    "opengl",
+)
 LAUNCHER_MAX_DEPTH = 3
 LAUNCHER_MAX_CANDIDATES = 250
 
 def get_launch_target(marker_dir, extract_folders=()):
-    """Return the validated persisted launch target exe for a marker directory, else None."""
+    """Return the validated persisted launch target exe for a marker directory, else None.
+
+    Falls back to auto-discovery when no launch_target was saved (markers created before
+    auto-detection, or manual extractions without a launcher choice). Returns None when
+    there are multiple plausible candidates so the user can pick via Pick launcher.
+    """
     data = read_extract_marker(marker_dir) or {}
     target = data.get("launch_target")
     if not target:
+        try:
+            from services.discover_game_launchers import discover_game_launchers
+            _candidates = discover_game_launchers(marker_dir)
+            if len(_candidates) == 1:
+                return _resolve_exe_under_extract_root(str(_candidates[0]), extract_folders)
+        except Exception:
+            pass
         return None
     return _resolve_exe_under_extract_root(target, extract_folders)
 
@@ -222,7 +322,7 @@ def empty_status() -> dict:
     Every key is present even when it has no value. The page reads the keys without checking they exist, and a
     missing key would be a silent `undefined` in the middle of a banner rather than a visible absence.
     """
-    return {"ran_at": "", "category": "", "destination": "", "total": 0, "extracted": 0, "skipped": 0, "failed": 0, "cancelled": 0, "already_done": 0, "needs_install": 0, "elapsed": ""}
+    return {"ran_at": "", "category": "", "destination": "", "total": 0, "extracted": 0, "skipped": 0, "failed": 0, "cancelled": 0, "already_done": 0, "needs_install": 0, "elapsed": "", "items": []}
 
 def elapsed_text(seconds) -> str:
     """A duration as '2h 14m', '14m' or '40s'.
@@ -249,7 +349,10 @@ def status_from_run(plan, job) -> dict:
     """
     started, finished = getattr(job, "started_at", 0.0), getattr(job, "finished_at", 0.0)
     ran = finished - started if started and finished else 0.0
-    return {"ran_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "category": str(plan.category), "destination": str(plan.destination), "total": len(plan.items), "extracted": job.succeeded, "skipped": job.skipped, "failed": job.failed, "cancelled": job.cancelled, "already_done": plan.already_done, "needs_install": getattr(job, "needs_install", 0), "elapsed": elapsed_text(ran)}
+    items = []
+    for item in getattr(plan, "items", []):
+        items.append({"name": getattr(item, "name", ""), "state": getattr(item, "state", ""), "detail": getattr(item, "detail", "")})
+    return {"ran_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "category": str(plan.category), "destination": str(plan.destination), "total": len(plan.items), "extracted": job.succeeded, "skipped": getattr(job, "skipped", 0), "failed": getattr(job, "failed", 0), "cancelled": getattr(job, "cancelled", 0), "already_done": plan.already_done, "needs_install": getattr(job, "needs_install", 0), "elapsed": elapsed_text(ran), "items": items}
 
 def status_javascript(status: dict) -> str:
     """The file's whole contents.

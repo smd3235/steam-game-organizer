@@ -16,6 +16,73 @@ from services.setup_service import SetupService
 from steam_game_organizer import _extract_to_disk
 from steam_game_organizer import _needs_setup
 from steam_game_organizer import _open_setup
+from utils.filename_utils import normalize_name
+from core.safe_folder_name import safe_folder_name
+
+
+def _audit_archive_names(library_root, logger):
+    r"""Walk every archive in the library root and rename any whose filename still carries
+    version stamps, dots, or release-group tags (e.g. Farm.Factory.Simulator.v2026.12.22.7z
+    → Farm Factory Simulator.7z).
+
+    Also corrects any archive whose filename does not match its parent game folder so both
+    share the same name (e.g. Adventure\Denizen - 2026-10-09\Denizen.Wrong.Name.7z →
+    Denizen - 2026-10-09.7z). Launch dates in filenames are preserved — only release-group
+    tags and version stamps are stripped, never the date.
+
+    Runs once at startup so already-organized archives are corrected without waiting for
+    a re-extract. Best-effort: a rename that fails (locked file, target exists, permissions)
+    is logged and skipped, never blocking the app from opening.
+    """
+    if not library_root or not library_root.is_dir():
+        return
+    renamed = 0
+    skipped = 0
+    for archive in sorted(library_root.rglob("*")):
+        if not archive.is_file():
+            continue
+        if archive.suffix.lower() not in {".zip", ".rar", ".7z", ".iso"}:
+            continue
+        parent = archive.parent
+        if parent == library_root:
+            # Archive sits directly on the library root: clean its name using normalize_name
+            # (strips dots, release-group tags, version stamps — dates included because there's
+            # no parent folder to carry the date).
+            clean_leaf = safe_folder_name(normalize_name(archive.stem)) + archive.suffix
+            if clean_leaf == archive.name:
+                continue
+            target = archive.with_name(clean_leaf)
+            if target.exists():
+                logger.info("ARCHIVE_AUDIT", f"SKIP target_exists archive=[{archive.name}] target=[{clean_leaf}]")
+                skipped += 1
+                continue
+            try:
+                archive.rename(target)
+                logger.info("ARCHIVE_AUDIT", f"RENAMED archive=[{archive.name}] -> [{clean_leaf}]")
+                renamed += 1
+            except OSError as exc:
+                logger.warning("ARCHIVE_AUDIT", f"RENAME_FAILED archive=[{archive.name}] error=[{type(exc).__name__}: {exc}]")
+                skipped += 1
+            continue
+        # Archive lives inside a game folder: its stem should match the folder name exactly
+        # (e.g. Denizen - 2026-10-09.7z inside Denizen - 2026-10-09/). Launch dates are kept.
+        if archive.stem == parent.name:
+            continue
+        target = archive.with_name(parent.name + archive.suffix)
+        if target.exists():
+            logger.info("ARCHIVE_AUDIT", f"SKIP target_exists archive=[{archive.name}] target=[{parent.name + archive.suffix}]")
+            skipped += 1
+            continue
+        try:
+            archive.rename(target)
+            logger.info("ARCHIVE_AUDIT", f"RENAMED archive=[{archive.name}] -> [{parent.name + archive.suffix}]")
+            renamed += 1
+        except OSError as exc:
+            logger.warning("ARCHIVE_AUDIT", f"RENAME_FAILED archive=[{archive.name}] error=[{type(exc).__name__}: {exc}]")
+            skipped += 1
+    if renamed or skipped:
+        logger.info("ARCHIVE_AUDIT", f"DONE renamed={renamed} skipped={skipped}")
+
 
 def main():
     parser = argparse.ArgumentParser(description=APP_NAME)
@@ -120,6 +187,7 @@ def main():
         raise
     app = QApplication.instance() or QApplication([])
     _ensure_handler_registered(config, logger)
+    _audit_archive_names(config.library_root, logger)
     return Application(app, args.mock, config=config).run()
 
 

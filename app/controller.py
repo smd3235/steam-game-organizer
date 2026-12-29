@@ -10,7 +10,7 @@ from app.events import Event
 from core.canonical_category import canonical_category
 from core.constants import ARCHIVE_EXTENSIONS, DEFAULT_ZIP_PASSWORD, LIBRARY_RESERVED_DIRS, suggest_category_with_evidence, UNSORTED_EVIDENCE
 from core.exceptions import CancellationError
-from core.models import ScanResult
+from core.models import ScanResult, SteamMatch
 from utils.filename_utils import identity_key, normalize_name
 from utils.formatting import human_size
 from utils.treewalk import walk_files
@@ -304,6 +304,25 @@ class AppController:
             result = self.services.archive.discover(root, ctx, wrapped_progress, new_only=new_only, unlock_zip=unlock_zip, preview_only=preview_only)
             self.services.library.apply_outcomes(result.archives, getattr(self, "_pending_repair_outcomes", None) or [])
             phase("discover_done", f"Found {len(result.archives)} archive(s)")
+            # Verify newly discovered archives: Steam lookup, category suggestion, artwork download.
+            # Moved here from the review screen so Steam names and artwork are already on each archive
+            # when it reaches review instead of being looked up after the user clicks into review.
+            phase("verify", "Looking up games on Steam and downloading artwork")
+            try:
+                if result.archives:
+                    def verify_on_progress(index, total, archive, steam_match, artwork=None, asset_event=None):
+                        event = {"stage": "verify_asset", "index": index, "total": total, "game": archive.display_name, "message": f"{asset_event.get('asset', '')} {asset_event.get('state', '')}: {asset_event.get('detail', '')}"} if asset_event else {"stage": "verify", "index": index, "total": total, "game": archive.display_name, "message": f"Verifying {index} of {total}: {archive.display_name}"}
+                        if progress:
+                            self.dispatch(lambda ev=event: progress(ev))
+                    self._verify_archives_sync(result.archives, ctx, verify_on_progress, download_artwork)
+                    phase("verify_done", f"Verified {len(result.archives)} game(s)")
+                else:
+                    phase("verify_done", "Nothing to verify")
+            except CancellationError:
+                raise
+            except Exception as exc:
+                self.logger.warning("APPLICATION", f"VERIFY_FAILED error={type(exc).__name__}: {exc}")
+                phase("verify_done", f"Verification skipped: {type(exc).__name__}", failed=True)
             # Runs unconditionally (regardless of New Only mode) so link files and artwork stay fresh for every
             # game already in the library, not only the archives just discovered.
             phase("audit", "Checking game folders and what a real scan would refresh")
@@ -318,6 +337,7 @@ class AppController:
                 phase("audit", message, index=event.get("index", 0), total=event.get("total", 0))
 
             try:
+                new_only_folder_paths = {str(a.path.parent) for a in result.archives} if new_only else None
                 stats = (
                     self.services.library.audit(
                         root,
@@ -327,6 +347,7 @@ class AppController:
                         on_progress=audit_progress,
                         preview_only=preview_only,
                         download_artwork=download_artwork,
+                        new_only_folders=new_only_folder_paths,
                     )
                     or {}
                 )
@@ -548,61 +569,8 @@ class AppController:
 
     def verify_all(self, archives, on_progress, done, download_artwork=True):
         def work(ctx):
-            total = len(archives)
-            results = []
-            for i, a in enumerate(archives, 1):
-                ctx.checkpoint()
-                steam_match = self.services.steam.lookup(a.normalized_title, ctx, archive_path=a.path)
-                a.steam = steam_match
-                a.decision.category, a.decision.evidence = (
-                    suggest_category_with_evidence(
-                        steam_match.genres,
-                        steam_match.name,
-                        steam_match.description,
-                        steam_match.tags,
-                        steam_match.categories,
-                    )
-                    if steam_match.found
-                    else ("Unsorted", UNSORTED_EVIDENCE)
-                )
-                if steam_match.found:
-                    evidence = a.decision.evidence
-                    runners = ",".join(f"{name}:{score}" for name, score in evidence.runners_up)
-                    self.logger.debug(
-                        "CATEGORY",
-                        f"SUGGEST title=[{steam_match.name}] category=[{a.decision.category}] basis=[{evidence.basis}] score=[{evidence.score}] terms=[{'|'.join(evidence.terms)}] runners_up=[{runners}]",
-                    )
-                a.decision.suggested_category = a.decision.category
-                # The evidence above describes the computed suggestion. The remembered category below
-                # can replace decision.category while suggested_category, and the evidence, still
-                # describe what was computed, so a screen must render the evidence against
-                # suggested_category - not against the category that may have replaced it.
-                saved = self._saved_categories()
-                category = saved.get("identity", {}).get(a.identity_key)
-                if category is None and steam_match.found and steam_match.appid:
-                    category = self._get_category_by_appid(steam_match.appid)
-                a.decision.category = canonical_category(category if category is not None else a.decision.category)
-
-                # Artwork downloads report per asset, so the slowest part of verification is never a silent wait.
-                def asset_progress(event, name=None, idx=i, arch=a):
-                    self.dispatch(lambda ev=event: on_progress(idx, total, arch, arch.steam, None, ev))
-
-                if steam_match.found and download_artwork:
-                    a.artwork = self.services.artwork.download_assets(
-                        steam_match.appid,
-                        steam_match.asset_urls,
-                        ctx,
-                        steam_match.artwork_url,
-                        steam_match.name,
-                        on_progress=asset_progress,
-                    )
-                elif steam_match.found:
-                    a.artwork = self.services.artwork.lookup(steam_match.appid, a.path.parent)
-                else:
-                    a.artwork = self.services.artwork.lookup("")
-                self.dispatch(lambda i=i, a=a, m=steam_match, art=a.artwork: on_progress(i, total, a, m, art))
-                results.append(a)
-            return results
+            self._verify_archives_sync(archives, ctx, on_progress, download_artwork)
+            return archives
 
         return self._submit("verifying", work, lambda r: self._verify_ok(r, done), lambda e: self._failed("verify", e))
 
@@ -660,6 +628,64 @@ class AppController:
         self.state.update(phase="review", job_id="")
         self.bus.emit(Event("verification_completed", {"archives": result}))
         done(result)
+
+    def _verify_archives_sync(self, archives, ctx, on_progress, download_artwork=True):
+        """Verify archives synchronously: Steam lookup, category suggestion, artwork download.
+
+        Runs in a worker thread already (called from scan), so no job submission is needed.
+        `on_progress` has the same signature as verify_all's on_progress:
+        (index, total, archive, steam_match, artwork=None, asset_event=None).
+        """
+        total = len(archives)
+        for i, a in enumerate(archives, 1):
+            ctx.checkpoint()
+            try:
+                steam_match = self.services.steam.lookup(a.normalized_title, ctx, archive_path=a.path)
+                self.logger.info("STEAM", f"VERIFY lookup title=[{a.normalized_title}] found={int(steam_match.found)} appid={steam_match.appid or '-'} steam=[{steam_match.name or '-'}]")
+            except Exception as exc:
+                self.logger.warning("STEAM", f"VERIFY lookup failed title=[{a.normalized_title}] error=[{type(exc).__name__}: {exc}]")
+                steam_match = SteamMatch(found=False, source="error", reason=f"{type(exc).__name__}: {exc}")
+            a.steam = steam_match
+            a.decision.category, a.decision.evidence = (
+                suggest_category_with_evidence(
+                    steam_match.genres,
+                    steam_match.name,
+                    steam_match.description,
+                    steam_match.tags,
+                    steam_match.categories,
+                )
+                if steam_match.found
+                else ("Unsorted", UNSORTED_EVIDENCE)
+            )
+            if steam_match.found:
+                evidence = a.decision.evidence
+                runners = ",".join(f"{name}:{score}" for name, score in evidence.runners_up)
+                self.logger.debug(
+                    "CATEGORY",
+                    f"SUGGEST title=[{steam_match.name}] category=[{a.decision.category}] basis=[{evidence.basis}] score=[{evidence.score}] terms=[{'|'.join(evidence.terms)}] runners_up=[{runners}]",
+                )
+            a.decision.suggested_category = a.decision.category
+            saved = self._saved_categories()
+            category = saved.get("identity", {}).get(a.identity_key)
+            if category is None and steam_match.found and steam_match.appid:
+                category = self._get_category_by_appid(steam_match.appid)
+            a.decision.category = canonical_category(category if category is not None else a.decision.category)
+            def asset_progress(event, name=None, idx=i, arch=a):
+                on_progress(idx, total, arch, arch.steam, None, event)
+            if steam_match.found and download_artwork:
+                a.artwork = self.services.artwork.download_assets(
+                    steam_match.appid,
+                    steam_match.asset_urls,
+                    ctx,
+                    steam_match.artwork_url,
+                    steam_match.name,
+                    on_progress=asset_progress,
+                )
+            elif steam_match.found:
+                a.artwork = self.services.artwork.lookup(steam_match.appid, a.path.parent)
+            else:
+                a.artwork = self.services.artwork.lookup("")
+            on_progress(i, total, a, steam_match, a.artwork)
 
     def _restore_moved(self, source, target, owned_dirs, library_root=None):
         """Puts one journalled move back where it came from, and tidies the folder it came out of.

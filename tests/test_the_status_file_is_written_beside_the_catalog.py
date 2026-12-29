@@ -5,6 +5,8 @@
     inline.
 """
 
+from pathlib import Path
+
 from services.catalog_status import STATUS_NAME
 from services.catalog_status import empty_status
 from services.catalog_status import status_from_run
@@ -30,9 +32,10 @@ class TheStatusFileIsWrittenBesideTheCatalog(AStatusFileTestCase):
         banner rather than a visible absence, so the shape is pinned here instead of discovered in a browser.
         """
         status = empty_status()
-        for key in ("ran_at", "category", "destination", "total", "extracted", "skipped", "failed", "cancelled", "already_done", "needs_install", "elapsed"):
+        for key in ("ran_at", "category", "destination", "total", "extracted", "skipped", "failed", "cancelled", "already_done", "needs_install", "elapsed", "items"):
             self.assertIn(key, status, f"{key} is missing, so the banner would show 'undefined'")
         self.assertEqual(status["ran_at"], "", "a status that claims a run happened when none did")
+        self.assertEqual(status["items"], [], "an empty status carries no per-game rows yet")
 
     def test_a_scan_does_not_erase_the_last_run(self):
         """The reason the status file is written only when it is absent.
@@ -74,6 +77,22 @@ class TheStatusFileIsWrittenBesideTheCatalog(AStatusFileTestCase):
         self.assertEqual(status["category"], "Idle")
         self.assertEqual(status["destination"], str(self.dest))
         self.assertTrue(status["ran_at"], "a finished run with no timestamp is not a report of anything")
+
+    def test_status_from_run_carries_per_game_items(self):
+        """The page renders one row per game from status.items, so the field has to survive the writer."""
+        from services.batch_extract_service import BatchExtractJob, BatchPlan
+        from services.batch_item import BatchItem
+
+        plan = BatchPlan(destination=self.dest, category="Idle")
+        plan.items = [
+            BatchItem(archive=Path("a.zip"), destination=self.dest / "a", name="Alpha", state="done", detail="1 file"),
+            BatchItem(archive=Path("b.zip"), destination=self.dest / "b", name="Beta", state="failed", detail="exit 2"),
+        ]
+        job = BatchExtractJob(plan, self.logger)
+        status = status_from_run(plan, job)
+        self.assertEqual(len(status["items"]), 2)
+        self.assertEqual(status["items"][0], {"name": "Alpha", "state": "done", "detail": "1 file"})
+        self.assertEqual(status["items"][1], {"name": "Beta", "state": "failed", "detail": "exit 2"})
 
     def test_a_run_that_was_cancelled_says_so(self):
         """Cancelled is neither success nor failure, and averaging it into either misleads.

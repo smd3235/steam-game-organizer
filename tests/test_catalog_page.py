@@ -86,6 +86,8 @@ class CatalogPageInteractiveContracts(unittest.TestCase):
             "setup-copy",
             "batch-status",
             "run-status",
+            "batch-results",
+            "batch-results-list",
             "toast",
             "progress-bar",
         ]
@@ -127,6 +129,9 @@ class CatalogPageInteractiveContracts(unittest.TestCase):
             "steamgameorganizer://refresh-catalog",
             "execCommand('copy')",
             "getElementById('refresh-catalog')",
+            "renderBatchResults",
+            "batch-results-list",
+            "run.items",
         ):
             self.assertIn(needle, self.html, f"missing JS wiring: {needle}")
 

@@ -146,18 +146,18 @@ class ReviewView(QFrame):
     # ------------------------------------------------------------------ loading
 
     def load(self, archives, download_artwork=True):
-        """Start verification for the given archives and render the review queue."""
+        """Render the review queue for archives that were already verified during scan.
+
+        Steam lookup and artwork download now happen in the scan phase, so archives arrive
+        here with their Steam matches and artwork already populated. This method only renders
+        them; it does not re-verify.
+        """
         self.archives = list(archives or [])
         self.game_list.set_items(self.archives)
         self._update_summary()
         self.selected = self.archives[0] if self.archives else None
         if self.selected is not None:
             self.select(self.selected)
-        controller = getattr(self, "controller", None)
-        if controller is not None and hasattr(controller, "verify_all"):
-            done_cb = self.on_verified if self.on_verified is not None else (lambda *a, **k: None)
-            self.verify_ctx = controller.verify_all(
-                self.archives, self._verification_progress, done_cb, download_artwork=download_artwork)
         if self.continue_button is not None:
             self.continue_button.setEnabled(True)
         self._refresh_buttons()

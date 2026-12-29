@@ -3,7 +3,6 @@
 Capturing a screen needs three things this script supplies and nothing else in the project does:
 the app's real windows (not a mock of them), pixel data (`PIL.ImageGrab`), and a safe place to run
 them. So it builds the actual `Application` over a throwaway sandbox project root, seeds it with
-
 fictional games, drives each view into a realistic state, and grabs the window's client area.
 
     python tools\\capture_screens.py                     # every screen into docs/screenshots/
@@ -40,6 +39,7 @@ alongside capture results; missing required text or forbidden error text is a fa
 
 from __future__ import annotations
 
+import argparse
 import ctypes
 import os
 import shutil
@@ -47,7 +47,6 @@ import subprocess
 import sys
 import threading
 import time
-import tkinter as tk
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -58,11 +57,15 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 from PIL import Image, ImageDraw, ImageFont, ImageGrab, ImageStat, ImageOps
 
+from PySide6.QtWidgets import QApplication
+
 import app.application as application
 from core.catalog_utils import asset_prefix
 from core.config import AppConfig
 from core.models import ArtworkResult, GameArchive, ScanResult, SteamMatch
 from utils.filename_utils import identity_key, normalize_name
+from services.batch_extract_service import BatchPlan, QUEUED
+from services.batch_item import BatchItem
 
 # Expected UI header text per screen for OCR verification (matches tools/ocr_test.py)
 OCR_SCREEN_HEADERS: dict[str, list[str]] = {
@@ -87,106 +90,6 @@ OCR_FORBIDDEN = [
     "python.exe", "pythonw.exe", "unhandled exception", "fatal error",
 ]
 
-
-def _ocr_check(image_path: Path, screen_name: str) -> tuple[list[str], list[str], list[str], float]:
-    """Run OCR on a captured image and return (found_required, missing_required, found_forbidden, confidence)."""
-    try:
-        import pytesseract
-        pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-    except ImportError:
-        return [], [], ["pytesseract_not_installed"], 0.0
-
-    try:
-        image = Image.open(image_path)
-    except Exception as exc:
-        return [], [], [f"cannot_open_image: {exc}"], 0.0
-
-    try:
-        gray = ImageOps.grayscale(image)
-        w, h = gray.size
-        if w < 1400:
-            scale = 1400 / w
-            gray = gray.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
-        gray = ImageOps.autocontrast(gray, cutoff=1)
-    except Exception:
-        pass
-
-    best_text = ""
-    best_confidence = 0.0
-    best_header_matches = -1
-    for psm in [6, 11, 12]:
-        try:
-            data = pytesseract.image_to_data(
-                gray,
-                output_type=pytesseract.Output.DICT,
-                config=f"--psm {psm}",
-            )
-            words = []
-            confs = []
-            for i, conf in enumerate(data["conf"]):
-                if conf > 0 and data["text"][i].strip():
-                    words.append(data["text"][i])
-                    confs.append(conf)
-            text = " ".join(words)
-            conf = sum(confs) / len(confs) if confs else 0.0
-            score = len(words) * (conf / 100)
-            text_lower = text.lower()
-            header_matches = sum(
-                all(word in text_lower for word in header.lower().split())
-                for header in OCR_SCREEN_HEADERS.get(screen_name, [])
-            )
-            # Full-screen captures make small headers hard to OCR; prefer any pass that finds them.
-            if (header_matches, score) > (best_header_matches, len(best_text.split()) * (best_confidence / 100)):
-                best_text = text
-                best_confidence = conf
-                best_header_matches = header_matches
-        except Exception:
-            continue
-
-    text_lower = " ".join(best_text.split()).lower()
-    found_required: list[str] = []
-    missing_required: list[str] = []
-    for header in OCR_SCREEN_HEADERS.get(screen_name, []):
-        header_words = header.lower().split()
-        if len(header_words) == 1:
-            if header.lower() in text_lower:
-                found_required.append(header)
-            else:
-                missing_required.append(header)
-        else:
-            if all(w in text_lower for w in header_words):
-                found_required.append(header)
-            else:
-                missing_required.append(header)
-
-    found_forbidden: list[str] = []
-    for forb in OCR_FORBIDDEN:
-        if forb in text_lower:
-            found_forbidden.append(forb)
-
-    return found_required, missing_required, found_forbidden, best_confidence
-
-# Fictional games only. A screenshot shipped in a public repository must not show somebody's real
-# library, so every name, AppID and category here is invented.
-GAMES = [
-    ("Sir Beats Alot", "901001", "Action", ["Action", "Indie"], ["Single-player", "Steam Achievements", "Full controller support"],
-     "A rhythm-brawler about a knight who fights to a beat. Slash, dodge and parry to the rhythm of an original synthwave soundtrack. Master challenging boss fights, unlock new weapons and abilities, and rise through the ranks in this stylish action game. Features hand-drawn animations, procedural level generation, and local co-op for up to 4 players.", ("#1b2838", "#2a6f97")),
-    ("Nebula Online", "901002", "RPG", ["Massively Multiplayer", "RPG"], ["Multi-player", "PvP", "Steam Cloud"],
-     "A cooperative space opera across a dying cluster of stars. Explore procedurally generated star systems, customize your starship, and forge alliances with alien civilizations. Features real-time space combat, deep crafting systems, and a dynamic economy driven by player actions.", ("#1a1a2e", "#7b2cbf")),
-    ("Emberfall Tactics", "901003", "Strategy", ["Strategy", "Indie"], ["Single-player", "Steam Workshop"],
-     "Turn-based skirmishes in a kingdom buried under ash. Command squads of unique units with distinct abilities, manage resources, and reclaim territory from the encroaching darkness. Features a branching campaign, procedural maps, and extensive modding support via Steam Workshop.", ("#3d1f0a", "#c1550e")),
-    ("Harbor Lights", "901004", "Simulation", ["Simulation", "Casual"], ["Single-player", "Steam Cloud"],
-     "Run a lighthouse, a ferry and a very small town. Guide ships safely to port, manage resources, and watch your town grow from a sleepy fishing village to a bustling coastal hub. Features relaxing gameplay, dynamic weather, and charming hand-drawn art.", ("#0b2b33", "#2f8f83")),
-    ("Verdant Depths", "901005", "Adventure", ["Adventure", "Indie"], ["Single-player", "Steam Achievements"],
-     "A diving expedition into a forest that grows underwater. Explore sunken ruins, discover strange aquatic flora, and uncover the mystery of why the forest is underwater. Features atmospheric exploration, environmental puzzles, and a haunting soundtrack.", ("#102a18", "#3f8f4a")),
-    ("Iron Meridian", "901006", "Action", ["Action", "Racing"], ["Single-player", "Multi-player", "Full controller support"],
-     "Armoured trains racing across a fractured continent. Customize your locomotive with weapons and armor, compete in high-speed races, and battle rival train crews in this unique vehicular combat game. Features destructible environments, physics-based combat, and online multiplayer.", ("#241b12", "#9c6b2f")),
-    ("Paper Kingdoms", "901007", "Strategy", ["Strategy", "Casual"], ["Single-player", "Steam Cloud"],
-     "Fold, cut and conquer a world made of card stock. Command paper armies in tactical battles across a tabletop world made entirely of paper and cardboard. Features unique paper-folding mechanics, handcrafted levels, and a charming papercraft art style.", ("#2c2436", "#a97fb5")),
-    ("Signal Drift", "901008", "Adventure", ["Adventure", "Simulation"], ["Single-player", "Remote Play Together"],
-     "Decode a radio signal that may be your own future. Tune into mysterious broadcasts, solve cryptic puzzles, and uncover a time-bending mystery. Features atmospheric sound design, retro-futuristic visuals, and multiple endings based on your choices.", ("#121c26", "#3b7ea1")),
-]
-
 OUTPUT_NAMES = [
     "scan",
     "scan-running",
@@ -206,18 +109,10 @@ _FLAT_STDDEV = 2.0
 
 
 def _min_png_bytes(width: int, height: int) -> int:
-    """Scale the blank-image size check to the captured window or browser viewport."""
-    # Dark UI screens compress heavily; this stays below real captures while rejecting empty panels.
     return max(1024, (width * height) // 120)
 
 
 def _dpi_aware() -> None:
-    """Make Tk coordinates and grabbed pixels agree on a scaled display.
-
-    Without this, a 150% display reports Tk widget coordinates in logical pixels while `ImageGrab`
-    returns device pixels, so every bbox this script computes lands offset and the capture shows the
-    wrong part of the window. Must run before `tk.Tk()` is created.
-    """
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
         return
@@ -227,24 +122,6 @@ def _dpi_aware() -> None:
         ctypes.windll.user32.SetProcessDPIAware()
     except Exception:
         pass
-
-
-def _sandbox_application(root: tk.Tk, sandbox: Path) -> application.Application:
-    """Build the real app against a temp project root, so no real state is written."""
-    games = sandbox / "Games"
-    games.mkdir(parents=True, exist_ok=True)
-    extract = sandbox / "Extracted"
-    extract.mkdir(parents=True, exist_ok=True)
-    def build_config(*_args, **_kwargs) -> AppConfig:
-        # AppConfig has no extract_folder constructor argument - it is a property over `settings` -
-        # so the destination is assigned after construction, inside the sandbox.
-        config = AppConfig(sandbox, library_root=games)
-        config.extract_folders = [extract]
-        return config
-
-    with patch.object(application, "AppConfig", build_config):
-        # mock=True keeps Steam lookups and archive discovery in-process: no network, no 7z runs.
-        return application.Application(root, mock=True)
 
 
 def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -257,12 +134,6 @@ def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 
 
 def _draw_art(path: Path, width: int, height: int, title: str, top: str, bottom: str, logo: bool = False) -> None:
-    """A plausible piece of game artwork, so the review and artwork screens are not empty panels.
-
-    Fictional games have no Steam CDN art. Generating a gradient card with the game's name on it keeps
-    the screenshots honest - nobody mistakes a placeholder for a real game - while still exercising the
-    same image path the app uses with downloaded artwork.
-    """
     colour_a = tuple(int(top.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
     colour_b = tuple(int(bottom.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
     image = Image.new("RGB", (width, height))
@@ -270,9 +141,6 @@ def _draw_art(path: Path, width: int, height: int, title: str, top: str, bottom:
     for y in range(height):
         mix = y / max(1, height - 1)
         draw.line([(0, y), (width, y)], fill=tuple(int(colour_a[i] + (colour_b[i] - colour_a[i]) * mix) for i in range(3)))
-    # A couple of soft bands so the capture has more than one flat colour to detect. The inset is
-    # measured from the shorter side: a 400x600 portrait capsule is narrower than it is tall, and a
-    # height-based inset would invert the rectangle and raise ValueError.
     for step in range(3):
         inset = int(min(width, height) * (0.10 + step * 0.14))
         if width - inset <= inset + 2:
@@ -302,14 +170,29 @@ def _artwork_for(app: application.Application, appid: str, title: str, top: str,
     return ArtworkResult(status="ok", path=header, source="steamgriddb", assets=assets)
 
 
+GAMES = [
+    ("Sir Beats Alot", "901001", "Action", ["Action", "Indie"], ["Single-player", "Steam Achievements", "Full controller support"],
+     "A rhythm-brawler about a knight who fights to a beat. Slash, dodge and parry to the rhythm of an original synthwave soundtrack.", ("#1b2838", "#2a6f97")),
+    ("Nebula Online", "901002", "RPG", ["Massively Multiplayer", "RPG"], ["Multi-player", "PvP", "Steam Cloud"],
+     "A cooperative space opera across a dying cluster of stars. Explore procedurally generated star systems, customize your starship, and forge alliances with alien civilizations.", ("#1a1a2e", "#7b2cbf")),
+    ("Emberfall Tactics", "901003", "Strategy", ["Strategy", "Indie"], ["Single-player", "Steam Workshop"],
+     "Turn-based skirmishes in a kingdom buried under ash. Command squads of unique units with distinct abilities, manage resources, and reclaim territory from the encroaching darkness.", ("#3d1f0a", "#c1550e")),
+    ("Harbor Lights", "901004", "Simulation", ["Simulation", "Casual"], ["Single-player", "Steam Cloud"],
+     "Run a lighthouse, a ferry and a very small town. Guide ships safely to port, manage resources, and watch your town grow from a sleepy fishing village to a bustling coastal hub.", ("#0b2b33", "#2f8f83")),
+    ("Verdant Depths", "901005", "Adventure", ["Adventure", "Indie"], ["Single-player", "Steam Achievements"],
+     "A diving expedition into a forest that grows underwater. Explore sunken ruins, discover strange aquatic flora, and uncover the mystery of why the forest is underwater.", ("#102a18", "#3f8f4a")),
+]
+
+
 def _seed(app: application.Application) -> list[GameArchive]:
     """A small, complete-looking library: archives on disk, Steam metadata, artwork, categories."""
     games = app.config.library_root
-    for category in ("Action", "Adventure", "Strategy", "RPG"):
+    for category in ("Action", "Adventure", "Strategy", "RPG", "Simulation"):
         (games / category).mkdir(exist_ok=True)
     archives: list[GameArchive] = []
     for title, appid, category, genres, categories, description, colours in GAMES:
-        path = games / f"{title} v1.zip"
+        path = games / category / f"{title} v1.zip"
+        path.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(path, "w") as bundle:
             bundle.writestr("game/data.bin", b"x" * 4096)
         archive = GameArchive(path, title, title.lower(), identity_key(normalize_name(path.name)), ".zip")
@@ -336,205 +219,118 @@ def _seed(app: application.Application) -> list[GameArchive]:
     return archives
 
 
-def _maximize(window: tk.Misc) -> None:
-    """Maximise any Tk top-level before grabbing it; dialogs must match the main screen."""
+def _show_window(window) -> None:
+    """Show a Qt top-level and bring it to the foreground."""
+    from PySide6.QtWidgets import QWidget
     try:
-        window.deiconify()
-        window.update_idletasks()
-        window.update()
-        window.state("zoomed")
-        window.update_idletasks()
-        window.update()
-    except tk.TclError as exc:
-        raise RuntimeError(f"could not maximize {window.winfo_class()}") from exc
-    if window.state() != "zoomed":
-        raise RuntimeError(f"{window.winfo_class()} did not enter the maximized state")
-
-
-def _capture(window: tk.Misc, target: Path, extra_boxes: tuple[tuple[int, int, int, int], ...] = ()) -> int:
-    """Maximise, foreground, validate, and atomically save one window capture."""
-    _maximize(window)
-    if not window.winfo_viewable():
-        raise RuntimeError(f"{window.winfo_class()} is not viewable - no interactive desktop to capture")
+        QWidget.show(window)
+    except Exception as exc:
+        raise RuntimeError(f"could not show {window.__class__.__name__}") from exc
+    # activateWindow/raise_ are best-effort; they can fail without an active desktop session.
     try:
-        was_topmost = window.attributes("-topmost")
-    except tk.TclError:
-        was_topmost = False
+        window.activateWindow()
+        window.raise_()
+    except Exception:
+        pass
+    QApplication.instance().processEvents()
 
+
+def _window_screen_rect(window) -> tuple[int, int, int, int]:
+    """Return the window's rectangle in global screen coordinates."""
+    handle = window.windowHandle()
+    if handle is None:
+        raise RuntimeError(f"{window.__class__.__name__} has no window handle")
+    top_left = window.mapToGlobal(window.rect().topLeft())
+    size = window.size()
+    return (top_left.x(), top_left.y(), size.width(), size.height())
+
+
+def _capture_window(window, target: Path) -> int:
+    """Show, foreground, validate, and atomically save one window capture."""
+    _show_window(window)
+    # Give Qt time to composite the window on screen.
+    QApplication.instance().processEvents()
+    time.sleep(1.0)
+    QApplication.instance().processEvents()
+    time.sleep(0.5)
+    QApplication.instance().processEvents()
+
+    rect = _window_screen_rect(window)
+    left, top, w, h = rect
     tmp = target.with_name(f".{target.stem}.{os.getpid()}.tmp.png")
     try:
-        window.attributes("-topmost", True)
-        window.lift()
-        window.focus_force()
-        window.update_idletasks()
-        window.update()
-        # Windows needs time to apply maximize/topmost on the compositor frame.
-        time.sleep(0.25)
-        window.update_idletasks()
-        window.update()
-
-        # Use the full screen dimensions for the maximized window rather than relying on
-        # winfo_width()/winfo_height(), which can be inaccurate on a maximized window.
-        win_w = window.winfo_screenwidth()
-        win_h = window.winfo_screenheight()
-        # The maximized window may have a small border/title bar offset; cover the whole
-        # screen area so nothing is cut off.
-        boxes = [(0, 0, win_w, win_h)]
-        # The ttk category popdown is a separate Tk window, so include its screen rectangle when requested.
-        boxes.extend(box for box in extra_boxes if box[2] > 0 and box[3] > 0)
-        left = min(box[0] for box in boxes)
-        top = min(box[1] for box in boxes)
-        right = max(box[0] + box[2] for box in boxes)
-        bottom = max(box[1] + box[3] for box in boxes)
-        width, height = right - left, bottom - top
-        if width < 120 or height < 80:
-            raise RuntimeError(f"{window.winfo_class()} measured {width}x{height}; it was never laid out")
-
-        image = ImageGrab.grab(bbox=(left, top, right, bottom), all_screens=True)
+        image = ImageGrab.grab(bbox=(left, top, left + w, top + h), all_screens=True)
         spread = max(ImageStat.Stat(image.convert("RGB")).stddev)
         if spread < _FLAT_STDDEV:
             raise RuntimeError(
                 f"{target.name}: capture is a single flat colour (stddev {spread:.2f}); "
-                "the maximized window may be occluded or unmapped"
+                "the window may be occluded or unmapped"
             )
         target.parent.mkdir(parents=True, exist_ok=True)
         image.save(tmp, "PNG", optimize=True)
         size = tmp.stat().st_size
-        if size < _min_png_bytes(width, height):
+        if size < _min_png_bytes(w, h):
             raise RuntimeError(f"{target.name}: PNG is only {size} bytes, which is a blank panel not a screen")
         os.replace(tmp, target)
         return size
     finally:
         tmp.unlink(missing_ok=True)
-        try:
-            window.attributes("-topmost", was_topmost)
-        except tk.TclError:
-            pass
 
 
-def _capture_main(app: application.Application, name: str, out: Path) -> int:
-    return _capture(app.root, out / f"{name}.png")
+def _hide_all_views(app: application.Application) -> None:
+    """Hide every view so only the one we want is visible."""
+    for view in app.window.views.values():
+        view.hide()
+    QApplication.instance().processEvents()
 
 
-def _show_scan(app: application.Application) -> None:
-    scan = app.window.views["scan"]
-    app.window.show("scan")
-    scan.set_library(app.config.library_root)
-    scan.api_var.set("")
-    app.root.update()
-
-
-def _show_scan_running(app: application.Application) -> None:
-    _show_scan(app)
-    scan = app.window.views["scan"]
-    scan.begin_scan()
-    app.root.update()
-    for event in [
-        {"stage": "cleanup_done", "message": "Reclaimed 4 item(s), freed 1.2 GB"},
-        {"stage": "dedupe_done", "message": "Kept one archive per game folder"},
-        {"stage": "repair_done", "message": "Repair pass finished - 3 archive(s) converted"},
-        {"stage": "discover_done", "message": "Found 8 archive(s)"},
-    ]:
-        app.window._scan_progress(event)
-    app.root.update()
-
-
-def _show_review(app: application.Application, archives: list[GameArchive]) -> None:
-    app.window.state.update(scan_result=ScanResult(archives=archives))
-    app.window.show("review")
-    review = app.window.views["review"]
-    controller = review.controller
-    # Seeded matches are already complete; suppress verification workers that can navigate away mid-capture.
-    review.controller = None
+def _capture_rect(rect: tuple[int, int, int, int], target: Path) -> int:
+    """Capture an arbitrary screen rectangle and atomically save it."""
+    left, top, w, h = rect
+    tmp = target.with_name(f".{target.stem}.{os.getpid()}.tmp.png")
     try:
-        review.load(archives, download_artwork=False)
+        image = ImageGrab.grab(bbox=(left, top, left + w, top + h), all_screens=True)
+        spread = max(ImageStat.Stat(image.convert("RGB")).stddev)
+        if spread < _FLAT_STDDEV:
+            raise RuntimeError(f"{target.name}: capture is a single flat colour")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        image.save(tmp, "PNG", optimize=True)
+        size = tmp.stat().st_size
+        if size < _min_png_bytes(w, h):
+            raise RuntimeError(f"{target.name}: PNG is only {size} bytes")
+        os.replace(tmp, target)
+        return size
     finally:
-        review.controller = controller
-    review.select(archives[0])
-    app.root.update()
+        tmp.unlink(missing_ok=True)
 
 
-def _show_review_category(app: application.Application, archives: list[GameArchive]) -> tuple[str, tuple[int, int, int, int] | None]:
-    """Review, with the CATEGORY list posted, so the picking UI itself is the subject.
+def _capture_dialog(dialog, target: Path) -> int:
+    """Show a dialog, wait for it to composite, and capture its screen rectangle."""
+    dialog.show()
+    QApplication.instance().processEvents()
+    time.sleep(1.0)
+    QApplication.instance().processEvents()
+    rect = _window_screen_rect(dialog)
+    left, top, w, h = rect
+    return _capture_rect((left, top, w, h), target)
 
-    Returns the state and the popdown's screen rectangle. A ttk combobox list is a Tk path, not a
-    tkinter widget, and it opens below the widget - often past the window's bottom edge - so the capture
-    has to be widened to include it. Without that box the image would be identical to the plain review
-    screenshot.
-    """
-    _show_review(app, archives)
-    review = app.window.views["review"]
-    # Same game as the plain review capture on purpose: then the only difference between the two images
-    # is the posted list, so a reviewer can see that this screenshot adds something.
-    review.select(archives[0])
-    app.root.update()
-    combo = review.category_combo
-    combo.focus_set()
-    app.root.update()
-    # CTkComboBox is CustomTkinter's own widget, not a ttk.Combobox, so ttk::combobox::PopdownWindow
-    # does not apply. Attempt to post the dropdown, but CTkComboBox may not support programmatic
-    # dropdown opening in headless mode - if it fails, capture the review screen without the dropdown.
+
+def _dismiss_dialog(dialog) -> None:
+    """Hide and schedule deletion of a dialog, then let Qt process."""
     try:
-        combo._open_dropdown_menu()
+        dialog.hide()
     except Exception:
         pass
-    app.root.update()
-    time.sleep(0.2)
-    app.root.update()
     try:
-        # CTkComboBox may expose its dropdown as _dropdown_menu_window or _dropdown_menu.
-        dropdown = getattr(combo, "_dropdown_menu_window", None)
-        if dropdown is None:
-            dropdown = getattr(combo, "_dropdown_menu", None)
-        if dropdown is None or not dropdown.winfo_viewable():
-            # Dropdown did not open - capture review screen without dropdown posted.
-            return "closed", None
-        box = (
-            int(dropdown.winfo_rootx()),
-            int(dropdown.winfo_rooty()),
-            int(dropdown.winfo_width()),
-            int(dropdown.winfo_height()),
-        )
-        if box[2] <= 0 or box[3] <= 0:
-            return "closed", None
-        return "open", box
-    except (tk.TclError, ValueError):
-        return "closed", None
-
-
-def _unpost_category(app: application.Application) -> None:
-    try:
-        app.root.tk.call("ttk::combobox::Unpost", app.window.views["review"].category_combo)
-    except tk.TclError:
+        dialog.deleteLater()
+    except Exception:
         pass
-
-
-def _seed_organized(app: application.Application, archives: list[GameArchive]) -> None:
-    """File each archive into a library folder, the way a completed organize run leaves it.
-
-    The catalog page is generated from organized folders (`.game-info.json` + banner + archive), not
-    from loose archives, so the catalog screenshot needs this shape on disk. It uses the real
-    `write_metadata()` writer rather than a hand-built dict, so the page is built from the same
-    metadata an actual run produces.
-    """
-    library = app.config.library_root
-    for archive in archives:
-        title = archive.steam.name or archive.display_name
-        folder = library / archive.decision.category / f"{title} - 2024-03-12"
-        folder.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(folder / f"{title}.zip", "w") as bundle:
-            bundle.writestr("game/data.bin", b"x" * 4096)
-        app.services.organizer.write_metadata(folder, archive)
-        header = archive.artwork.assets.get("header_image")
-        if header and header.is_file():
-            # The name the catalog's banner lookup expects: <asset prefix>_grid.jpg.
-            shutil.copyfile(header, folder / f"{asset_prefix(folder, {'name': title})}_grid.jpg")
-        archive.organized_path = folder
-        archive.created_game_dir = True
+    QApplication.instance().processEvents()
+    time.sleep(0.3)
+    QApplication.instance().processEvents()
 
 
 def _find_edge() -> Path | None:
-    """Locate Microsoft Edge, the only browser guaranteed on Windows 10/11 with a headless screenshot mode."""
     roots = [os.environ.get("PROGRAMFILES(X86)"), os.environ.get("PROGRAMFILES"), os.environ.get("LOCALAPPDATA")]
     for root in roots:
         if not root:
@@ -547,13 +343,6 @@ def _find_edge() -> Path | None:
 
 
 def _capture_catalog(app: application.Application, target: Path, sandbox: Path, width: int, height: int) -> int:
-    """Render the generated Game Library.html in headless Edge and keep the viewport as a PNG.
-
-    The catalog is a browser page, not a Tk window, so it needs a browser to photograph. Edge's
-    headless `--screenshot` writes the viewport at `--window-size`, and `--virtual-time-budget` lets the
-    page's own JS finish painting first. A private `--user-data-dir` keeps the developer's real profile
-    out of the run.
-    """
     written = app.services.catalog.generate(app.config.library_root, False) or []
     pages = [Path(path) for path in written if str(path).lower().endswith(".html")]
     if not pages:
@@ -563,8 +352,6 @@ def _capture_catalog(app: application.Application, target: Path, sandbox: Path, 
     if edge is None:
         raise RuntimeError("Microsoft Edge not found; the catalog is a browser page and needs it to be rendered")
     tmp = target.with_name(target.stem + ".tmp.png").resolve()
-    # Edge resolves the --screenshot path against its own working directory, so it must be absolute;
-    # given a relative path it exits 0 and writes nothing.
     profile = sandbox / "edge-profile"
     command = [
         str(edge),
@@ -602,68 +389,383 @@ def _capture_catalog(app: application.Application, target: Path, sandbox: Path, 
 
 
 def _capture_extract_progress(app: application.Application, archive: GameArchive, target: Path) -> int:
-    """The extraction progress dialog, held open mid-run.
-
-    `ExtractProgressDialog` starts a real extraction thread in its constructor, which would either
-    unpack a real archive or fail instantly. `ExtractService` is patched with a stub whose `extract()`
-    blocks on an event that is never set, so the dialog stays in its running state long enough to be
-    photographed; the thread is a daemon and dies with the process.
-    """
     from ui.extract_result_window import ExtractProgressDialog
     release = threading.Event()
+    from services.extract_result import ExtractResult
 
     class _BlockingExtract:
         def __init__(self, *_args, **_kwargs) -> None:
             pass
 
+        def find_tool(self):
+            import os
+            tool = os.path.join(os.environ.get("PROGRAMFILES", r"C:\Program Files"), "7-Zip", "7z.exe")
+            if not os.path.isfile(tool):
+                tool = r"C:\Program Files\7-Zip\7z.exe"
+            return (tool, None)
+
         def extract(self, *_args, **_kwargs) -> None:
-            release.wait(120)
+            release.wait(30)
+            return ExtractResult(
+                archive=_kwargs.get("archive", archive),
+                destination=_kwargs.get("destination", app.config.extract_folder / archive.display_name),
+                ok=True,
+                message="Extracted 5 file(s)",
+            )
 
     with patch("services.extract_service.ExtractService", _BlockingExtract):
         dialog = ExtractProgressDialog(
-            app.root,
+            app.window.window(),
             archive.path,
             app.config.extract_folder / archive.display_name,
             app.logger,
         )
-        dialog.grab_release()
-        dialog.wm_state("normal")
-        app.root.update()
-        dialog._bar.set(0.64)
-        dialog._file_label.configure(text="game/pak0.pak")
-        dialog._elapsed.configure(text="00:03:12 elapsed")
-        app.root.update()
-        dialog.update_idletasks()
-        dialog.update()
-        time.sleep(0.5)
-        app.root.update_idletasks()
-        time.sleep(0.2)
-        app.root.update_idletasks()
+        dialog.show()
+        QApplication.instance().processEvents()
+        dialog._bar.setValue(64)
+        dialog._file_label.setText("game/pak0.pak")
+        if hasattr(dialog, '_elapsed'):
+            dialog._elapsed.setText("00:03:12 elapsed")
+        QApplication.instance().processEvents()
+        time.sleep(1.0)
+        QApplication.instance().processEvents()
 
-        # Capture the dialog directly without going through _capture, which requires
-        # the widget to be a toplevel window with winfo_toplevel() returning itself.
-        x = dialog.winfo_rootx()
-        y = dialog.winfo_rooty()
-        w = dialog.winfo_width()
-        h = dialog.winfo_height()
-        img = ImageGrab.grab(bbox=(x, y, x + w, y + h), all_screens=True)
+        rect = _window_screen_rect(dialog)
+        left, top, w, h = rect
+        img = ImageGrab.grab(bbox=(left, top, left + w, top + h), all_screens=True)
+        release.set()
         if img is None or img.size[0] < 100 or img.size[1] < 80:
             raise RuntimeError(f"{target.name}: capture is blank or too small ({w}x{h})")
         spread = max(ImageStat.Stat(img.convert("RGB")).stddev)
         if spread < _FLAT_STDDEV:
-            raise RuntimeError(
-                f"{target.name}: capture is a single flat colour (stddev {spread:.2f}); "
-                "the dialog may not be visible"
-            )
+            raise RuntimeError(f"{target.name}: capture is a single flat colour")
         img.save(target, "PNG", optimize=True)
-        size = target.stat().st_size
-        if size < _min_png_bytes(w, h):
-            raise RuntimeError(f"{target.name}: PNG is only {size} bytes")
         try:
-            return size
+            return target.stat().st_size
         finally:
+            release.set()
+            time.sleep(0.3)
+            QApplication.instance().processEvents()
             try:
-                dialog.grab_release()
-            except tk.TclError:
+                dialog.hide()
+            except Exception:
                 pass
-            dialog.destroy()
+            try:
+                dialog.deleteLater()
+            except Exception:
+                pass
+
+
+def _ocr_check(image_path: Path, screen_name: str) -> tuple[list[str], list[str], list[str], float]:
+    try:
+        import pytesseract
+        pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    except ImportError:
+        return [], [], ["pytesseract_not_installed"], 0.0
+
+    try:
+        image = Image.open(image_path)
+    except Exception as exc:
+        return [], [], [f"cannot_open_image: {exc}"], 0.0
+
+    try:
+        gray = ImageOps.grayscale(image)
+        w, h = gray.size
+        if w < 1400:
+            scale = 1400 / w
+            gray = gray.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
+        gray = ImageOps.autocontrast(gray, cutoff=1)
+    except Exception:
+        pass
+
+    best_text = ""
+    best_confidence = 0.0
+    best_header_matches = -1
+    for psm in [6, 11, 12]:
+        try:
+            import pytesseract
+            data = pytesseract.image_to_data(
+                gray,
+                output_type=pytesseract.Output.DICT,
+                config=f"--psm {psm}",
+            )
+            words = []
+            confs = []
+            for i, conf in enumerate(data["conf"]):
+                if conf > 0 and data["text"][i].strip():
+                    words.append(data["text"][i])
+                    confs.append(conf)
+            text = " ".join(words)
+            conf = sum(confs) / len(confs) if confs else 0.0
+            score = len(words) * (conf / 100)
+            text_lower = text.lower()
+            header_matches = sum(
+                all(word in text_lower for word in header.lower().split())
+                for header in OCR_SCREEN_HEADERS.get(screen_name, [])
+            )
+            if (header_matches, score) > (best_header_matches, len(best_text.split()) * (best_confidence / 100)):
+                best_text = text
+                best_confidence = conf
+                best_header_matches = header_matches
+        except Exception:
+            continue
+
+    text_lower = " ".join(best_text.split()).lower()
+    found_required: list[str] = []
+    missing_required: list[str] = []
+    for header in OCR_SCREEN_HEADERS.get(screen_name, []):
+        header_words = header.lower().split()
+        if len(header_words) == 1:
+            if header.lower() in text_lower:
+                found_required.append(header)
+            else:
+                missing_required.append(header)
+        else:
+            if all(w in text_lower for w in header_words):
+                found_required.append(header)
+            else:
+                missing_required.append(header)
+
+    found_forbidden: list[str] = []
+    for forb in OCR_FORBIDDEN:
+        if forb in text_lower:
+            found_forbidden.append(forb)
+
+    return found_required, missing_required, found_forbidden, best_confidence
+
+
+def _setup_application(sandbox: Path) -> application.Application:
+    games = sandbox / "Games"
+    games.mkdir(parents=True, exist_ok=True)
+    extract = sandbox / "Extracted"
+    extract.mkdir(parents=True, exist_ok=True)
+
+    def build_config(*_args, **_kwargs) -> AppConfig:
+        config = AppConfig(sandbox, library_root=games)
+        config.extract_folders = [extract]
+        return config
+
+    with patch.object(application, "AppConfig", build_config):
+        return application.Application(QApplication.instance(), mock=True)
+
+
+def _show_scan(app: application.Application) -> None:
+    scan = app.window.views["scan"]
+    app.window.show("scan")
+    scan.set_library(app.config.library_root)
+    QApplication.instance().processEvents()
+
+
+def _show_scan_running(app: application.Application) -> None:
+    _show_scan(app)
+    scan = app.window.views["scan"]
+    scan.begin_scan()
+    scan._run_controls.show()
+    scan.cancel_btn.setEnabled(True)
+    scan.scan_btn.setEnabled(False)
+    scan.stage_label.setText("Discovering 3/5")
+    QApplication.instance().processEvents()
+    time.sleep(0.3)
+    QApplication.instance().processEvents()
+
+
+def _show_review(app: application.Application, archives: list[GameArchive]) -> None:
+    app.window.state.update(scan_result=ScanResult(archives=archives))
+    app.window.show("review")
+    review = app.window.views["review"]
+    review.controller = None
+    try:
+        review.load(archives, download_artwork=False)
+    finally:
+        review.controller = app.window.controller
+    review.select(archives[0])
+    QApplication.instance().processEvents()
+
+
+def _show_review_category(app: application.Application, archives: list[GameArchive]) -> tuple[str, tuple[int, int, int, int] | None]:
+    _show_review(app, archives)
+    review = app.window.views["review"]
+    review.select(archives[0])
+    QApplication.instance().processEvents()
+    combo = review.category_combo
+    combo.setFocus()
+    QApplication.instance().processEvents()
+    try:
+        combo._open_dropdown_menu()
+    except Exception:
+        pass
+    QApplication.instance().processEvents()
+    time.sleep(0.2)
+    QApplication.instance().processEvents()
+    try:
+        dropdown = getattr(combo, "_dropdown_menu_window", None)
+        if dropdown is None:
+            dropdown = getattr(combo, "_dropdown_menu", None)
+        if dropdown is None or not dropdown.isVisible():
+            return "closed", None
+        box = (
+            int(dropdown.x()),
+            int(dropdown.y()),
+            int(dropdown.width()),
+            int(dropdown.height()),
+        )
+        if box[2] <= 0 or box[3] <= 0:
+            return "closed", None
+        return "open", box
+    except Exception:
+        return "closed", None
+
+
+def _seed_organized(app: application.Application, archives: list[GameArchive]) -> None:
+    library = app.config.library_root
+    for archive in archives:
+        title = archive.steam.name or archive.display_name
+        folder = library / archive.decision.category / f"{title} - 2024-03-12"
+        folder.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(folder / f"{title}.zip", "w") as bundle:
+            bundle.writestr("game/data.bin", b"x" * 4096)
+        app.services.organizer.write_metadata(folder, archive)
+        header = archive.artwork.assets.get("header_image")
+        if header and header.is_file():
+            shutil.copyfile(header, folder / f"{asset_prefix(folder, {'name': title})}_grid.jpg")
+        archive.organized_path = folder
+        archive.created_game_dir = True
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Capture UI screenshots for the README")
+    parser.add_argument("--only", nargs="*", choices=OUTPUT_NAMES, help="Only capture these screens")
+    parser.add_argument("--size", default="1600x1000", help="Window size WxH")
+    parser.add_argument("--out", default="docs/screenshots", help="Output directory")
+    parser.add_argument("--keep-sandbox", action="store_true", help="Leave the temp library for inspection")
+    parser.add_argument("--ocr", action="store_true", help="OCR-verify each captured screen")
+    args = parser.parse_args()
+
+    width_str, height_str = args.size.split("x")
+    width, height = int(width_str), int(height_str)
+
+    _dpi_aware()
+    QApplication.instance() or QApplication([])
+    screens_to_capture = args.only or OUTPUT_NAMES
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    sandbox = PROJECT_ROOT / "temp" / "capture-sandbox"
+    if not args.keep_sandbox and sandbox.exists():
+        shutil.rmtree(sandbox, ignore_errors=True)
+    sandbox.mkdir(parents=True, exist_ok=True)
+
+    app = _setup_application(sandbox)
+    archives = _seed(app)
+    QApplication.instance().processEvents()
+    time.sleep(0.3)
+    QApplication.instance().processEvents()
+
+    results: list[tuple[str, int | None, str | None]] = []
+
+    for name in screens_to_capture:
+        try:
+            if name in ("scan", "scan-running", "review", "review-category", "organize", "artwork", "done"):
+                _hide_all_views(app)
+                if name == "scan":
+                    _show_scan(app)
+                elif name == "scan-running":
+                    _show_scan_running(app)
+                elif name == "review":
+                    _show_review(app, archives)
+                elif name == "review-category":
+                    _show_review(app, archives)
+                    review = app.window.views["review"]
+                    review.select(archives[0])
+                    QApplication.instance().processEvents()
+                    combo = review.category_combo
+                    combo.setFocus()
+                    QApplication.instance().processEvents()
+                    try:
+                        combo._open_dropdown_menu()
+                    except Exception:
+                        pass
+                    QApplication.instance().processEvents()
+                    time.sleep(0.5)
+                    QApplication.instance().processEvents()
+                elif name == "organize":
+                    app.window.show("organize")
+                elif name == "artwork":
+                    app.window.show("artwork")
+                    artwork = app.window.views["artwork"]
+                    artwork.show(archives)
+                elif name == "done":
+                    app.window.state.update(scan_result=ScanResult(archives=archives))
+                    app.window.show("done")
+                    done = app.window.views["done"]
+                    done.show(list(archives))
+                QApplication.instance().processEvents()
+                time.sleep(1.0)
+                QApplication.instance().processEvents()
+                size = _capture_window(app.window.window(), out / f"{name}.png")
+            elif name == "catalog":
+                _seed_organized(app, archives)
+                size = _capture_catalog(app, out / f"{name}.png", sandbox, width, height)
+            elif name == "setup":
+                from ui.setup_window import SetupWindow
+                dialog = SetupWindow(app.window.window(), app.config, app.logger)
+                size = _capture_dialog(dialog, out / f"{name}.png")
+                _dismiss_dialog(dialog)
+            elif name == "batch-extract":
+                from ui.batch_extract_window import BatchExtractWindow
+                plan = BatchPlan()
+                plan.destination = app.config.extract_folder
+                plan.category = "Action"
+                plan.items = [
+                    BatchItem(archive=a.path, destination=app.config.extract_folder / a.display_name, name=a.display_name, size=a.size, state=QUEUED)
+                    for a in archives[:3]
+                ]
+                dialog = BatchExtractWindow(app.window.window(), plan, logger=app.logger)
+                size = _capture_dialog(dialog, out / f"{name}.png")
+                _dismiss_dialog(dialog)
+            elif name == "extract-progress":
+                size = _capture_extract_progress(app, archives[0], out / f"{name}.png")
+            elif name == "extract-result":
+                from ui.extract_result_window import ExtractResultWindow
+                dialog = ExtractResultWindow(
+                    app.window.window(),
+                    archives[0].path,
+                    app.config.extract_folder / archives[0].display_name,
+                    True,
+                    "Extracted 5 file(s)",
+                )
+                size = _capture_dialog(dialog, out / f"{name}.png")
+                _dismiss_dialog(dialog)
+            else:
+                raise RuntimeError(f"unknown screen: {name}")
+            results.append((name, size, None))
+            print(f"OK   {name}: {size} bytes")
+        except Exception as exc:
+            results.append((name, None, str(exc)))
+            print(f"FAIL {name}: {exc}")
+
+    if args.ocr:
+        print("\n--- OCR verification ---")
+        for name, size, error in results:
+            if error or size is None:
+                continue
+            png = out / f"{name}.png"
+            if not png.is_file():
+                continue
+            found, missing, forbidden, conf = _ocr_check(png, name)
+            status = "OK" if not missing and not forbidden else "ISSUES"
+            print(f"{status}  {name}: found={found} missing={missing} forbidden={forbidden} conf={conf:.1f}")
+
+    if not args.keep_sandbox:
+        shutil.rmtree(sandbox, ignore_errors=True)
+
+    failures = [r for r in results if r[1] is None]
+    if failures:
+        print(f"\n{len(failures)} screen(s) failed to capture.")
+        return 1
+    print(f"\nAll {len(results)} screen(s) captured.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -160,6 +160,38 @@ def main():
         if dst.exists():
             shutil.rmtree(dst)
         shutil.move(str(src), str(dst))
+
+    # The embedded Python interpreter started by PyInstaller's bootloader sets PYTHONHOME to
+    # _internal/ and looks for its standard library at _internal/Lib/. But build_frozen.py just
+    # moved runtime/ (which contains Lib/) out of _internal/ to the bundle root. Copy Lib/ back
+    # into _internal/ so the embedded interpreter can start before steam_game_organizer.py can
+    # fix sys.path. The full runtime/ stays at the bundle root for the app's runtime/7z.exe.
+    lib_src = BUNDLE / "runtime" / "Lib"
+    lib_dst = internal / "Lib"
+    if lib_src.is_dir() and not lib_dst.exists():
+        shutil.copytree(str(lib_src), str(lib_dst))
+    elif lib_src.is_dir() and lib_dst.exists():
+        shutil.rmtree(lib_dst)
+        shutil.copytree(str(lib_src), str(lib_dst))
+
+    # The embedded interpreter also needs python313._pth inside _internal/ to know where
+    # to find its standard library. Copy it from runtime/ if present.
+    pth_src = BUNDLE / "runtime" / "python313._pth"
+    pth_dst = internal / "python313._pth"
+    if pth_src.is_file() and not pth_dst.exists():
+        shutil.copy2(str(pth_src), str(pth_dst))
+
+    # Qt needs its DLLs (Qt6Core.dll, Qt6Gui.dll, etc.) next to the exe, but PyInstaller
+    # leaves them in _internal/. Copy every .dll from _internal/ to the bundle root so
+    # Qt can find them at startup. Without this, QApplication fails with "This application
+    # failed to start because no Qt platform plugin could be initialized" or a silent
+    # crash, and the UI never opens.
+    for dll in internal.glob("*.dll"):
+        dst = BUNDLE / dll.name
+        if dst.exists():
+            dst.unlink()
+        shutil.copy2(str(dll), str(dst))
+
     for name in FILES:
         src = internal / name
         dst = BUNDLE / name

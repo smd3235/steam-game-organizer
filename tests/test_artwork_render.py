@@ -26,6 +26,7 @@ import sys
 import tempfile
 import unittest
 import zlib
+from PIL import JpegImagePlugin  # noqa: F401 — registers the JPEG encoder/decoder so JPEG artwork can be saved and opened
 from pathlib import Path
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -108,6 +109,8 @@ class TestArtworkRenders(unittest.TestCase):
 
     def _painted(self, result) -> bool:
         self.panel.show(result)
+        self.app.processEvents()
+        self.panel._thread_pool.waitForDone()
         self.app.processEvents()
         return self.panel.photo is not None
 
@@ -207,6 +210,8 @@ class TestArtworkRenders(unittest.TestCase):
         self.panel.label.clear()
         self.panel.show(self.ArtworkResult(path=path))
         self.app.processEvents()
+        self.panel._thread_pool.waitForDone()
+        self.app.processEvents()
         text = self.panel.label.text()
         self.assertIn("pillow", text.lower(), f"the panel did not name the missing decoder: {text!r}")
         self.assertIn("pip install", text.lower(), f"the panel did not say how to fix it: {text!r}")
@@ -256,6 +261,8 @@ class TestArtworkRenders(unittest.TestCase):
         self.panel.label.clear()
         result = self.ArtworkResult(status="cached", path=path, source="steam_cdn", reason="Cache hit")
         self.panel.show(result)
+        self.app.processEvents()
+        self.panel._thread_pool.waitForDone()
         self.app.processEvents()
         text = self.panel.label.text()
         self.assertIn("pillow", text.lower(), f"a cached JPEG without Pillow showed {text!r} instead of naming the missing decoder")
@@ -308,6 +315,8 @@ class TestArtworkRenders(unittest.TestCase):
             panel = ArtworkPanel(self.root)
             self.app.processEvents()
             panel.show(ArtworkResult(path=art, assets={"library_hero": art}))
+            self.app.processEvents()
+            panel._thread_pool.waitForDone()
             self.app.processEvents()
             self.assertIsNotNone(panel.photo, "a valid PNG on disk loaded no image at all")
             self.assertGreater(panel.photo.width(), 0, "the image loaded but has no width")

@@ -26,19 +26,35 @@ from __future__ import annotations
 from pathlib import Path
 import logging
 import os
+import subprocess
 import threading
 import time
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal, QObject
 from PySide6.QtWidgets import (
     QDialog, QFrame, QLabel, QPushButton, QProgressBar,
-    QVBoxLayout, QHBoxLayout, QApplication,
+    QVBoxLayout, QHBoxLayout, QApplication, QMessageBox,
 )
 
+from core.constants import NO_WINDOW
 from ui.theme import load_ui, find_child, ACCENT, ACCENT_HOVER, BG, BORDER, GREEN, MUTED, ORANGE, PANEL2, PANEL3, RED, TEXT, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QProgressBar as _QProgressBar  # noqa: F401
 
 log = logging.getLogger(__name__)
 
 _UI_DIR = Path(__file__).resolve().parent / "forms"
+
+
+class _ExtractSignals(QObject):
+    """Signals emitted from the background extraction thread and delivered to the GUI thread.
+
+    QTimer.singleShot(0, ...) called from a background thread never fires because that thread has
+    no event loop. Signals emitted from a non-GUI thread are automatically delivered via
+    Qt.QueuedConnection to slots living in the GUI thread, which is the correct way to marshal
+    progress updates and completion across threads.
+    """
+    progress = Signal(int, str)
+    finished = Signal(object)
+    error = Signal(str, str)      # title, message
+    status = Signal(str)          # file_label text
 
 
 class ExtractProgressDialog(QDialog):
@@ -54,6 +70,11 @@ class ExtractProgressDialog(QDialog):
         self._on_done = on_done
         self._cancelled = threading.Event()
         self._result = None
+        self._signals = _ExtractSignals()
+        self._signals.progress.connect(self._update_progress)
+        self._signals.finished.connect(self._finish)
+        self._signals.error.connect(self._show_error)
+        self._signals.status.connect(self._set_status)
 
         self.setWindowTitle("Extracting installer…" if needs_install else "Extracting")
         self.setModal(True)
@@ -76,9 +97,13 @@ class ExtractProgressDialog(QDialog):
 
         # --- references to widgets defined in extract_result_window.ui ---
         self._file_label = find_child(self._screen,QLabel, "fileLabel", logger=self._logger)
+        self._dest_label = find_child(self._screen,QLabel, "destLabel", logger=self._logger)
         self._bar = find_child(self._screen,QProgressBar, "bar", logger=self._logger)
-        self._bar.setRange(0, 100)
-        self._bar.setValue(0)
+        # 7-Zip extraction output lists file names, not percentages, so a determinate
+        # 0-100 bar would sit stuck at 0 and look frozen. Use indeterminate (0-0) so
+        # the reader sees activity while 7z works. If 7z ever reports a percentage,
+        # _on_progress switches the bar to determinate.
+        self._bar.setRange(0, 0)
         self._bar.setFixedHeight(16)
         self._elapsed = find_child(self._screen,QLabel, "elapsed", logger=self._logger)
         self._cancel_btn = find_child(self._screen,QPushButton, "cancelBtn", logger=self._logger)
@@ -86,6 +111,12 @@ class ExtractProgressDialog(QDialog):
 
         name_label = find_child(self._screen,QLabel, "nameLabel", logger=self._logger)
         name_label.setText(str(archive.name))
+
+        # Show destination path (shortened if long) so the reader knows where files go.
+        dest_str = str(destination)
+        if len(dest_str) > 90:
+            dest_str = "…" + dest_str[-87:]
+        self._dest_label.setText(dest_str)
 
         self._start_time = time.monotonic()
 
@@ -100,12 +131,24 @@ class ExtractProgressDialog(QDialog):
     def _on_progress(self, stage, percent, name):
         if self._cancelled.is_set():
             return
-        QTimer.singleShot(0, lambda: self._update_progress(percent, name))
+        self._signals.progress.emit(percent, name)
 
     def _update_progress(self, percent, name):
+        # Only switch from indeterminate to determinate when we have a real percentage > 0.
+        # 7-Zip with -bsp1 lists file names, not percentages, so percent=0 means "file name
+        # update, not progress" - keep the busy animation running and just update the label.
+        if percent > 0:
+            if self._bar.maximum() == 0:
+                self._bar.setRange(0, 100)
         self._bar.setValue(int(percent))
         if name:
             self._file_label.setText(name)
+
+    def _show_error(self, title, message):
+        QMessageBox.critical(None, title, message)
+
+    def _set_status(self, text):
+        self._file_label.setText(text)
 
     def _pump_stats(self):
         self._update_stats()
@@ -129,17 +172,59 @@ class ExtractProgressDialog(QDialog):
 
     def _run_extraction(self):
         from services.extract_service import ExtractService
+        from services.extract_result import ExtractResult
 
-        service = ExtractService(self._logger, on_progress=self._on_progress)
-        service.check_space = lambda archive, destination: ""
-        result = service.extract(self._archive, self._destination, password=self._password, cancel=self._cancelled.is_set)
-        self._result = result
-        QTimer.singleShot(0, self._finish)
+        log.info("EXTRACT_RUN", f"archive=[{self._archive.name}] dest=[{self._destination}]")
+        result = None
+        try:
+            service = ExtractService(self._logger, on_progress=self._on_progress)
+            service.check_space = lambda archive, destination: ""
+
+            # Probe the archive on the background thread so the UI never blocks waiting
+            # for 7z to list a large archive. If the probe fails, marshal the error
+            # dialog to the GUI thread and bail out before extraction starts.
+            tool, tool_reason = service.find_tool()
+            log.info("EXTRACT_RUN", f"TOOL_FOUND={bool(tool)} reason=[{tool_reason}]")
+            if not tool:
+                log.warning("EXTRACT_RUN", "NO_EXTRACT_TOOL")
+                self._signals.error.emit("No extraction tool",
+                    "The bundled 7z.exe is missing beside the app, so nothing can be unpacked.\n\n"
+                    "The app's runtime folder should contain 7z.exe. This copy may be incomplete.")
+                result = ExtractResult(self._archive, self._destination, False, "No extraction tool available")
+                return
+
+            probe = subprocess.run([tool, "l", str(self._archive)], stdin=subprocess.DEVNULL,
+                                   capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
+            log.info("EXTRACT_RUN", f"PROBE archive=[{self._archive.name}] rc={probe.returncode}")
+            if probe.returncode != 0:
+                detail = (probe.stdout + probe.stderr).strip()[-300:]
+                log.warning("EXTRACT_RUN", f"PROBE_FAILED archive=[{self._archive.name}] detail=[{detail}]")
+                self._signals.error.emit("Cannot open archive",
+                    f"7-Zip could not read {self._archive.name}.\n\nThe archive may be corrupt, "
+                    f"still being copied, open in another program, or locked by antivirus on this "
+                    f"PC.\n\n7-Zip said: {detail or '(no detail)'}")
+                result = ExtractResult(self._archive, self._destination, False, f"Cannot open archive: {detail or 'unknown error'}")
+                return
+
+            # Probe passed - tell the reader extraction is underway so the dialog
+            # no longer says "Starting…" and looks frozen.
+            self._signals.status.emit("Extracting…")
+
+            result = service.extract(self._archive, self._destination, password=self._password, cancel=self._cancelled.is_set)
+            log.info("EXTRACT_RUN", f"archive=[{self._archive.name}] ok={result.ok} message=[{result.message}]")
+        except Exception as exc:
+            log.exception("EXTRACT_RUN", f"archive=[{self._archive.name}] error={type(exc).__name__}: {exc}")
+            if result is None:
+                result = ExtractResult(self._archive, self._destination, False, str(exc))
+        finally:
+            self._result = result
+            self._signals.finished.emit(result)
 
     def _finish(self):
         result = self._result
         if result is None:
             return
+        log.info("EXTRACT_FINISH", f"archive=[{self._archive.name}] ok={result.ok}")
         if self._on_done:
             try:
                 self._on_done(result)
@@ -181,6 +266,11 @@ class ExtractResultWindow(QDialog):
         main_layout.addWidget(outer)
 
         QTimer.singleShot(50, lambda: self.raise_())
+
+        # Auto-close the result dialog after 3 seconds on success so the reader
+        # isn't stuck clicking "Done" before the handler process can exit.
+        if ok:
+            QTimer.singleShot(3000, self.accept)
 
     def _draw_header(self, layout: QVBoxLayout, ok, needs_install):
         header = QFrame()
@@ -291,7 +381,13 @@ class ExtractResultWindow(QDialog):
         btn_done = QPushButton("Done")
         btn_done.setStyleSheet(f"background-color: {ACCENT if ok else PANEL3}; color: {TEXT}; border: none; border-radius: 4px; padding: 8px 16px; font-weight: bold; font-size: 11px;")
         btn_done.setFixedHeight(38)
+        btn_done.setDefault(True)
+        btn_done.setFocus()
         btn_done.clicked.connect(self.accept)
+        # Enter and Esc both close the result dialog. PySide6's setShortcut takes
+        # the key sequence positionally only - a context keyword raises TypeError.
+        btn_done.setShortcut("Return")
+        btn_done.setShortcut("Esc")
         footer_layout.addWidget(btn_done)
 
         layout.addWidget(footer)
