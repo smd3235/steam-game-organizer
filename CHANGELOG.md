@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-29 — fix(extract): wrapper flatten no longer deletes game files on failure
+- `services/extract_service.py:_flatten_wrapper_folder()`: Reordered so wrapper children are promoted to destination level BEFORE bloat directories are deleted and the wrapper is removed. Previously bloat dirs were deleted first; if the subsequent move failed (e.g. FileNotFoundError), game files could be lost. Now if any move fails, nothing is deleted — the extraction is left as-is and reported as a successful unpack.
+
 ### 2026-12-29 — feat(html): auto-refresh catalog page on regeneration without re-running the app
 - `services/catalog_service.py:generate()`: Writes `catalog-rev.js` (window.__CATALOG_REV = "<timestamp>") on every regeneration, alongside Game Library.html.
 - `services/catalog_service.py:_script()`: Embeds an auto-refresh poller that loads `catalog-rev.js` (cache-busted) every 5 seconds and `location.reload()`s when the timestamp changes, so an open page picks up Extract→Play, Play→Update, etc. within ~5 seconds of the app re-generating the catalog - no need to re-run the app or press F5. Clicking "Refresh catalogue" now fast-polls `catalog-rev.js` every 1.2 seconds for up to 15 attempts and reloads immediately when the timestamp changes. Fixed an infinite-reload bug where the current timestamp was not saved to localStorage before reloading, so every reload saw a different rev and reloaded again.

@@ -312,8 +312,8 @@ class ExtractService:
         # root and must be kept.
         root_files_before = {c.name for c in destination.iterdir() if c.is_file() and not c.is_symlink()}
         try:
-            for bloat in bloat_dirs:
-                shutil.rmtree(bloat)
+            # Phase 1: Promote wrapper children to destination level. Must succeed
+            # before anything is deleted, so a failed flatten never loses data.
             for child in list(wrapper.iterdir()):
                 target = destination / child.name
                 if target.exists():
@@ -322,11 +322,14 @@ class ExtractService:
                     else:
                         target.unlink()
                 shutil.move(str(child), str(target))
+            # Phase 2: All promotions succeeded. Delete bloat dirs and remove wrapper.
+            for bloat in bloat_dirs:
+                shutil.rmtree(bloat)
             wrapper.rmdir()
             self.logger.info("EXTRACT", f"WRAPPER_FLATTENED dest=[{destination}] wrapper=[{wrapper.name}] bloat={[d.name for d in bloat_dirs]}")
         except OSError as exc:
             self.logger.warning("EXTRACT", f"WRAPPER_FLATTEN_FAILED dest=[{destination}] error={type(exc).__name__}: {exc}")
-            root_files_before = set()
+            return destination
         # Remove only the loose FILES that were at destination root before flattening.
         # Promoted game folders (directories) and files promoted from the wrapper are kept.
         try:
