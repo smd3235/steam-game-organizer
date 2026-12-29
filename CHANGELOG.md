@@ -23,6 +23,12 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-29 — feat(html): auto-refresh catalog page on regeneration without re-running the app
+- `services/catalog_service.py:generate()`: Writes `catalog-rev.js` (window.__CATALOG_REV = "<timestamp>") on every regeneration, alongside Game Library.html.
+- `services/catalog_service.py:_script()`: Embeds an auto-refresh poller that loads `catalog-rev.js` (cache-busted) every 30 seconds and `location.reload()`s when the timestamp changes, so an open page picks up Extract→Play, Play→Update, etc. without the user re-running the app.
+- `services/catalog_service.py`: HTML template loads `catalog-rev.js` via a classic `<script src>` tag (the one cross-origin mechanism a `file://` page allows; fetch/XHR are blocked there).
+- `core/handle_uri.py`: `refresh-catalog` handler no longer calls `os.startfile(str(html))` — the auto-reload poller embedded in the page refreshes it instead.
+
 ### 2026-12-29 — fix(protocol): stale registry entry kills catalog buttons when app moves
 - `core/main.py:_ensure_handler_registered()`: previously returned early when the `steamgameorganizer://` registry key existed, without checking whether the command's executable still exists. When the app was moved to a different folder, every Extract/Open/Play/Open Source button in the catalog was a dead link. Now it parses the executable from the first quoted segment of the registered command and re-registers against this checkout's entry point when that path is missing.
 - `core/main.py:_exe_from_command()`: new helper that extracts the executable path from a Windows protocol-handler command value (first quoted segment).
