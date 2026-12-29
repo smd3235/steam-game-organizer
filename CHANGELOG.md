@@ -25,7 +25,7 @@ Each entry starts with a type prefix:
 
 ### 2026-12-29 — feat(html): auto-refresh catalog page on regeneration without re-running the app
 - `services/catalog_service.py:generate()`: Writes `catalog-rev.js` (window.__CATALOG_REV = "<timestamp>") on every regeneration, alongside Game Library.html.
-- `services/catalog_service.py:_script()`: Embeds an auto-refresh poller that loads `catalog-rev.js` (cache-busted) every 30 seconds and `location.reload()`s when the timestamp changes, so an open page picks up Extract→Play, Play→Update, etc. without the user re-running the app. Clicking "Refresh catalogue" now fast-polls `catalog-rev.js` every 1.2 seconds for up to 15 attempts and reloads immediately when the timestamp changes, instead of waiting up to 30 seconds.
+- `services/catalog_service.py:_script()`: Embeds an auto-refresh poller that loads `catalog-rev.js` (cache-busted) every 5 seconds and `location.reload()`s when the timestamp changes, so an open page picks up Extract→Play, Play→Update, etc. within ~5 seconds of the app re-generating the catalog - no need to re-run the app or press F5. Clicking "Refresh catalogue" now fast-polls `catalog-rev.js` every 1.2 seconds for up to 15 attempts and reloads immediately when the timestamp changes.
 - `services/catalog_service.py`: HTML template loads `catalog-rev.js` via a classic `<script src>` tag (the one cross-origin mechanism a `file://` page allows; fetch/XHR are blocked there).
 - `core/handle_uri.py`: `refresh-catalog` handler no longer calls `os.startfile(str(html))` — the auto-reload poller embedded in the page refreshes it instead.
 

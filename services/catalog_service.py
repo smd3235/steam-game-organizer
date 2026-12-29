@@ -1254,7 +1254,7 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
            location.reload();
          }
        }, 1000);
-     }, 30000);
+      }, 5000);
    })();
    function store(key,value){
      try{if(value===undefined){return window.localStorage.getItem(key);}window.localStorage.setItem(key,value);}catch(e){return null;}
@@ -1593,8 +1593,7 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
     refreshBtn.addEventListener('click',function(){
       // Trigger the protocol handler so the app regenerates Game Library.html
       // and catalog-rev.js in the background. Then fast-poll catalog-rev.js and
-      // reload the page the moment the timestamp changes - no need to wait up
-      // to 30 seconds for the background poller.
+      // reload the page the moment the timestamp changes.
       window.location.href=refreshBtn.getAttribute('data-refresh');
       show('Refreshing catalogue…', 2000);
       var attempts=0;
