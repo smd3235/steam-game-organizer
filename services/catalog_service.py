@@ -1861,11 +1861,14 @@ search.addEventListener('input',apply);
       // block or mishandle window.location.href navigation to custom protocol URLs
       // (steamgameorganizer://), especially when the query string contains & between
       // multiple src parameters. Clicking an anchor is the same mechanism the single
-      // Extract buttons use and reliably reaches the protocol handler.
+      // Extract buttons use and reliably reaches the protocol handler. The anchor is
+      // briefly attached to the DOM because some browsers ignore click() on a detached
+      // element.
       var a=document.createElement('a');
       a.href='steamgameorganizer://extract-multi?'+params;
-      a.target='_blank';
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
     });
     function updateMultiCount(){
       var count=document.querySelectorAll('.card-check:checked').length;
