@@ -23,10 +23,10 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
-### 2026-12-30 — feat(html): installed section, install dates, batch UI for all extracts
-- `services/catalog_service.py:_render_installed()`: New embedded "Installed" section at the top of the catalog page. Shows unpacked games in a larger hero layout with full-bleed banner headers, install dates, and big Play/Open buttons — designed to look like an embedded page rather than just another category shelf.
+### 2026-12-30 — feat(html): launcher mode, install dates, batch UI for all extracts
+- `services/catalog_service.py:_render_installed()`: Redesigned as a modern game launcher dashboard with a big featured hero banner (most recently installed game), full-bleed banner art, large Play/Pick launcher/Extract buttons, and big grid cards below. Click the "Launcher" button (game controller icon) in the toolbar to switch to launcher mode showing only installed games; click again for "All Games" to return to categories.
+- `services/catalog_service.py:_script()`: Launcher toggle button in the hero bar switches between category catalog and Installed launcher view. Checkboxes are always visible and clickable. Clicking a card toggles its checkbox. Added a "Play selected" button that launches every checked game via `steamgameorganizer://play?appid=...`.
 - `services/catalog_service.py:_render_card()`: Each unpacked card now shows "Installed [date]" below the title, pulled from the marker's `extracted_at`. CSS: `.install-date` in amber.
-- `services/catalog_service.py:_script()`: Checkboxes are always visible and clickable (no longer disabled, no longer require multi-mode). Clicking a card toggles its checkbox. Added a "Play selected" button that launches every checked game via `steamgameorganizer://play?appid=...`. The "Extract selected" button still requires 2+ selections; "Play selected" works with 1+.
 - `services/catalog_service.py:_render_installed()`: Now passes `stale` to card rendering so stale games in the Installed section correctly show Update instead of Play.
 - `core/handle_uri.py`: Single extract now opens the same batch extract window used for categories and the whole library — one row, one progress bar, consistent UI. Replaces the old single-extract result dialog with the batch window's progress view.
 
