@@ -750,7 +750,7 @@ class CatalogService:
                 if g["archive"] and g["archive"] in unpacked:
                     installed_games.append(g)
         installed_games.sort(key=lambda g: unpacked_at.get(g["archive"], ""), reverse=True)
-        installed_section = self._render_installed(installed_games, unpacked_at, extracted_paths, launch_targets, setup_done, marker_dirs) if installed_games else ""
+        installed_section = self._render_installed(installed_games, unpacked_at, extracted_paths, launch_targets, setup_done, marker_dirs, stale) if installed_games else ""
         sections = installed_section + "".join(self._render_section(name, games, unpacked, needs_install, stale, unpacked_at, extracted_paths, launch_targets, setup_done, marker_dirs) for name, games in categories.items())
         # Split into separate lines because a wall of prose is why this was 287 characters on one line: as a list
         # each point is separately readable, and the whole thing collapses out of the way until it is asked for.
@@ -837,8 +837,9 @@ class CatalogService:
       {remaining_button(sum(1 for games in categories.values() for g in games if g["archive"] and g["archive"] not in unpacked), "Extract remaining", "Unpack only games not already extracted") if total_games else ""}
       <button id="refresh-catalog" class="btn btn-ghost" type="button" data-refresh="{refresh_uri()}" title="Re-scan the library and refresh this page so Unpacked badges match what is on disk">Refresh catalog</button>
       <button id="multi-btn" class="btn btn-warning" type="button" data-multi="select" aria-pressed="false" title="Select games to extract them together">Select games</button>
-    <button id="extract-selected" class="btn btn-accent" type="button" data-multi="extract" title="Select at least two games to extract them together" disabled hidden>Extract <span id="multi-count">0</span></button>
-    <button id="clear-selection" class="btn btn-ghost" type="button" data-multi="clear" title="Clear the selection" hidden>Clear</button>
+     <button id="extract-selected" class="btn btn-accent" type="button" data-multi="extract" title="Select at least two games to extract them together" disabled hidden>Extract <span id="multi-count">0</span></button>
+     <button id="play-selected" class="btn btn-play" type="button" data-multi="play" title="Launch the selected games" disabled hidden>Play <span id="multi-count">0</span></button>
+     <button id="clear-selection" class="btn btn-ghost" type="button" data-multi="clear" title="Clear the selection" hidden>Clear</button>
     <div class="size-toggle">
       <button class="size-btn" data-size="medium" title="Medium cards">M</button>
       <button class="size-btn" data-size="large" title="Large cards">L</button>
@@ -961,7 +962,7 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
   <div class="grid">{cards}</div>
 </section>'''
 
-    def _render_installed(self, games, unpacked_at=None, extracted_paths=None, launch_targets=None, setup_done=None, marker_dirs=None):
+    def _render_installed(self, games, unpacked_at=None, extracted_paths=None, launch_targets=None, setup_done=None, marker_dirs=None, stale=()):
         """Embedded "Installed" hero section at the top of the catalog.
 
         Shows unpacked games in a larger, more dramatic layout - banner art full-bleed,
@@ -973,7 +974,7 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
         launch_targets = launch_targets or {}
         setup_done = setup_done or set()
         marker_dirs = marker_dirs or {}
-        cards = "".join(self._render_card(g, (), (), (), unpacked_at, show_badges=False, extracted_paths=extracted_paths, launch_targets=launch_targets, setup_done=setup_done, marker_dirs=marker_dirs) for g in games)
+        cards = "".join(self._render_card(g, (), (), stale, unpacked_at, show_badges=False, extracted_paths=extracted_paths, launch_targets=launch_targets, setup_done=setup_done, marker_dirs=marker_dirs) for g in games)
         total = sum(int(g.get("archive_size") or 0) for g in games)
         facts = f'<span class="installed-facts">{len(games)} installed'
         if total:
@@ -1225,10 +1226,10 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
             secondary_actions.append(mark_installed_action)
         secondary_open = "".join(secondary_actions)
         archive_abs = escape(str(game["folder"] / game["archive"])) if game["archive"] else ""
-        checkbox = f'<input class="card-check" type="checkbox" disabled aria-label="Select {escape(game["name"])} for batch extraction" data-archive-path="{archive_abs}"{archive_attr}>' if game["archive"] else ""
+        checkbox = f'<input class="card-check" type="checkbox" aria-label="Select {escape(game["name"])}" data-archive-path="{archive_abs}"{archive_attr}>' if game["archive"] else ""
         copy_button = f'<button class="btn btn-copy" data-rel="{escape(game["folder_rel"])}" data-archive="{escape(game["archive"])}" data-copy="" title="Copy the folder path to the clipboard">Copy path</button>' if game["archive"] else ""
         # Keep the checkbox outside the Steam link so selecting a game never activates the link underneath it.
-        return f'''<article class="card" data-search="{escape(haystack)}" data-name="{escape(sort_name)}" data-date="{sort_date_key}" data-size="{sort_size}" data-added="{escape(sort_added)}" data-art="{"1" if game["banner"] else "0"}"{' data-days="' + sort_days + '"' if sort_days else ""}{' data-unpacked="1"' if is_unpacked or is_needs_install else ""}{' data-stale="1"' if is_stale else ""}{genre_attrs}>
+        return f'''<article class="card" data-search="{escape(haystack)}" data-name="{escape(sort_name)}" data-date="{sort_date_key}" data-size="{sort_size}" data-added="{escape(sort_added)}" data-art="{"1" if game["banner"] else "0"}"{' data-days="' + sort_days + '"' if sort_days else ""}{' data-unpacked="1"' if is_unpacked or is_needs_install else ""}{' data-stale="1"' if is_stale else ""}{' data-appid="' + str(appid) + '"' if appid else ''}{genre_attrs}>
   {checkbox}
   {link_open}
     <div class="card-art">
@@ -1854,16 +1855,17 @@ document.addEventListener('keydown',function(event){
      else if(event.key==='?'&&!typing()){event.preventDefault();showShortcuts();}
      else if(event.key==='Escape'){
        if(document.activeElement===search){search.value='';}
-       if(document.body.classList.contains('multi-mode')){
-         document.body.classList.remove('multi-mode');
-         multiBtn.textContent='Select games';
-         multiBtn.setAttribute('aria-pressed','false');
-         extractSelected.hidden=true;
-         clearSelection.hidden=true;
-         document.querySelectorAll('.card').forEach(function(card){card.classList.remove('multi-ready','multi-selected');});
-         document.querySelectorAll('.card-check').forEach(function(cb){cb.checked=false;cb.setAttribute('disabled','');});
-         updateMultiCount();
-       }
+     if(document.body.classList.contains('multi-mode')){
+          document.body.classList.remove('multi-mode');
+          multiBtn.textContent='Select games';
+          multiBtn.setAttribute('aria-pressed','false');
+          extractSelected.hidden=true;
+          playSelected.hidden=true;
+          clearSelection.hidden=true;
+          document.querySelectorAll('.card').forEach(function(card){card.classList.remove('multi-ready','multi-selected');});
+          document.querySelectorAll('.card-check').forEach(function(cb){cb.checked=false;});
+          updateMultiCount();
+        }
        state.genre='';state.noart=false;state.year='';state.unextracted=false;state.hide_extracted=false;
        document.querySelectorAll('.chip-btn.is-active').forEach(function(c){c.classList.remove('is-active');c.setAttribute('aria-pressed','false');});
        document.querySelectorAll('.stat-filter.is-active').forEach(function(t){t.classList.remove('is-active');t.setAttribute('aria-pressed','false');});
@@ -1884,6 +1886,7 @@ search.addEventListener('input',apply);
    // chosen archives into a single extract-multi:// URI so the app unpacks them as one batch.
    var multiBtn=document.getElementById('multi-btn');
    var extractSelected=document.getElementById('extract-selected');
+   var playSelected=document.getElementById('play-selected');
    var clearSelection=document.getElementById('clear-selection');
    var multiCount=document.getElementById('multi-count');
    multiBtn.addEventListener('click',function(){
@@ -1902,10 +1905,9 @@ search.addEventListener('input',apply);
       multiBtn.setAttribute('aria-pressed','true');
       extractSelected.hidden=false;
       clearSelection.hidden=false;
-      document.querySelectorAll('.card-check').forEach(function(cb){
-        cb.removeAttribute('disabled');
-        cb.closest('.card').classList.add('multi-ready');
-      });
+        document.querySelectorAll('.card-check').forEach(function(cb){
+          cb.closest('.card').classList.add('multi-ready');
+        });
       updateMultiCount();
     }
   });
@@ -1932,11 +1934,30 @@ search.addEventListener('input',apply);
       a.click();
       document.body.removeChild(a);
     });
+    playSelected.addEventListener('click',function(){
+      var selected=[];
+      document.querySelectorAll('.card-check:checked').forEach(function(cb){
+        var card=cb.closest('.card');
+        var appid=card.getAttribute('data-appid');
+        if(appid) selected.push(appid);
+      });
+      if(selected.length<1){alert('Select at least one game to launch.');return;}
+      // Launch each game via its own play:// URI so the app opens each one in Steam.
+      selected.forEach(function(appid){
+        var a=document.createElement('a');
+        a.href='steamgameorganizer://play?appid='+encodeURIComponent(appid);
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      });
+    });
     function updateMultiCount(){
       var count=document.querySelectorAll('.card-check:checked').length;
       multiCount.textContent=String(count);
       extractSelected.disabled=count<2;
       extractSelected.title=count<2?'Select at least two games to extract them together':'Extract the selected games';
+      playSelected.disabled=count<1;
+      playSelected.title=count<1?'Select games to launch them':'Launch the selected games';
     }
     document.addEventListener('change',function(event){
       if(event.target.classList.contains('card-check')){
@@ -1944,6 +1965,19 @@ search.addEventListener('input',apply);
         card.classList.toggle('multi-selected',event.target.checked);
         updateMultiCount();
       }
+    });
+    // Card click toggles the checkbox - launcher feel: pick games to launch or extract.
+    // Clicks on buttons, links, and the checkbox itself are handled by their own events.
+    document.addEventListener('click',function(event){
+      var target=event.target;
+      if(target.classList.contains('card-check')||target.closest('.btn')||target.closest('a')||target.closest('input')) return;
+      var card=target.closest('.card');
+      if(!card) return;
+      var cb=card.querySelector('.card-check');
+      if(!cb) return;
+      cb.checked=!cb.checked;
+      card.classList.toggle('multi-selected',cb.checked);
+      updateMultiCount();
     });
    // Status polling during batch runs: re-fetch Game Library.status.js every 5s while a run is active.
    var statusPollTimer=null;
@@ -2228,9 +2262,8 @@ body.card-size-large{--card-min-width:504px;--card-gap:26px;--card-margin-top:26
 .card-art{position:relative;overflow:hidden;background:var(--bg-2);}
 .card img{width:100%;aspect-ratio:460/215;object-fit:cover;background:var(--bg-2);display:block;transition:transform .35s cubic-bezier(.2,.7,.3,1);}
 .card:hover img{transform:scale(1.06);}
-.card-check{position:absolute;top:10px;right:10px;width:24px;height:24px;opacity:0;cursor:pointer;z-index:3;accent-color:var(--accent);}
-body.multi-mode .card-check{opacity:1;}
-body.multi-mode .card.multi-selected{border:2px solid var(--accent);}
+  .card-check{position:absolute;top:10px;right:10px;width:24px;height:24px;opacity:1;cursor:pointer;z-index:3;accent-color:var(--accent);}
+  body.multi-mode .card.multi-selected{border:2px solid var(--accent);}
 body.multi-mode .category-header{opacity:1;visibility:visible;}
 body.multi-mode .badge-done,body.multi-mode .badge-warn,body.multi-mode .badge-install,body.multi-mode .badge-stale{opacity:1;visibility:visible;}
 .scrim{position:absolute;inset:0;background:linear-gradient(180deg,transparent 52%,var(--scrim));opacity:.85;pointer-events:none;}
