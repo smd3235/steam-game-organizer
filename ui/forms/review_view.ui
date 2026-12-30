@@ -19,25 +19,57 @@
      <height>700</height>
     </size>
    </property>
-  <property name="styleSheet">
-   <string notr="true">background-color: #0f1117; border: none;</string>
-  </property>
-  <layout class="QVBoxLayout" name="verticalLayout">
-   <property name="leftMargin">
-    <number>16</number>
+   <property name="styleSheet">
+    <string notr="true">
+      QFrame { background-color: #0f1117; border: none; }
+      QPushButton#acceptDetailBtn { background-color: #48d597; color: #071b12; border: none; border-radius: 10px; padding: 10px 20px; font-weight: bold; font-size: 13px; }
+      QPushButton#acceptDetailBtn:hover { background-color: #5ae3a7; }
+      QPushButton#skipDetailBtn, QPushButton#wrongMatchDetailBtn, QPushButton#useAllBtn, QPushButton#approveAllButton { background-color: #1e2430; color: #f4f7fb; border: 1px solid #303949; border-radius: 10px; padding: 10px 16px; font-weight: bold; font-size: 13px; }
+      QPushButton#skipDetailBtn:hover { background-color: #2a3340; border-color: #5aa9ff; }
+      QPushButton#wrongMatchDetailBtn:hover { background-color: #2a3340; border-color: #5aa9ff; }
+      QPushButton#useAllBtn:hover { background-color: #2a3340; border-color: #5aa9ff; }
+      QPushButton#approveAllButton:hover { background-color: #2a3340; border-color: #5aa9ff; }
+      QPushButton#continueButton { background-color: #7353f5; color: #ffffff; border: none; border-radius: 10px; padding: 10px 24px; font-weight: bold; font-size: 13px; }
+      QPushButton#continueButton:hover { background-color: #785af7; }
+      QPushButton#researchBtn { background-color: #7353f5; color: #ffffff; border: none; border-radius: 10px; padding: 10px 20px; font-weight: bold; font-size: 13px; }
+      QPushButton#researchBtn:hover { background-color: #785af7; }
+      QLineEdit#titleEntry, QLineEdit#searchEntry { background-color: #11151c; color: #f4f7fb; border: 1px solid #303949; border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+      QLineEdit#titleEntry:focus, QLineEdit#searchEntry:focus { border: 1px solid #7353f5; }
+      QLineEdit#titleEntry:hover, QLineEdit#searchEntry:hover { border-color: #5aa9ff; }
+      QComboBox#categoryCombo { background-color: #11151c; color: #f4f7fb; border: 1px solid #303949; border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+      QComboBox#categoryCombo:focus { border: 1px solid #7353f5; }
+      QComboBox#categoryCombo:hover { border-color: #5aa9ff; }
+      QLabel#titleLabel { color: #ffb454; font-weight: bold; font-size: 11px; letter-spacing: 1px; background-color: #0f1117; }
+      QLabel#progress { color: #b8c4d4; font-weight: bold; font-size: 13px; background-color: #0f1117; }
+      QLabel#summary { color: #f4f7fb; font-weight: bold; font-size: 14px; background-color: #0f1117; }
+      QLabel#subtitle { color: #b8c4d4; font-size: 15px; font-weight: bold; background-color: #0f1117; }
+      QLabel#statusBadge { color: #f4f7fb; font-weight: bold; font-size: 13px; background-color: #1e2430; border-radius: 8px; padding: 8px 14px; }
+      QLabel#noSelection { color: #b8c4d4; font-size: 14px; background-color: #0f1117; }
+      QLabel#titleLabel2 { color: #b8c4d4; font-size: 11px; font-weight: bold; background-color: #0f1117; }
+      QFrame#head { background-color: #0f1117; border: none; }
+      QFrame#body { background-color: #0f1117; border: none; }
+      QFrame#listContainer { background-color: #1e2430; border: 1px solid #303949; border-radius: 10px; }
+      QFrame#searchFrame { background-color: #1e2430; border: 1px solid #303949; border-radius: 10px; }
+      QFrame#edit { background-color: #0f1117; border: none; }
+      QFrame#actionBar { background-color: #0f1117; border: none; }
+    </string>
    </property>
-   <property name="topMargin">
-    <number>16</number>
-   </property>
-   <property name="rightMargin">
-    <number>16</number>
-   </property>
-   <property name="bottomMargin">
-    <number>16</number>
-   </property>
-   <property name="spacing">
-    <number>12</number>
-   </property>
+   <layout class="QVBoxLayout" name="verticalLayout">
+    <property name="leftMargin">
+     <number>24</number>
+    </property>
+    <property name="topMargin">
+     <number>24</number>
+    </property>
+    <property name="rightMargin">
+     <number>24</number>
+    </property>
+    <property name="bottomMargin">
+     <number>24</number>
+    </property>
+    <property name="spacing">
+     <number>16</number>
+    </property>
   <item>
    <widget class="QFrame" name="head">
     <property name="styleSheet">

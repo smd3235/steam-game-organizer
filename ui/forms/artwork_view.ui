@@ -14,25 +14,34 @@
      <height>700</height>
     </size>
    </property>
-  <property name="styleSheet">
-   <string notr="true">background-color: #0f1117; border: none;</string>
-  </property>
-  <layout class="QVBoxLayout" name="verticalLayout">
-   <property name="leftMargin">
-    <number>16</number>
+   <property name="styleSheet">
+    <string notr="true">
+      QFrame { background-color: #0f1117; border: none; }
+      QPushButton#doneBtn { background-color: #7353f5; color: #ffffff; border: none; border-radius: 10px; padding: 10px 24px; font-weight: bold; font-size: 13px; }
+      QPushButton#doneBtn:hover { background-color: #785af7; }
+      QLabel#stageLabel { color: #ffb454; font-weight: bold; font-size: 11px; letter-spacing: 1px; background-color: #0f1117; }
+      QLabel#titleLabel { color: #f4f7fb; font-weight: bold; font-size: 28px; background-color: #0f1117; }
+      QLabel#summary { color: #b8c4d4; font-size: 13px; background-color: #0f1117; }
+      QFrame#actions { background-color: #0f1117; border: none; }
+      QScrollArea#scrollArea { background-color: #0f1117; border: none; }
+    </string>
    </property>
-   <property name="topMargin">
-    <number>16</number>
-   </property>
-   <property name="rightMargin">
-    <number>16</number>
-   </property>
-   <property name="bottomMargin">
-    <number>16</number>
-   </property>
-   <property name="spacing">
-    <number>12</number>
-   </property>
+   <layout class="QVBoxLayout" name="verticalLayout">
+    <property name="leftMargin">
+     <number>28</number>
+    </property>
+    <property name="topMargin">
+     <number>28</number>
+    </property>
+    <property name="rightMargin">
+     <number>28</number>
+    </property>
+    <property name="bottomMargin">
+     <number>28</number>
+    </property>
+    <property name="spacing">
+     <number>20</number>
+    </property>
   <item>
    <widget class="QLabel" name="stageLabel">
     <property name="text">

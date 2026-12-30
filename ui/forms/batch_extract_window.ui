@@ -23,28 +23,47 @@
   <property name="windowTitle">
    <string>Batch Extract</string>
   </property>
-  <property name="styleSheet">
-   <string notr="true">background-color: #0f1117;</string>
-  </property>
+   <property name="styleSheet">
+    <string notr="true">
+      QDialog { background-color: #0f1117; }
+      QPushButton#cancelBtn { background-color: #ffb454; color: #071b12; border: none; border-radius: 10px; padding: 10px 20px; font-weight: bold; font-size: 13px; }
+      QPushButton#cancelBtn:hover { background-color: #ffc474; }
+      QPushButton#closeBtn { background-color: #1e2430; color: #f4f7fb; border: 1px solid #303949; border-radius: 10px; padding: 10px 20px; font-weight: bold; font-size: 13px; }
+      QPushButton#closeBtn:hover { background-color: #2a3340; border-color: #5aa9ff; }
+      QProgressBar { background-color: #1e2430; border: 1px solid #303949; border-radius: 8px; text-align: center; color: #f4f7fb; font-size: 11px; font-weight: bold; }
+      QProgressBar::chunk { background-color: #7353f5; border-radius: 7px; }
+      QLabel#titleLabel { color: #f4f7fb; font-weight: bold; font-size: 20px; background-color: #0f1117; }
+      QLabel#headerCount { color: #b8c4d4; font-size: 14px; background-color: #0f1117; }
+      QLabel#descLabel { color: #b8c4d4; font-size: 13px; background-color: #0f1117; }
+      QLabel#headerDest { color: #b8c4d4; font-size: 13px; background-color: #0f1117; }
+      QLabel#remaining { color: #b8c4d4; font-size: 13px; background-color: #0f1117; }
+      QLabel#metrics { color: #b8c4d4; font-size: 13px; background-color: #0f1117; }
+      QLabel#summary { color: #f4f7fb; font-size: 12px; background-color: #0f1117; }
+      QFrame#tableContainer { background-color: #171b24; border-radius: 12px; border: none; }
+      QFrame#footerContainer { background-color: #0f1117; border: none; }
+      QFrame#btnFrame { background-color: #0f1117; border: none; }
+      QFrame#progressFrame { background-color: #0f1117; border: none; }
+    </string>
+   </property>
   <property name="modal">
    <bool>true</bool>
   </property>
-  <layout class="QVBoxLayout" name="verticalLayout">
-   <property name="leftMargin">
-    <number>20</number>
-   </property>
-   <property name="topMargin">
-    <number>20</number>
-   </property>
-   <property name="rightMargin">
-    <number>20</number>
-   </property>
-   <property name="bottomMargin">
-    <number>20</number>
-   </property>
-   <property name="spacing">
-    <number>16</number>
-   </property>
+   <layout class="QVBoxLayout" name="verticalLayout">
+    <property name="leftMargin">
+     <number>28</number>
+    </property>
+    <property name="topMargin">
+     <number>28</number>
+    </property>
+    <property name="rightMargin">
+     <number>28</number>
+    </property>
+    <property name="bottomMargin">
+     <number>28</number>
+    </property>
+    <property name="spacing">
+     <number>20</number>
+    </property>
   <item>
    <widget class="QLabel" name="titleLabel">
     <property name="text">

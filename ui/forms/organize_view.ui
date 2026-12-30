@@ -17,25 +17,47 @@
      <height>700</height>
     </size>
    </property>
-  <property name="styleSheet">
-   <string notr="true">background-color: #0f1117; border: none;</string>
-  </property>
-  <layout class="QVBoxLayout" name="verticalLayout">
-   <property name="leftMargin">
-    <number>16</number>
+   <property name="styleSheet">
+    <string notr="true">
+      QFrame { background-color: #0f1117; border: none; }
+      QPushButton#startBtn { background-color: #7353f5; color: #ffffff; border: none; border-radius: 10px; padding: 10px 24px; font-weight: bold; font-size: 13px; }
+      QPushButton#startBtn:hover { background-color: #785af7; }
+      QPushButton#cancelBtn { background-color: #ff667d; color: #ffffff; border: none; border-radius: 10px; padding: 10px 20px; font-weight: bold; font-size: 13px; }
+      QPushButton#cancelBtn:hover { background-color: #ff7a8f; }
+      QPushButton#cancelBtn:pressed { background-color: #e65368; }
+      QCheckBox { color: #f4f7fb; font-size: 13px; background-color: #0f1117; spacing: 8px; }
+      QCheckBox::indicator { width: 20px; height: 20px; border-radius: 6px; border: 1px solid #303949; background-color: #11151c; }
+      QCheckBox::indicator:checked { background-color: #7353f5; border: 1px solid #7353f5; }
+      QTextEdit#list, QTextEdit#feed { background-color: #1e2430; color: #f4f7fb; border: 1px solid #303949; border-radius: 10px; font-size: 12px; }
+      QTextEdit#list:focus, QTextEdit#feed:focus { border: 1px solid #7353f5; }
+      QLabel#stageLabel { color: #ffb454; font-weight: bold; font-size: 11px; letter-spacing: 1px; background-color: #0f1117; }
+      QLabel#titleLabel { color: #f4f7fb; font-weight: bold; font-size: 28px; background-color: #0f1117; }
+      QLabel#planLabel { color: #b8c4d4; font-size: 13px; background-color: #0f1117; }
+      QLabel#planHeader { color: #ffb454; font-weight: bold; font-size: 11px; background-color: #1e2430; }
+      QLabel#fileLabel { color: #f4f7fb; font-weight: bold; font-size: 14px; background-color: #1e2430; }
+      QLabel#pressure, QLabel#metrics { color: #b8c4d4; font-size: 13px; background-color: #1e2430; }
+      QFrame#btnRow { background-color: #0f1117; border: none; }
+      QFrame#work { background-color: #1e2430; border: 1px solid #303949; border-radius: 12px; }
+      QFrame#feedFrame { background-color: #1e2430; border: none; border-radius: 12px; }
+      QFrame#footerFrame { background-color: #1e2430; border: none; border-radius: 12px; }
+    </string>
    </property>
-   <property name="topMargin">
-    <number>16</number>
-   </property>
-   <property name="rightMargin">
-    <number>16</number>
-   </property>
-   <property name="bottomMargin">
-    <number>16</number>
-   </property>
-   <property name="spacing">
-    <number>12</number>
-   </property>
+   <layout class="QVBoxLayout" name="verticalLayout">
+    <property name="leftMargin">
+     <number>28</number>
+    </property>
+    <property name="topMargin">
+     <number>28</number>
+    </property>
+    <property name="rightMargin">
+     <number>28</number>
+    </property>
+    <property name="bottomMargin">
+     <number>28</number>
+    </property>
+    <property name="spacing">
+     <number>20</number>
+    </property>
   <item>
    <widget class="QLabel" name="stageLabel">
     <property name="text">

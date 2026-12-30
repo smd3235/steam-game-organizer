@@ -15,7 +15,20 @@
     <string>Extracting</string>
    </property>
    <property name="styleSheet">
-    <string notr="true">background-color: #0f1117;</string>
+    <string notr="true">
+      QDialog { background-color: #0f1117; }
+      QPushButton#cancelBtn { background-color: #1e2430; color: #f4f7fb; border: 1px solid #303949; border-radius: 10px; padding: 10px 20px; font-weight: bold; font-size: 13px; }
+      QPushButton#cancelBtn:hover { background-color: #2a3340; border-color: #5aa9ff; }
+      QProgressBar { background-color: #1e2430; border: 1px solid #303949; border-radius: 8px; text-align: center; color: #f4f7fb; font-size: 11px; font-weight: bold; }
+      QProgressBar::chunk { background-color: #7353f5; border-radius: 7px; }
+      QLabel#titleLabel { color: #b8c4d4; font-size: 13px; background-color: #0f1117; }
+      QLabel#nameLabel { color: #f4f7fb; font-weight: bold; font-size: 16px; background-color: #0f1117; }
+      QLabel#fileLabel { color: #b8c4d4; font-size: 13px; background-color: #0f1117; }
+      QLabel#destLabel { color: #9aa6b7; font-size: 12px; background-color: #0f1117; }
+      QLabel#elapsed { color: #b8c4d4; font-size: 13px; background-color: #0f1117; }
+      QFrame#outer { background-color: #0f1117; border: none; }
+      QFrame#footer { background-color: #0f1117; border: none; }
+    </string>
    </property>
    <property name="modal">
     <bool>true</bool>
