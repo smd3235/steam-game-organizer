@@ -23,6 +23,10 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-30 — fix(html): extract button stays when flatten fails
+- `services/extract_service.py:extract()`: Writes `EXTRACT_COMPLETE` log with file count, byte count, destination, and flatten status for debugging. Adds `flattened` field to `.sgo-extract-info` marker. Auto-discovery of launch_target is skipped when flatten failed — files may be split between root and wrapper dirs, so the Play button won't appear and the user can use "Pick launcher" manually once files are in the right place.
+- `services/catalog_service.py:_unpacked_archives()`: Skips auto-launcher discovery when `marker.flattened` is False, so Extract stays on screen instead of showing Play for an incomplete extraction.
+
 ### 2026-12-30 — fix(launcher): Steam name discovery false-positives on short ignore tokens
 - `services/discover_game_launchers.py`: Token matching changed from raw substring to whole-word matching. The ignore token "ea" (for EA/Origin launcher) was matching inside "bears" in `Bottled by bears.exe`, causing the game's exe to be treated as bloat and auto-discovery to find zero candidates — so the Play button never appeared. Tokens now match only against alphanumeric words in the filename (a word equals or starts with the token), so "ea" still matches `ea.exe` but not `bears.exe`, and "unins" still matches `unins000.exe`. Same fix applied to `LAUNCHER_PREFER_TOKENS` scoring and the "launcher" penalty.
 

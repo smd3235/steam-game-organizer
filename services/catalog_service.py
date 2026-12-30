@@ -611,7 +611,9 @@ class CatalogService:
             # Auto-discover a launcher when none was saved: if exactly one plausible exe
             # exists under the extracted root, save it so Play works without Pick launcher.
             # Persist it back to the marker so it survives across catalog regens.
-            if name not in launch_targets and not marker.get("needs_install"):
+            # Only auto-discover when flatten succeeded - if flatten failed, files may be
+            # split between root and wrapper dirs and any launcher found could be incomplete.
+            if name not in launch_targets and not marker.get("needs_install") and marker.get("flattened", True):
                 try:
                     from services.discover_game_launchers import discover_game_launchers
                     _candidates = discover_game_launchers(found)

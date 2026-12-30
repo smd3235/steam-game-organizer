@@ -580,13 +580,14 @@ class ExtractService:
             message = f"Extracted {len(files)} file(s) to {content_dest} (installer archive; {action})"
         else:
             message = f"Extracted {len(files)} file(s) to {content_dest}"
+        self.logger.info("EXTRACT", f"EXTRACT_COMPLETE archive=[{archive.name}] files=[{len(files)}] bytes=[{extracted}] dest=[{content_dest}] flattened=[{flattened}] ok=True")
         # Write an extraction marker so the catalog can detect when the archive
         # has changed since the last extraction. Best-effort: a marker that cannot
         # be written must never turn a success into a failure.
         try:
             import json as _json
 
-            info = {"archive_size": archive.stat().st_size, "archive_mtime_ns": archive.stat().st_mtime_ns, "extracted_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "extracted_root": str(content_dest), "needs_install": bool(needs_install)}
+            info = {"archive_size": archive.stat().st_size, "archive_mtime_ns": archive.stat().st_mtime_ns, "extracted_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "extracted_root": str(content_dest), "needs_install": bool(needs_install), "flattened": flattened}
             for _k in ("launch_target", "setup_done", "installed_at"):
                 _v = preserved_marker.get(_k)
                 if _v not in (None, ""):
@@ -594,7 +595,9 @@ class ExtractService:
             # Auto-detect the game's main exe when not an installer and no saved target exists.
             # If exactly one plausible candidate is found, save it as launch_target so Play
             # works immediately without making the user pick a launcher manually.
-            if not needs_install and not info.get("launch_target"):
+            # Only auto-detect when flatten succeeded - if flatten failed, files may be split
+            # between root and wrapper dirs and any launcher found could be incomplete.
+            if not needs_install and not info.get("launch_target") and flattened:
                 try:
                     _candidates = discover_game_launchers(content_dest)
                     if len(_candidates) == 1:
