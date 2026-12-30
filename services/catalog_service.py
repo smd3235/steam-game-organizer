@@ -981,102 +981,16 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
 </section>'''
 
     def _render_installed(self, games, unpacked_at=None, extracted_paths=None, launch_targets=None, setup_done=None, marker_dirs=None, stale=()):
-        """Embedded "Installed" hero section at the top of the catalog.
-
-        Shows unpacked games in a larger, more dramatic layout - banner art full-bleed,
-        install date, and big Play/Open buttons. Designed to look like an embedded page
-        rather than just another category shelf.
-        """
+        """Embedded Installed launcher section — shows only unpacked games in a
+        clean grid designed to look like a game launcher dashboard."""
         unpacked_at = unpacked_at or {}
         extracted_paths = extracted_paths or {}
         launch_targets = launch_targets or {}
         setup_done = setup_done or set()
         marker_dirs = marker_dirs or {}
         stale = stale or set()
+        cards = "".join(self._render_card(g, (), (), stale, unpacked_at, show_badges=False, extracted_paths=extracted_paths, launch_targets=launch_targets, setup_done=setup_done, marker_dirs=marker_dirs) for g in games)
         total = sum(int(g.get("archive_size") or 0) for g in games)
-        # Featured game: most recently installed game with artwork, or first with artwork,
-        # or first overall. Gets the big featured slot at the top of the launcher.
-        featured = None
-        for g in games:
-            if g["banner"] and g["archive"] not in stale:
-                featured = g
-                break
-        if featured is None:
-            for g in games:
-                if g["archive"] not in stale:
-                    featured = g
-                    break
-        if featured is None and games:
-            featured = games[0]
-        others = [g for g in games if g is not featured]
-        # Featured hero banner
-        featured_html = ""
-        if featured:
-            art = f"{banner_data_uri(featured['name'])}" if not featured["banner"] else escape(featured["banner"])
-            appid = featured["appid"]
-            linked = bool(appid)
-            steam_button = f'<a class="btn btn-steam" href="{steam_protocol_url(appid)}" title="Open in the Steam client">Open in Steam</a>' if linked else ""
-            feature_date = unpacked_at.get(featured["archive"], "")
-            size_mb = int(featured.get("archive_size") or 0)
-            size_txt = escape(human_size(size_mb)) if size_mb else ""
-            # Data attributes for applyLinks() to build protocol URIs on the featured buttons.
-            feat_folder_attr = f' data-rel="{escape(featured["folder_rel"])}"'
-            feat_archive_attr = f' data-archive="{escape(featured["archive"])}"' if featured["archive"] else ""
-            feat_extracted_path = extracted_paths.get(featured["archive"], "")
-            if feat_extracted_path:
-                try:
-                    feat_extracted_path = str(Path(feat_extracted_path))
-                except Exception:
-                    feat_extracted_path = ""
-            feat_extracted_path_attr = f' data-extracted-path="{escape(feat_extracted_path)}"' if feat_extracted_path else ""
-            feat_launch_target = launch_targets.get(featured["archive"], "")
-            if feat_launch_target:
-                try:
-                    feat_launch_target = str(Path(feat_launch_target))
-                except Exception:
-                    feat_launch_target = ""
-            feat_launch_target_attr = f' data-launch-target="{escape(feat_launch_target)}"' if feat_launch_target else ""
-            feat_marker_dir = marker_dirs.get(featured["archive"], "")
-            if feat_marker_dir:
-                try:
-                    feat_marker_dir = str(Path(feat_marker_dir))
-                except Exception:
-                    feat_marker_dir = ""
-            feat_marker_dir_attr = f' data-marker-dir="{escape(feat_marker_dir)}"' if feat_marker_dir else ""
-            feat_state_attrs = f"{feat_extracted_path_attr}{feat_launch_target_attr}{feat_marker_dir_attr}"
-            play_action = ""
-            pick_action = ""
-            if feat_launch_target and featured["archive"] not in stale:
-                try:
-                    if Path(str(feat_launch_target)).is_file():
-                        play_action = f'<a class="btn btn-play-lg" href="#" data-play="1"{feat_state_attrs} title="Play {escape(featured["name"])}">Play {escape(featured["name"])}</a>'
-                    else:
-                        pick_action = f'<a class="btn btn-pick-lg" href="#" data-pick-launcher="1"{feat_state_attrs} title="Choose launcher for {escape(featured["name"])}">Pick launcher</a>'
-                except Exception:
-                    pick_action = f'<a class="btn btn-pick-lg" href="#" data-pick-launcher="1"{feat_state_attrs} title="Choose launcher for {escape(featured["name"])}">Pick launcher</a>'
-            else:
-                pick_action = f'<a class="btn btn-pick-lg" href="#" data-pick-launcher="1"{feat_state_attrs} title="Choose launcher for {escape(featured["name"])}">Pick launcher</a>'
-            extract_action = ""
-            if featured["archive"] and featured["archive"] not in unpacked_at:
-                extract_action = f'<a class="btn btn-extract" href="#" data-extract="1"{feat_folder_attr}{feat_archive_attr}{feat_state_attrs} title="Extract {escape(featured["name"])}">Extract</a>'
-            featured_html = f'''<section class="launcher-featured">
-  <div class="featured-art" style="--art:url('{art}')">
-    <div class="featured-gradient"></div>
-    <div class="featured-content">
-      <span class="featured-category">{escape(featured["category"])}</span>
-      <h1 class="featured-title">{escape(featured["name"])}</h1>
-      <p class="featured-date">Installed {escape(feature_date)}</p>
-      <p class="featured-size">{size_txt}</p>
-      <div class="featured-actions">
-        {play_action}
-        {pick_action}
-        {extract_action}
-        {steam_button}
-      </div>
-    </div>
-  </div>
-</section>'''
-        grid_cards = "".join(self._render_card(g, (), (), stale, unpacked_at, show_badges=False, extracted_paths=extracted_paths, launch_targets=launch_targets, setup_done=setup_done, marker_dirs=marker_dirs) for g in others)
         facts = f'<span class="installed-facts">{len(games)} installed'
         if total:
             facts += f' <span class="dot">•</span> {escape(human_size(total))}'
@@ -1092,8 +1006,7 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
       <button class="jump-top" type="button" title="Jump back to the top of the catalog">&#8593; Top</button>
     </div>
   </div>
-  {featured_html}
-  <div class="grid grid-launcher">{grid_cards}</div>
+  <div class="grid grid-launcher">{cards}</div>
 </section>'''
 
     def _render_card(self, game, unpacked=(), needs_install=(), stale=(), unpacked_at=None, show_badges=True, extracted_paths=None, launch_targets=None, setup_done=None, marker_dirs=None):
@@ -1327,7 +1240,7 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
             secondary_actions.append(mark_installed_action)
         secondary_open = "".join(secondary_actions)
         archive_abs = escape(str(game["folder"] / game["archive"])) if game["archive"] else ""
-        checkbox = f'<input class="card-check" type="checkbox" aria-label="Select {escape(game["name"])}" data-archive-path="{archive_abs}"{archive_attr}>' if game["archive"] else ""
+        checkbox = f'<input class="card-check" type="checkbox" disabled aria-label="Select {escape(game["name"])} for batch extraction" data-archive-path="{archive_abs}"{archive_attr}>' if game["archive"] else ""
         copy_button = f'<button class="btn btn-copy" data-rel="{escape(game["folder_rel"])}" data-archive="{escape(game["archive"])}" data-copy="" title="Copy the folder path to the clipboard">Copy path</button>' if game["archive"] else ""
         # Keep the checkbox outside the Steam link so selecting a game never activates the link underneath it.
         return f'''<article class="card" data-search="{escape(haystack)}" data-name="{escape(sort_name)}" data-date="{sort_date_key}" data-size="{sort_size}" data-added="{escape(sort_added)}" data-art="{"1" if game["banner"] else "0"}"{' data-days="' + sort_days + '"' if sort_days else ""}{' data-unpacked="1"' if is_unpacked or is_needs_install else ""}{' data-stale="1"' if is_stale else ""}{' data-appid="' + str(appid) + '"' if appid else ''}{genre_attrs}>
@@ -1996,6 +1909,7 @@ search.addEventListener('input',apply);
       multiBtn.textContent='Select games';
       multiBtn.setAttribute('aria-pressed','false');
       extractSelected.hidden=true;
+      playSelected.hidden=true;
       clearSelection.hidden=true;
       document.querySelectorAll('.card').forEach(function(card){card.classList.remove('multi-ready','multi-selected');});
       document.querySelectorAll('.card-check').forEach(function(cb){cb.checked=false;cb.setAttribute('disabled','');});
@@ -2007,6 +1921,7 @@ search.addEventListener('input',apply);
       extractSelected.hidden=false;
       clearSelection.hidden=false;
         document.querySelectorAll('.card-check').forEach(function(cb){
+          cb.removeAttribute('disabled');
           cb.closest('.card').classList.add('multi-ready');
         });
       updateMultiCount();
@@ -2068,8 +1983,9 @@ search.addEventListener('input',apply);
       }
     });
     // Card click toggles the checkbox - launcher feel: pick games to launch or extract.
-    // Clicks on buttons, links, and the checkbox itself are handled by their own events.
+    // Only works in multi-select mode; normal clicks on cards do nothing.
     document.addEventListener('click',function(event){
+      if(!document.body.classList.contains('multi-mode')) return;
       var target=event.target;
       if(target.classList.contains('card-check')||target.closest('.btn')||target.closest('a')||target.closest('input')) return;
       var card=target.closest('.card');
@@ -2390,7 +2306,8 @@ body.card-size-large{--card-min-width:504px;--card-gap:26px;--card-margin-top:26
 .card-art{position:relative;overflow:hidden;background:var(--bg-2);}
 .card img{width:100%;aspect-ratio:460/215;object-fit:cover;background:var(--bg-2);display:block;transition:transform .35s cubic-bezier(.2,.7,.3,1);}
 .card:hover img{transform:scale(1.06);}
-  .card-check{position:absolute;top:10px;right:10px;width:24px;height:24px;opacity:1;cursor:pointer;z-index:3;accent-color:var(--accent);}
+  .card-check{position:absolute;top:10px;right:10px;width:24px;height:24px;opacity:0;cursor:pointer;z-index:3;accent-color:var(--accent);}
+  body.multi-mode .card-check{opacity:1;}
   body.multi-mode .card.multi-selected{border:2px solid var(--accent);}
 body.multi-mode .category-header{opacity:1;visibility:visible;}
 body.multi-mode .badge-done,body.multi-mode .badge-warn,body.multi-mode .badge-install,body.multi-mode .badge-stale{opacity:1;visibility:visible;}
@@ -2505,9 +2422,21 @@ body.multi-mode .badge-done,body.multi-mode .badge-warn,body.multi-mode .badge-i
   .btn-launcher[aria-pressed="true"]{background:var(--accent);color:#000;border-color:var(--accent);}
   /* Hide categories when launcher mode is active */
   body.launcher-mode section.category:not(#installed){display:none;}
-  body.launcher-mode header.hero{background:linear-gradient(to bottom,#0a0d17,#070a12);}
-  body.launcher-mode .bar{background:#070a12;}
+  body.launcher-mode header.hero{background:linear-gradient(to bottom,#0a0d17,#070a12);padding:14px 28px;}
+  body.launcher-mode .bar{display:none;}
   body.launcher-mode .launcher-view{display:block;}
+  body.launcher-mode .category-header{background:var(--panel);border:none;box-shadow:none;}
+  body.launcher-mode .category-header::before{display:none;}
+  body.launcher-mode .category-header::after{display:none;}
+  body.launcher-mode .launcher-header{position:static;padding:0;margin-bottom:16px;background:none;border:none;}
+  body.launcher-mode .launcher-title{margin-bottom:0;}
+  body.launcher-mode .launcher-title h2{font-size:2rem;letter-spacing:-.03em;}
+  body.launcher-mode .launcher-actions{margin-left:auto;}
+  body.launcher-mode .featured-art{height:320px;border-radius:20px;}
+  body.launcher-mode .featured-title{font-size:2.6rem;}
+  body.launcher-mode .launcher-featured{margin-bottom:24px;}
+  body.launcher-mode .grid-launcher{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;}
+  body.launcher-mode .grid-launcher .card{min-height:320px;}
   /* --- Polish: glow effects, category accents, and micro-interactions --- */
   /* Cards: inner glow on hover, category color pulse, and scrim */
   .card::after{content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;
