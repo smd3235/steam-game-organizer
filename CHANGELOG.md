@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-30 — fix(extract): wrapper flatten and bloat cleanup never delete game files
+- `services/extract_service.py:_flatten_wrapper_folder()`: Now returns `(destination, success)`. Wrapper children are promoted to destination level BEFORE any bloat directories are deleted. If any move fails, nothing is deleted — the extraction is left as-is and reports success with files intact.
+- `services/extract_service.py:_cleanup_root_bloat()`: New `remove_dirs` parameter. When flatten failed, directory removal is skipped so a wrapper directory still holding game files is never deleted. File cleanup (readmes, shortcuts, etc.) always runs.
+- `services/extract_service.py:extract()`: Passes flatten success/failure to `_cleanup_root_bloat`, so directory cleanup only runs when flatten completed without error.
+
 ### 2026-12-30 — fix(batch): catalog regenerated after batch extract so Play button appears
 - `core/handle_batch_uri.py:finished()`: After a batch extract completes, regenerate the catalog so auto-discovery can find launchers for just-extracted games and the Play button appears instead of just "Open extracted". Previously the batch path wrote status but never regenerated the catalog, so games extracted via batch never got a launch_target saved and always showed "Open extracted" instead of "Play".
 - `services/catalog_service.py:_unpacked_archives()`: When auto-discovering a single launcher for an extracted game, persist it back to the `.sgo-extract-info` marker via `update_extract_marker(..., launch_target=...)` so it survives across catalog regens instead of being re-discovered every time.

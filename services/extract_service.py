@@ -282,10 +282,10 @@ class ExtractService:
         try:
             children = list(destination.iterdir())
         except OSError:
-            return destination
+            return destination, True
         dirs = [c for c in children if c.is_dir() and not c.is_symlink()]
         if not dirs:
-            return destination
+            return destination, True
         # Pick the directory with the most files as the wrapper. Other directories
         # are bloat (e.g. _CommonRedist redistributables) and get deleted.
         # One rglob over the destination tallies every file under its top-level parent,
@@ -300,7 +300,7 @@ class ExtractService:
                 if top in dir_map:
                     file_counts[top] = file_counts.get(top, 0) + 1
         except OSError:
-            return destination
+            return destination, True
         wrapper = max(dirs, key=lambda d: file_counts.get(d.name, 0))
         bloat_dirs = [d for d in dirs if d != wrapper]
         # Names of files inside the wrapper. Root bloat files that share a name with
@@ -327,9 +327,10 @@ class ExtractService:
                 shutil.rmtree(bloat)
             wrapper.rmdir()
             self.logger.info("EXTRACT", f"WRAPPER_FLATTENED dest=[{destination}] wrapper=[{wrapper.name}] bloat={[d.name for d in bloat_dirs]}")
+            return destination, True
         except OSError as exc:
             self.logger.warning("EXTRACT", f"WRAPPER_FLATTEN_FAILED dest=[{destination}] error={type(exc).__name__}: {exc}")
-            return destination
+            return destination, False
         # Remove only the loose FILES that were at destination root before flattening.
         # Promoted game folders (directories) and files promoted from the wrapper are kept.
         try:
@@ -343,12 +344,16 @@ class ExtractService:
             self.logger.warning("EXTRACT", f"BLOAT_CLEANUP_FAILED dest=[{destination}] error={type(exc).__name__}: {exc}")
         return destination
 
-    def _cleanup_root_bloat(self, destination: Path) -> None:
+    def _cleanup_root_bloat(self, destination: Path, remove_dirs: bool = True) -> None:
         """Remove known bloat files and directories from the extraction root.
 
         Runs even when there is no wrapper directory to flatten, so flat extractions
         that dump install instructions and site shortcuts at root get cleaned too.
         Only root-level entries are checked; game content inside subdirectories is never touched.
+
+        `remove_dirs` controls whether bloat directories are deleted. When flatten
+        failed, a wrapper directory may still hold game files and must not be deleted,
+        so directory removal is skipped. File cleanup (readmes, shortcuts, etc.) always runs.
         """
         try:
             children = list(destination.iterdir())
@@ -358,7 +363,7 @@ class ExtractService:
             name = child.name
             name_lower = name.lower()
             if child.is_dir() and not child.is_symlink():
-                if any(fnmatch.fnmatch(name_lower, pat.lower()) for pat in BLOAT_DIR_NAMES):
+                if remove_dirs and any(fnmatch.fnmatch(name_lower, pat.lower()) for pat in BLOAT_DIR_NAMES):
                     try:
                         shutil.rmtree(child)
                         self.logger.info("EXTRACT", f"BLOAT_DIR_REMOVED dest=[{destination}] name=[{name}]")
@@ -528,13 +533,15 @@ class ExtractService:
         # Installer archives keep their wrapper folder inside Needs Install, so only flatten
         # when this is not an installer.
         content_dest = destination
+        flattened = True  # No wrapper to flatten = nothing failed
         if not needs_install:
             installer_signature = find_installer(destination, entries=files)
             if installer_signature is None:
-                content_dest = self._flatten_wrapper_folder(destination, files=files)
-        # Clean root bloat (install instructions, site shortcuts, redistributables) even when
-        # there was no wrapper directory to flatten - flat extractions dump these at root too.
-        self._cleanup_root_bloat(destination)
+                content_dest, flattened = self._flatten_wrapper_folder(destination, files=files)
+        # Clean root bloat (install instructions, site shortcuts) always. Only remove
+        # bloat directories when flatten succeeded - if flatten failed, a wrapper
+        # directory may still hold game files and must not be deleted.
+        self._cleanup_root_bloat(destination, remove_dirs=flattened if not needs_install else True)
         # An archive that unpacks to a setup.exe and .bin files - or to an ISO that has to be mounted - is not a
         # game that can be launched; it is an installer that has to be run. If the pre-check missed it (an archive
         # this machine could not inspect), the post-extraction scan relocates the payload into a "Needs Install"
