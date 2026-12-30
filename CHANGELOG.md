@@ -23,6 +23,13 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-30 — feat(html): visual polish — category accents, card glow, launcher spotlight
+- `services/catalog_service.py:_css()`: Category header rims now use per-category accent colors (Action red, RPG pink, Strategy blue, etc.) so the shelf reads as distinct chapters. Cards get an inner glow on hover, category-colored category headers, spotlight glow behind featured art, crisper button press states, styled scrollbars, and a glowing toast.
+- `services/catalog_service.py:_render_section()`: Each category gets its own `--rim` CSS variable for the header top rim; hovering the header brightens the inner ring glow.
+- `services/catalog_service.py:_render_installed()`: Launcher featured card gets a spotlight gradient glow behind banner art on hover.
+- `services/catalog_service.py:_hex_to_rgb()`: Helper removed (unused after simplifying rim CSS).
+- `CHANGELOG.md`: changelog entry.
+
 ### 2026-12-30 — feat(html): launcher mode, install dates, batch UI for all extracts
 - `services/catalog_service.py:_render_installed()`: Redesigned as a modern game launcher dashboard with a big featured hero banner (most recently installed game), full-bleed banner art, large Play/Pick launcher/Extract buttons, and big grid cards below. Click the "Launcher" button (game controller icon) in the toolbar to switch to launcher mode showing only installed games; click again for "All Games" to return to categories.
 - `services/catalog_service.py:_script()`: Launcher toggle button in the hero bar switches between category catalog and Installed launcher view. Checkboxes are always visible and clickable. Clicking a card toggles its checkbox. Added a "Play selected" button that launches every checked game via `steamgameorganizer://play?appid=...`.

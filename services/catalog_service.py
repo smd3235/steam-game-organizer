@@ -914,13 +914,30 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
         cards = "".join(self._render_card(g, unpacked, needs_install, stale, unpacked_at, extracted_paths=extracted_paths, launch_targets=launch_targets, setup_done=setup_done, marker_dirs=marker_dirs) for g in games)
         total = sum(int(g.get("archive_size") or 0) for g in games)
         with_art = sum(1 for g in games if g["banner"])
+        # Category color coding: each category gets its own accent tint on the header rim
+        # so the shelf reads as distinct chapters instead of one repeating block.
+        category_colors = {
+            "Action": "#ff6b6b", "Adventure": "#4ecdc4", "RPG": "#ff9ff3", "Strategy": "#54a0ff",
+            "Simulation": "#5f27cd", "Sports": "#48dbfb", "Indie": "#ff9ff3", "Racing": "#ff6b9d",
+            "Shooter": "#ff6b6b", "Puzzle": "#a55eea", "Platformer": "#2ed573", "Horror": "#57606f",
+            "Management": "#ffbe76", "Survival": "#6c5ce7", "Casual": "#ff9ff3", "Arcade": "#00d2d3",
+        }
+        cat_color = category_colors.get(name, "#5aa9ff")
+        layers = f"--rim:{cat_color};--gen:url('{header_image}')"
+        real_banner = next((g["banner"] for g in games if g["banner"]), "")
+        if real_banner:
+            layers += f";--real:url('{real_banner}')"
+        unpacked_at = unpacked_at or {}
+        cards = "".join(self._render_card(g, unpacked, needs_install, stale, unpacked_at, extracted_paths=extracted_paths, launch_targets=launch_targets, setup_done=setup_done, marker_dirs=marker_dirs) for g in games)
+        total = sum(int(g.get("archive_size") or 0) for g in games)
+        with_art = sum(1 for g in games if g["banner"])
         facts = f'<span class="category-facts">{len(games)} game{"" if len(games) == 1 else "s"}'
         if total:
             facts += f' <span class="dot">•</span> {escape(human_size(total))}'
         if with_art < len(games):
             facts += f' <span class="dot">•</span> {len(games) - with_art} without art'
         facts += "</span>"
-        return f'''<section id="{anchor(name)}" class="category" data-category="{escape(name)}">
+        return f'''<section id="{anchor(name)}" class="category" data-category="{escape(name)}" style="--rim:{cat_color}">
   <div class="category-header" style="{layers}">
     <div class="category-titles">
       <h2>{escape(name)}</h2>
@@ -2215,8 +2232,12 @@ kbd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.76rem;bac
    after it. The toolbar below is already sticky, so the hero is not made sticky - it would collide with it at
    top:0, and it has nothing to offer once it has scrolled away. */
 header.hero{padding:44px 28px 34px;text-align:center;border-bottom:1px solid var(--line-soft);
-  transition:padding .3s cubic-bezier(.4,0,.2,1);}
-header.hero.is-compact{padding:9px 28px;}
+  transition:padding .3s cubic-bezier(.4,0,.2,1);
+  background:linear-gradient(180deg,rgba(6,10,18,.6),rgba(6,10,18,.2)),var(--bg);
+  position:relative;z-index:30;}
+header.hero::before{content:"";position:absolute;inset:0;
+  background:radial-gradient(600px 300px at 50% 0%,var(--accent-soft),transparent 60%);z-index:-1;}
+header.hero.is-compact{padding:9px 28px;background:rgba(6,10,18,.95);border-bottom-color:var(--line);}
 header.hero.is-compact h1{font-size:clamp(1.25rem,2.3vw,1.6rem);margin-bottom:0;}
 header.hero.is-compact .eyebrow,header.hero.is-compact .tagline,header.hero.is-compact .generated{
   opacity:0;height:0;margin:0;overflow:hidden;pointer-events:none;
@@ -2441,6 +2462,15 @@ body.multi-mode .badge-done,body.multi-mode .badge-warn,body.multi-mode .badge-i
   .category.installed h2{color:#fff;}
   .grid-installed{grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:26px;}
   .installed-facts{color:#e7eefa;font-size:.95rem;background:rgba(6,10,18,.55);border:1px solid rgba(255,255,255,.16);padding:5px 14px;border-radius:999px;display:inline-block;backdrop-filter:blur(6px);font-weight:600;}
+  .category.installed .category-header{box-shadow:0 0 0 1px rgba(90,169,255,.5) inset,0 0 24px rgba(90,169,255,.2);}
+  /* Category-colored header rims: each category gets its own accent color on the inner
+     ring of the header, so the shelf reads as distinct chapters. */
+  .category-header::before{content:"";position:absolute;top:0;left:0;right:0;height:6px;background:var(--rim,#5aa9ff);
+    border-radius:18px 18px 0 0;z-index:2;opacity:.9;}
+  .category-header{position:relative;}
+  .category-header::after{content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;
+    box-shadow:0 0 0 1px var(--rim,#5aa9ff) inset;opacity:0;transition:opacity .25s ease;}
+  .category-header:hover::after{opacity:1;}
   /* --- Launcher view (Installed section as modern game launcher) --- */
   .launcher-view{position:relative;}
   .launcher-header{display:flex;align-items:center;justify-content:space-between;padding:16px 12px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;}
@@ -2456,13 +2486,18 @@ body.multi-mode .badge-done,body.multi-mode .badge-warn,body.multi-mode .badge-i
   .featured-date{font-size:.85rem;color:#d8dee7;margin-bottom:4px;}
   .featured-size{font-size:.78rem;color:#9aa3b2;margin-bottom:14px;}
   .featured-actions{display:flex;gap:10px;margin-bottom:4px;}
-  .featured-actions .btn-play-lg{flex:1;padding:12px 20px;font-size:1rem;font-weight:700;background:var(--accent);color:#000;border:none;border-radius:10px;}
-  .featured-actions .btn-play-lg:hover{background:#fff;}
+  .featured-actions .btn-play-lg{flex:1;padding:12px 20px;font-size:1rem;font-weight:700;background:var(--accent);color:#000;border:none;border-radius:10px;
+    box-shadow:0 0 0 0 var(--accent-glow);transition:all .15s ease;}
+  .featured-actions .btn-play-lg:hover{background:#fff;box-shadow:0 0 24px var(--accent-glow);}
   .featured-actions .btn-pick-lg,.featured-actions .btn-extract-lg{padding:10px 16px;font-size:.85rem;font-weight:600;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;}
   .featured-actions .btn-pick-lg:hover,.featured-actions .btn-extract-lg:hover{background:rgba(255,255,255,.22);}
-  .featured-actions .btn-steam{padding:10px 16px;font-size:.85rem;font-weight:600;background:var(--steam);color:#fff;border:none;border-radius:10px;}
-  .grid-launcher{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:20px;}
-  .grid-launcher .card{height:auto;min-height:340px;display:flex;flex-direction:column;}
+  .featured-actions .btn-steam{padding:10px 16px;font-size:.85rem;font-weight:600;background:var(--steam);color:#fff;border:none;border-radius:10px;
+    box-shadow:0 0 0 0 rgba(0,150,136,.25);transition:all .15s ease;}
+  .featured-actions .btn-steam:hover{box-shadow:0 0 20px rgba(0,150,136,.4);}
+  .grid-launcher{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:24px;}
+  .grid-launcher .card{min-height:370px;display:flex;flex-direction:column;}
+  .grid-launcher .card:hover{border-color:var(--accent-line);box-shadow:0 32px 70px rgba(0,0,0,.55);}
+  .grid-launcher .card img{aspect-ratio:16/9;}
   .grid-launcher .card-body{flex:1;display:flex;flex-direction:column;}
   .grid-launcher .desc{flex:1;}
   /* Launcher toggle button */
@@ -2473,6 +2508,40 @@ body.multi-mode .badge-done,body.multi-mode .badge-warn,body.multi-mode .badge-i
   body.launcher-mode header.hero{background:linear-gradient(to bottom,#0a0d17,#070a12);}
   body.launcher-mode .bar{background:#070a12;}
   body.launcher-mode .launcher-view{display:block;}
+  /* --- Polish: glow effects, category accents, and micro-interactions --- */
+  /* Cards: inner glow on hover, category color pulse, and scrim */
+  .card::after{content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;
+    box-shadow:0 0 0 0 rgba(90,169,255,.12);transition:box-shadow .25s ease;}
+  .card:hover::after{box-shadow:0 0 24px rgba(90,169,255,.35),0 0 48px rgba(139,108,255,.2);}
+  .card.multi-selected::after{box-shadow:0 0 0 0 rgba(90,169,255,.12);}
+  /* Category-colored category headers with a brighter rim */
+  .category-header{box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 0 12px rgba(0,0,0,.4);transition:box-shadow .25s ease;}
+  .category-header:hover{box-shadow:0 0 0 1px rgba(90,169,255,.5) inset,0 0 24px rgba(90,169,255,.25);}
+  .category h2{letter-spacing:-.02em;text-shadow:0 2px 8px rgba(0,0,0,.45);}
+  /* Stats: brighter on hover with subtle scale */
+  .stat{transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;}
+  .stat:hover{transform:translateY(-4px);border-color:var(--accent-line);box-shadow:0 14px 32px var(--accent-soft);}
+  .stat-value{letter-spacing:-.01em;}
+  /* Buttons: inner glow on hover, crisper press state */
+  .btn::after{content:"";position:absolute;inset:0;border-radius:9px;pointer-events:none;
+    background:radial-gradient(circle at 50% 0,rgba(255,255,255,.25),transparent 60%);opacity:0;transition:opacity .15s ease;}
+  .btn:hover::after{opacity:1;}
+  .btn:active{transform:translateY(-1px);filter:brightness(1.1);}
+  .btn-play-lg:active,.btn-pick-lg:active,.btn-extract-lg:active{transform:translateY(-1px);}
+  /* Featured card: spotlight glow behind the art */
+  .featured-art::after{content:"";position:absolute;top:-20%;left:-10%;width:60%;height:140%;background:linear-gradient(135deg,rgba(90,169,255,.35),transparent 40%,rgba(139,108,255,.2) 70%);
+    filter:blur(40px);opacity:0;transition:opacity .35s ease;pointer-events:none;z-index:1;}
+  .featured-art:hover::after{opacity:1;}
+  .featured-art:hover{filter:contrast(1.05);border-radius:14px;}
+  /* Scrollbar: thin accent track */
+  ::-webkit-scrollbar{width:10px;height:10px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--accent-line);border-radius:6px;border:3px solid var(--bg);}
+  ::-webkit-scrollbar-thumb:hover{background:var(--accent);}
+  /* Toast: slight slide + glow */
+  .toast{box-shadow:0 16px 48px rgba(0,0,0,.55),0 0 20px var(--accent-glow);}
+  /* Focus rings for accessibility */
+  .card:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
  .batch-status{margin:6px 0 16px;padding:6px 12px;border-radius:8px;font-size:.74rem;font-weight:600;
    background:var(--raised);border:1px solid var(--line);color:var(--dim);}
  .batch-status[hidden]{display:none;}
