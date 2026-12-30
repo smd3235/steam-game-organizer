@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-30 — feat(html): cleaner launcher mode — proper toggle, no checkbox clutter
+- `services/catalog_service.py:_render_installed()`: Removed the featured hero banner — launcher mode now shows a clean grid of installed games only. Clicking "Launcher" in the toolbar hides categories, search, path boxes, and batch buttons, leaving just the Installed games grid with large cards.
+- `services/catalog_service.py:_script()`: Checkboxes are hidden by default again — only shown when the user clicks "Select games" (multi-select mode). Card-click-to-toggle only works in multi-select mode. Normal browsing is unaffected.
+- `services/catalog_service.py:_css()`: body.launcher-mode now hides the toolbar (.bar), keeps only the Installed section, and gives the launcher header a clean static position. Featured spotlight CSS removed (no featured banner).
+
 ### 2026-12-30 — feat(html): visual polish — category accents, card glow, launcher spotlight
 - `services/catalog_service.py:_css()`: Category header rims now use per-category accent colors (Action red, RPG pink, Strategy blue, etc.) so the shelf reads as distinct chapters. Cards get an inner glow on hover, category-colored category headers, spotlight glow behind featured art, crisper button press states, styled scrollbars, and a glowing toast.
 - `services/catalog_service.py:_render_section()`: Each category gets its own `--rim` CSS variable for the header top rim; hovering the header brightens the inner ring glow.
