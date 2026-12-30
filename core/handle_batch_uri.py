@@ -53,6 +53,15 @@ def _handle_batch_uri(uri, config, logger):
         # this is the durable one. A failure to write it is swallowed inside write_status: the games are
         # already unpacked by now and a browser that cannot be told must not fail the run.
         write_status(config.library_root, status_from_run(job.plan, job), logger)
+        # Regenerate the catalog so auto-discovery can find launchers for just-extracted
+        # games and the Play button appears instead of just "Open extracted".
+        try:
+            from services.catalog_service import CatalogService
+            svc = CatalogService(logger, extract_folders=config.extract_folders)
+            svc.generate(config.library_root)
+            logger.info("BATCH", "CATALOG_REGEN_OK after batch run")
+        except Exception as exc:
+            logger.warning("BATCH", f"CATALOG_REGEN_FAILED error={type(exc).__name__}: {exc}")
         # Quit on every outcome - success, failure and cancel - so the process exits
         # cleanly instead of wedging on a hidden window.
         app.quit()

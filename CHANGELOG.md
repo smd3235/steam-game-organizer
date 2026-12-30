@@ -23,6 +23,10 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-30 — fix(batch): catalog regenerated after batch extract so Play button appears
+- `core/handle_batch_uri.py:finished()`: After a batch extract completes, regenerate the catalog so auto-discovery can find launchers for just-extracted games and the Play button appears instead of just "Open extracted". Previously the batch path wrote status but never regenerated the catalog, so games extracted via batch never got a launch_target saved and always showed "Open extracted" instead of "Play".
+- `services/catalog_service.py:_unpacked_archives()`: When auto-discovering a single launcher for an extracted game, persist it back to the `.sgo-extract-info` marker via `update_extract_marker(..., launch_target=...)` so it survives across catalog regens instead of being re-discovered every time.
+
 ### 2026-12-29 — fix(html): multi-select batch extract opens single UI instead of batch
 - `services/catalog_service.py:_script()`: The "Extract selected" button in multi-select mode used `window.location.href` to navigate to `steamgameorganizer://extract-multi?src=...&src=...`. Some browsers block or mishandle `window.location.href` navigation to custom protocol URLs, especially when the query string contains `&` between multiple `src` parameters — the multi-extract silently failed and the user fell back to individual Extract buttons. Changed to a temporary anchor tag click (`a.click()`), briefly attached to the DOM, the same mechanism the single Extract buttons use, which reliably reaches the protocol handler.
 - `services/catalog_service.py:_script()`: The "Refresh catalogue" button also used `window.location.href` for `steamgameorganizer://refresh-catalog`. Same reliability issue — changed to a temporary anchor click attached to the DOM so the handler is reliably reached.

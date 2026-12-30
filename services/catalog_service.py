@@ -610,6 +610,7 @@ class CatalogService:
                     pass
             # Auto-discover a launcher when none was saved: if exactly one plausible exe
             # exists under the extracted root, save it so Play works without Pick launcher.
+            # Persist it back to the marker so it survives across catalog regens.
             if name not in launch_targets and not marker.get("needs_install"):
                 try:
                     from services.discover_game_launchers import discover_game_launchers
@@ -617,6 +618,11 @@ class CatalogService:
                     if len(_candidates) == 1:
                         launch_targets[name] = str(_candidates[0])
                         self.logger.info("CATALOG", f"AUTO_LAUNCHER archive=[{name}] exe=[{_candidates[0]}]")
+                        try:
+                            from services.update_extract_marker import update_extract_marker
+                            update_extract_marker(found, logger=self.logger, launch_target=str(_candidates[0]))
+                        except Exception:
+                            pass
                 except Exception:
                     pass
             if archive_path and archive_has_changed_since_extraction(found, archive_path):
