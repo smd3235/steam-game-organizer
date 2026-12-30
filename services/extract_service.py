@@ -303,46 +303,40 @@ class ExtractService:
             return destination, True
         wrapper = max(dirs, key=lambda d: file_counts.get(d.name, 0))
         bloat_dirs = [d for d in dirs if d != wrapper]
-        # Names of files inside the wrapper. Root bloat files that share a name with
-        # a wrapper file were overwritten during promotion and must not be deleted.
-        wrapper_file_names = {c.name for c in wrapper.iterdir() if c.is_file() and not c.is_symlink()}
-        # Capture root files before any flattening happens. Those are bloat
-        # (readmes, cracks, installers the reader does not want) and should be
-        # removed after flattening. Files promoted from the wrapper are new at
-        # root and must be kept.
-        root_files_before = {c.name for c in destination.iterdir() if c.is_file() and not c.is_symlink()}
-        try:
-            # Phase 1: Promote wrapper children to destination level. Must succeed
-            # before anything is deleted, so a failed flatten never loses data.
-            for child in list(wrapper.iterdir()):
-                target = destination / child.name
+        # Phase 1: Promote wrapper children to destination level. Each move is
+        # attempted individually - a failure on one file never aborts the rest,
+        # and targets are never deleted before their move succeeds, so a failed
+        # flatten never loses data.
+        promoted = 0
+        for child in list(wrapper.iterdir()):
+            target = destination / child.name
+            try:
                 if target.exists():
-                    if target.is_dir() and not target.is_symlink():
-                        shutil.rmtree(target)
-                    else:
-                        target.unlink()
-                shutil.move(str(child), str(target))
-            # Phase 2: All promotions succeeded. Delete bloat dirs and remove wrapper.
-            for bloat in bloat_dirs:
-                shutil.rmtree(bloat)
-            wrapper.rmdir()
-            self.logger.info("EXTRACT", f"WRAPPER_FLATTENED dest=[{destination}] wrapper=[{wrapper.name}] bloat={[d.name for d in bloat_dirs]}")
-            return destination, True
-        except OSError as exc:
-            self.logger.warning("EXTRACT", f"WRAPPER_FLATTEN_FAILED dest=[{destination}] error={type(exc).__name__}: {exc}")
-            return destination, False
-        # Remove only the loose FILES that were at destination root before flattening.
-        # Promoted game folders (directories) and files promoted from the wrapper are kept.
-        try:
-            for name in root_files_before:
-                if name in wrapper_file_names:
+                    # Target already exists at root (e.g. a bloat file with the
+                    # same name as a wrapper file). Skip the move - the root
+                    # copy stays, and bloat cleanup handles it later.
                     continue
-                child = destination / name
-                if child.exists() and child.is_file() and not child.is_symlink():
-                    child.unlink()
-        except OSError as exc:
-            self.logger.warning("EXTRACT", f"BLOAT_CLEANUP_FAILED dest=[{destination}] error={type(exc).__name__}: {exc}")
-        return destination
+                shutil.move(str(child), str(target))
+                promoted += 1
+            except OSError as exc:
+                self.logger.warning("EXTRACT", f"WRAPPER_MOVE_FAILED dest=[{destination}] child=[{child.name}] error={type(exc).__name__}: {exc}")
+        # Phase 2: Only delete bloat dirs and wrapper if at least one file was
+        # promoted. If nothing was promoted, flatten failed and we leave
+        # everything as-is so no data is lost.
+        if promoted > 0:
+            for bloat in bloat_dirs:
+                try:
+                    shutil.rmtree(bloat)
+                except OSError as exc:
+                    self.logger.warning("EXTRACT", f"BLOAT_DIR_DELETE_FAILED dest=[{destination}] name=[{bloat.name}] error={type(exc).__name__}: {exc}")
+            try:
+                wrapper.rmdir()
+            except OSError as exc:
+                self.logger.warning("EXTRACT", f"WRAPPER_REMOVE_FAILED dest=[{destination}] wrapper=[{wrapper.name}] error={type(exc).__name__}: {exc}")
+            self.logger.info("EXTRACT", f"WRAPPER_FLATTENED dest=[{destination}] wrapper=[{wrapper.name}] promoted=[{promoted}] bloat={[d.name for d in bloat_dirs]}")
+            return destination, True
+        self.logger.warning("EXTRACT", f"WRAPPER_FLATTEN_FAILED dest=[{destination}] wrapper=[{wrapper.name}] promoted=0")
+        return destination, False
 
     def _cleanup_root_bloat(self, destination: Path, remove_dirs: bool = True) -> None:
         """Remove known bloat files and directories from the extraction root.
