@@ -742,16 +742,16 @@ class CatalogService:
         # still showed 166 beside the category list.
         toc_items = "".join(f'<li><a class="toc-link" href="#{anchor(name)}" data-target="{anchor(name)}"><span class="toc-dot" aria-hidden="true"></span><span class="toc-name">{escape(name)}</span><span class="count" data-toc-count="{anchor(name)}">{len(games)}</span></a></li>' for name, games in categories.items())
         genre_chips = "".join(f'<button class="chip-btn" type="button" aria-pressed="false" data-genre="{escape(name)}">{escape(name)}<span class="chip-count">{genre_counts[name]}</span></button>' for name in top_genres)
-        # Games that are already unpacked, shown first as a "ready to play" section so
+        # Games that are already unpacked, shown first as an "Installed" hero section so
         # the reader sees what they can jump straight into before browsing categories.
-        recent_games = []
+        installed_games = []
         for games in categories.values():
             for g in games:
                 if g["archive"] and g["archive"] in unpacked:
-                    recent_games.append(g)
-        recent_games.sort(key=lambda g: unpacked_at.get(g["archive"], ""), reverse=True)
-        recent_section = self._render_recent(recent_games, unpacked, needs_install, stale, unpacked_at, extracted_paths, launch_targets, setup_done, marker_dirs) if recent_games else ""
-        sections = recent_section + "".join(self._render_section(name, games, unpacked, needs_install, stale, unpacked_at, extracted_paths, launch_targets, setup_done, marker_dirs) for name, games in categories.items())
+                    installed_games.append(g)
+        installed_games.sort(key=lambda g: unpacked_at.get(g["archive"], ""), reverse=True)
+        installed_section = self._render_installed(installed_games, unpacked_at, extracted_paths, launch_targets, setup_done, marker_dirs) if installed_games else ""
+        sections = installed_section + "".join(self._render_section(name, games, unpacked, needs_install, stale, unpacked_at, extracted_paths, launch_targets, setup_done, marker_dirs) for name, games in categories.items())
         # Split into separate lines because a wall of prose is why this was 287 characters on one line: as a list
         # each point is separately readable, and the whole thing collapses out of the way until it is asked for.
         subtitle = "Cards open the Steam store page in your browser • Open in Steam launches the client • Copy the folder path to jump straight to the files • If the games live somewhere else now, set the game folder and both follow it — Extract also has to be inside the folder the app itself is pointed at"
@@ -961,6 +961,39 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
   <div class="grid">{cards}</div>
 </section>'''
 
+    def _render_installed(self, games, unpacked_at=None, extracted_paths=None, launch_targets=None, setup_done=None, marker_dirs=None):
+        """Embedded "Installed" hero section at the top of the catalog.
+
+        Shows unpacked games in a larger, more dramatic layout - banner art full-bleed,
+        install date, and big Play/Open buttons. Designed to look like an embedded page
+        rather than just another category shelf.
+        """
+        unpacked_at = unpacked_at or {}
+        extracted_paths = extracted_paths or {}
+        launch_targets = launch_targets or {}
+        setup_done = setup_done or set()
+        marker_dirs = marker_dirs or {}
+        cards = "".join(self._render_card(g, (), (), (), unpacked_at, show_badges=False, extracted_paths=extracted_paths, launch_targets=launch_targets, setup_done=setup_done, marker_dirs=marker_dirs) for g in games)
+        total = sum(int(g.get("archive_size") or 0) for g in games)
+        facts = f'<span class="installed-facts">{len(games)} installed'
+        if total:
+            facts += f' <span class="dot">•</span> {escape(human_size(total))}'
+        facts += "</span>"
+        layers = f"--gen:url('{banner_data_uri('Installed')}')"
+        return f'''<section id="installed" class="category installed" data-category="Installed">
+  <div class="category-stuck" aria-hidden="true"><span class="category-stuck-name">Installed</span></div>
+  <div class="category-header" style="{layers}">
+    <div class="category-titles">
+      <h2>Installed</h2>
+      {facts}
+    </div>
+    <div class="category-actions">
+      <button class="jump-top" type="button" title="Jump back to the top of the catalog">&#8593; Top</button>
+    </div>
+  </div>
+  <div class="grid grid-installed">{cards}</div>
+</section>'''
+
     def _render_card(self, game, unpacked=(), needs_install=(), stale=(), unpacked_at=None, show_badges=True, extracted_paths=None, launch_targets=None, setup_done=None, marker_dirs=None):
         unpacked_at = unpacked_at or {}
         extracted_paths = extracted_paths or {}
@@ -997,6 +1030,13 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
         # Stale is a state (archive changed since extraction). Actions and data attrs use state; the visual
         # badge can be suppressed in duplicate/recent sections via show_badges.
         is_stale = bool(game["archive"]) and game["archive"] in stale
+        # Install date line: only shown when the game is actually unpacked (or needs install).
+        # The marker holds extracted_at, already carried in unpacked_at as unpacked_on.
+        install_date_line = ""
+        if (is_unpacked or is_needs_install):
+            unpacked_on = unpacked_at.get(game["archive"], "")
+            if unpacked_on:
+                install_date_line = f'<p class="install-date">Installed {escape(unpacked_on)}</p>'
         # An installer repack is unpacked but not yet playable: show amber where an already-unpacked game shows
         # green, so the two states cannot be read as the same thing. Both carry data-result so the script retracts
         # whichever one a card has when the reader points the box somewhere else.
@@ -1200,6 +1240,7 @@ first thing to check &mdash; <em>Copy folder path</em> works either way.</p></fo
     <div class="card-body">
       <h3>{escape(game["name"])}</h3>
       {fact_line}
+      {install_date_line}
       <p class="desc">{escape(truncated)}</p>
       {tag_row}
        <div class="badges">{genre_badges}{no_match_badge}{archive_badge}{install_badge}{done_badge}{stale_badge}{size_line}</div>
@@ -2197,7 +2238,8 @@ body.multi-mode .badge-done,body.multi-mode .badge-warn,body.multi-mode .badge-i
   color:#eaf2ff;background:rgba(6,10,18,.62);border:1px solid rgba(255,255,255,.18);padding:3px 9px;border-radius:999px;backdrop-filter:blur(6px);}
 .card-body{padding:14px 16px 12px;display:flex;flex-direction:column;flex:1;}
 .card-body h3{margin:0 0 4px;font-size:1.02rem;line-height:1.32;letter-spacing:-.01em;}
-.meta{margin:0 0 8px;color:var(--accent);font-size:.75rem;font-weight:600;}
+  .meta{margin:0 0 8px;color:var(--accent);font-size:.75rem;font-weight:600;}
+  .install-date{margin:0 0 8px;color:#ffd54f;font-size:.72rem;font-weight:600;letter-spacing:.02em;}
  .desc{margin:0;color:var(--muted);font-size:.83rem;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
  .badges{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:auto;padding-top:12px;}
  .chip{background:var(--chip);border:1px solid var(--line);color:var(--muted);font-size:.67rem;padding:2px 9px;border-radius:999px;}
@@ -2254,7 +2296,11 @@ body.multi-mode .badge-done,body.multi-mode .badge-warn,body.multi-mode .badge-i
     background:var(--accent-soft);color:var(--text);border-radius:10px;font-size:.85rem;line-height:1.45;}
   .run-status[hidden]{display:none;}
   .run-status-warn{border-color:var(--warn);background:rgba(219,109,40,.12);}
- .category.recent .category-header{background:linear-gradient(135deg,rgba(255,192,120,.28),var(--chip));}
+  .category.recent .category-header{background:linear-gradient(135deg,rgba(255,192,120,.28),var(--chip));}
+  .category.installed .category-header{background:linear-gradient(135deg,rgba(90,169,255,.35),var(--chip));border-color:var(--accent-line);}
+  .category.installed h2{color:#fff;}
+  .grid-installed{grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:26px;}
+  .installed-facts{color:#e7eefa;font-size:.95rem;background:rgba(6,10,18,.55);border:1px solid rgba(255,255,255,.16);padding:5px 14px;border-radius:999px;display:inline-block;backdrop-filter:blur(6px);font-weight:600;}
  .batch-status{margin:6px 0 16px;padding:6px 12px;border-radius:8px;font-size:.74rem;font-weight:600;
    background:var(--raised);border:1px solid var(--line);color:var(--dim);}
  .batch-status[hidden]{display:none;}

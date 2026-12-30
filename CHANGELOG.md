@@ -23,6 +23,11 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-30 — feat(html): installed section, install dates, batch UI for all extracts
+- `services/catalog_service.py:_render_installed()`: New embedded "Installed" section at the top of the catalog page. Shows unpacked games in a larger hero layout with full-bleed banner headers, install dates, and big Play/Open buttons — designed to look like an embedded page rather than just another category shelf.
+- `services/catalog_service.py:_render_card()`: Each unpacked card now shows "Installed [date]" below the title, pulled from the marker's `extracted_at`. CSS: `.install-date` in amber.
+- `core/handle_uri.py`: Single extract now opens the same batch extract window used for categories and the whole library — one row, one progress bar, consistent UI. Replaces the old single-extract result dialog with the batch window's progress view.
+
 ### 2026-12-30 — fix(html): extract button stays when flatten fails
 - `services/extract_service.py:extract()`: Writes `EXTRACT_COMPLETE` log with file count, byte count, destination, and flatten status for debugging. Adds `flattened` field to `.sgo-extract-info` marker. Auto-discovery of launch_target is skipped when flatten failed — files may be split between root and wrapper dirs, so the Play button won't appear and the user can use "Pick launcher" manually once files are in the right place.
 - `services/catalog_service.py:_unpacked_archives()`: Skips auto-launcher discovery when `marker.flattened` is False, so Extract stays on screen instead of showing Play for an incomplete extraction.
