@@ -6,11 +6,27 @@
 """
 
 import os
+import re
 from services.catalog_status import LAUNCHER_IGNORE_TOKENS
 from services.catalog_status import LAUNCHER_MAX_CANDIDATES
 from services.catalog_status import LAUNCHER_MAX_DEPTH
 from services.catalog_status import LAUNCHER_PREFER_TOKENS
 from pathlib import Path
+
+
+def _filename_words(name: str) -> list[str]:
+    """Split a filename into lowercase alphanumeric words.
+
+    Tokens are matched against whole words instead of raw substrings, so a short
+    ignore token like "ea" (for EA/Origin launcher) does not false-positive on
+    "bottled by bears.exe" where "ea" appears inside "bears". A token matches when
+    any word equals it or starts with it, so "unins" still matches "unins000.exe".
+    """
+    return re.findall(r"[a-z0-9]+", name.casefold())
+
+
+def _token_matches_any_word(token: str, words: list[str]) -> bool:
+    return any(word == token or word.startswith(token) for word in words)
 
 
 def discover_game_launchers(extracted_root):
@@ -40,17 +56,17 @@ def discover_game_launchers(extracted_root):
                 path = current_path / name
                 if path.suffix.lower() != ".exe":
                     continue
-                low = name.casefold()
-                if any(token in low for token in LAUNCHER_IGNORE_TOKENS):
+                words = _filename_words(name)
+                if any(_token_matches_any_word(token, words) for token in LAUNCHER_IGNORE_TOKENS):
                     continue
                 score = 0
                 if depth == 0:
                     score += 4
                 elif depth == 1:
                     score += 2
-                if any(token in low for token in LAUNCHER_PREFER_TOKENS):
+                if any(_token_matches_any_word(token, words) for token in LAUNCHER_PREFER_TOKENS):
                     score += 2
-                if "launcher" in low:
+                if any(word == "launcher" or word.startswith("launcher") for word in words):
                     score -= 1
                 try:
                     size = path.stat().st_size
@@ -58,7 +74,7 @@ def discover_game_launchers(extracted_root):
                     size = 0
                 if size >= 1024 * 1024:
                     score += 1
-                found.append(((-score, depth, low), path.resolve()))
+                found.append(((-score, depth, name.casefold()), path.resolve()))
                 if len(found) >= LAUNCHER_MAX_CANDIDATES:
                     dirnames[:] = []
                     break

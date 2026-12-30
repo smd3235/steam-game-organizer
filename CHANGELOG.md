@@ -23,6 +23,9 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-30 — fix(launcher): Steam name discovery false-positives on short ignore tokens
+- `services/discover_game_launchers.py`: Token matching changed from raw substring to whole-word matching. The ignore token "ea" (for EA/Origin launcher) was matching inside "bears" in `Bottled by bears.exe`, causing the game's exe to be treated as bloat and auto-discovery to find zero candidates — so the Play button never appeared. Tokens now match only against alphanumeric words in the filename (a word equals or starts with the token), so "ea" still matches `ea.exe` but not `bears.exe`, and "unins" still matches `unins000.exe`. Same fix applied to `LAUNCHER_PREFER_TOKENS` scoring and the "launcher" penalty.
+
 ### 2026-12-30 — fix(extract): wrapper flatten and bloat cleanup never delete game files
 - `services/extract_service.py:_flatten_wrapper_folder()`: Now returns `(destination, success)`. Wrapper children are promoted to destination level BEFORE any bloat directories are deleted. If any move fails, nothing is deleted — the extraction is left as-is and reports success with files intact.
 - `services/extract_service.py:_cleanup_root_bloat()`: New `remove_dirs` parameter. When flatten failed, directory removal is skipped so a wrapper directory still holding game files is never deleted. File cleanup (readmes, shortcuts, etc.) always runs.
