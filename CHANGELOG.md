@@ -35,6 +35,9 @@ Each entry starts with a type prefix:
 - `ui/batch_extract_window.py:_on_progress()`: Handle `stage == "finished"` so batch completion is re-posted to the Qt thread.
 - `services/catalog_service.py:_css()`: Added missing `--rim`, `--art`, `--steam` CSS variables to both dark and light theme palettes.
 
+### 2026-12-31 — fix(build): frozen-exe post-build gate no longer hangs on the test suite
+- `tools/build_frozen.py:run_backup_if_needed()`: Removed the `run_tests()` call from the post-build backup check. The quality gate (`tools/quality_gate.py`) already runs pytest before the build step, so re-running the full suite here duplicated work and could hang for 15 minutes, masking a successful exe build as a timeout. Backup creation still runs when no backup exists in the last 3 days; the build completes promptly either way.
+
 ### 2026-12-30 — feat(html): cleaner launcher mode — proper toggle, no checkbox clutter
 - `services/catalog_service.py:_render_installed()`: Removed the featured hero banner — launcher mode now shows a clean grid of installed games only. Clicking "Launcher" in the toolbar hides categories, search, path boxes, and batch buttons, leaving just the Installed games grid with large cards.
 - `services/catalog_service.py:_script()`: Checkboxes are hidden by default again — only shown when the user clicks "Select games" (multi-select mode). Card-click-to-toggle only works in multi-select mode. Normal browsing is unaffected.

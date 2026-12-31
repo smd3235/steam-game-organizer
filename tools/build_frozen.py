@@ -44,11 +44,18 @@ FILES = ("AGENTS.md", "ARCHITECTURE.md", "CHANGELOG.md", "README.md", "ruff.toml
 
 
 def run_backup_if_needed():
-    """Run auto_backup.py after successful build if conditions are met."""
+    """Run auto_backup.py after successful build if conditions are met.
+
+    The test suite is intentionally NOT run here: the quality gate
+    (tools/quality_gate.py) already runs pytest before the build step.
+    Re-running the full suite here would duplicate work and can hang for
+    far longer than the build's shell timeout, masking a successful exe
+    build as a timeout.
+    """
     try:
         # Import and run the backup logic
         sys.path.insert(0, str(ROOT / "tools"))
-        from auto_backup import latest_backup_age_days, run_tests, create_backup, delete_old_backups
+        from auto_backup import latest_backup_age_days, create_backup, delete_old_backups
 
         # Check if backup needed (no backup in last 3 days)
         age = latest_backup_age_days()
@@ -60,14 +67,7 @@ def run_backup_if_needed():
                 print(f"Cleaned {deleted} old backup(s)")
             return 0
 
-        # Run tests first
-        print("Running test suite before backup...")
-        if not run_tests():
-            print("ERROR: Tests failed. Backup aborted.")
-            return 1
-        print("Tests passed.")
-
-        # Create backup
+        # Create backup without re-running tests (quality gate already covered them).
         create_backup()
 
         # Clean old backups
