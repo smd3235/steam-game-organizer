@@ -217,8 +217,13 @@ class BatchExtractWindow(QDialog):
                 self._update_row(payload)
                 self._refresh_metrics()
             elif event == "finished":
-                self._finish()
+                # Stop the timer before _finish(), which sets self._timer = None.
+                # Calling stop() after _finish() raised AttributeError: 'NoneType'
+                # object has no attribute 'stop', leaving the batch window open
+                # after extraction completed.
                 self._timer.stop()
+                self._timer = None
+                self._finish()
                 return
         if not self._closed:
             pass  # QTimer continues automatically

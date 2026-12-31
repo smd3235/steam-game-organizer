@@ -33,6 +33,9 @@ Each entry starts with a type prefix:
 - `ui/widgets/game_list.py`: `set_filter(text)` defaults `filter_mode` to `"All"` when `mode is None`, preventing `AttributeError`.
 - `ui/widgets/metadata_panel.py`: Iterate over `list(self.children())` copy so `deleteLater()` removing children mid-loop no longer raises; also clears `QLabel` children.
 - `ui/batch_extract_window.py:_on_progress()`: Handle `stage == "finished"` so batch completion is re-posted to the Qt thread.
+
+### 2026-12-31 — fix(ui): batch-extract window never closes after extraction completes
+- `ui/batch_extract_window.py:_tick()`: Stop the timer before calling `_finish()`. `_finish()` sets `self._timer = None`, so calling `self._timer.stop()` afterwards raised `AttributeError: 'NoneType' object has no attribute 'stop'`, leaving the batch window open after extraction finished. The extraction itself and catalog regeneration both completed successfully; only the UI close was blocked.
 - `services/catalog_service.py:_css()`: Added missing `--rim`, `--art`, `--steam` CSS variables to both dark and light theme palettes.
 
 ### 2026-12-31 — fix(build): frozen-exe post-build gate no longer hangs on the test suite
