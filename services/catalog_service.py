@@ -2116,6 +2116,7 @@ search.addEventListener('input',apply);
   --bg:#080b12;--bg-2:#0c111b;--panel:#111827;--raised:#172032;--line:#202b3f;--line-soft:#18202f;
   --text:#e9eef7;--muted:#a5b4cb;--dim:#7b8ba4;--accent:#5aa9ff;--accent-ink:#04101f;--accent-2:#8b6cff;
   --good:#54e0a4;--warn:#ffc078;--chip:#172033;--shadow:0 18px 42px rgba(0,0,0,.55);--scrim:rgba(8,11,18,.72);
+  --rim:#5aa9ff;--art:#5aa9ff;--steam:#1b2838;
   /* Base surfaces are spelled out as literal rgba rather than color-mix() on purpose: color-mix() only exists
      in Chromium 111+, and a single dropped background declaration would leave the dark theme on the browser's
      default white page behind near-white text, and background-clip:text on transparent type would make the
@@ -2128,6 +2129,7 @@ search.addEventListener('input',apply);
   --bg:#eef1f7;--bg-2:#f6f8fc;--panel:#ffffff;--raised:#ffffff;--line:#dbe2ee;--line-soft:#e8edf6;
   --text:#10151f;--muted:#4c5a70;--dim:#5f6b80;--accent:#1560d0;--accent-ink:#ffffff;--accent-2:#5a3fd6;
   --good:#0b7a51;--warn:#a85f1f;--chip:#eef1f7;--shadow:0 14px 34px rgba(20,32,56,.14);--scrim:rgba(255,255,255,.78);
+  --rim:#1560d0;--art:#1560d0;--steam:#1b2838;
   --glow-1:rgba(21,96,208,.12);--glow-2:rgba(90,63,214,.10);--bar:rgba(246,248,252,.88);
   --wash:rgba(246,248,252,.7);--accent-soft:rgba(21,96,208,.12);--accent-line:rgba(21,96,208,.4);--accent-glow:rgba(21,96,208,.2);
   --title-fade:#5c78a8;}

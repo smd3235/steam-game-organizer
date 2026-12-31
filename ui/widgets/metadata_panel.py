@@ -25,8 +25,9 @@ class MetadataPanel(QFrame):
         self._layout = layout
 
     def show(self, a, copies=None):
-        for w in [c for c in self.children() if isinstance(c, QFrame)]:
-            w.deleteLater()
+        for w in list(self.children()):
+            if isinstance(w, (QFrame, QLabel)):
+                w.deleteLater()
         s = a.steam
 
         title = QLabel("STEAM DETAILS", self)

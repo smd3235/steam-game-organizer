@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import logging
-from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QLineEdit, QComboBox, QMessageBox, QScrollArea, QVBoxLayout
+from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QLineEdit, QComboBox, QMessageBox, QScrollArea, QVBoxLayout, QWidget
 
 from .theme import load_ui, find_child, BG, PANEL, PANEL2, PANEL3, TEXT, MUTED, ACCENT_HI, ACCENT_HOVER, ENTRY_BG, BORDER, GREEN, ORANGE, human_size, QFrame as _QFrame, QLabel as _QLabel, QPushButton as _QPushButton, QLineEdit as _QLineEdit, QComboBox as _QComboBox, QScrollArea as _QScrollArea  # noqa: F401
 from .custom_theme import panel, tooltip  # noqa: F401
@@ -88,9 +88,14 @@ class ReviewView(QFrame):
         # Right: scrollable detail area (defined in .ui as detailScroll)
         self.detail_scroll = find_child(self._screen,QScrollArea, "detailScroll", logger=self.logger)
         # The detailScroll's child widget holds the detail panels; find it and replace its placeholders
-        detail_contents = self.detail_scroll.widget()
-        self.detail_frame = detail_contents  # reuse the .ui contents widget
+        detail_contents = self.detail_scroll.widget() if self.detail_scroll is not None else None
+        if detail_contents is None:
+            detail_contents = QWidget(self._screen)
+            self.detail_scroll.setWidget(detail_contents)
+        self.detail_frame = detail_contents
         self.detail_frame_layout = self.detail_frame.layout()
+        if self.detail_frame_layout is None:
+            self.detail_frame_layout = QVBoxLayout(self.detail_frame)
 
         # Widget panels: Python instances replace the .ui placeholders
         artwork_placeholder = find_child(self.detail_frame,QFrame, "artworkPanelPlaceholder", logger=self.logger)

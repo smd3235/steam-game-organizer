@@ -125,9 +125,13 @@ class GameCard(QFrame):
             self.badge.setStyleSheet(
                 f"background-color: {colors[self._pulse_state['i']]}; color: white; "
                 f"border-radius: 4px; padding: 2px 6px; font-weight: bold; font-size: 11px;")
-            self._pulse_timer = QTimer.singleShot(800, self._pulse_step)
         except RuntimeError:
             self._pulse_state["run"] = False
+            return
+        if self._pulse_timer is None:
+            self._pulse_timer = QTimer(self)
+            self._pulse_timer.timeout.connect(self._pulse_step)
+        self._pulse_timer.start(800)
 
     def _stop_badge_pulse(self):
         """Stop the badge breathing animation if it is running."""

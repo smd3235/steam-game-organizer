@@ -23,6 +23,18 @@ Each entry starts with a type prefix:
 
 ## Unreleased
 
+### 2026-12-31 — fix(ui): ten Qt/view bug fixes across scan, review, organize, artwork, batch-extract
+- `ui/main_window.py:_tick()`: Kill the previous timer before `startTimer(500)` so timer IDs no longer leak and `_tick` doesn't run more often than intended.
+- `ui/organize_view.py`: Iterate over `list(self.timeline.states.items())` so `done(k)`/`fail(k)` mutating the dict mid-loop no longer raises "dictionary changed size during iteration".
+- `ui/review_view.py`: None-guard `detail_scroll.widget()` and `detail_frame.layout()`, creating a `QWidget` + `QVBoxLayout` when missing instead of raising `AttributeError`.
+- `ui/scan_view.py`: Removed the unreachable shadowed `scanning()` method (bool attr `self.scanning` hides it); fixed `QTimer.singleShot(0, self, _post)` → `QTimer.singleShot(0, _post)` (PySide6 takes `(msec, slot)`, not a receiver).
+- `ui/widgets/artwork_panel.py`: Added `path and` guards so `None` candidate paths don't raise `AttributeError`; `resizeEvent` crop now converts to RGBA and uses `_set_pixmap_from_bytes` instead of the removed `_set_pixmap_from_pil`.
+- `ui/widgets/game_card.py`: Badge pulse now uses a repeating `QTimer` instead of one-shot `QTimer.singleShot`, so the breathing animation continues.
+- `ui/widgets/game_list.py`: `set_filter(text)` defaults `filter_mode` to `"All"` when `mode is None`, preventing `AttributeError`.
+- `ui/widgets/metadata_panel.py`: Iterate over `list(self.children())` copy so `deleteLater()` removing children mid-loop no longer raises; also clears `QLabel` children.
+- `ui/batch_extract_window.py:_on_progress()`: Handle `stage == "finished"` so batch completion is re-posted to the Qt thread.
+- `services/catalog_service.py:_css()`: Added missing `--rim`, `--art`, `--steam` CSS variables to both dark and light theme palettes.
+
 ### 2026-12-30 — feat(html): cleaner launcher mode — proper toggle, no checkbox clutter
 - `services/catalog_service.py:_render_installed()`: Removed the featured hero banner — launcher mode now shows a clean grid of installed games only. Clicking "Launcher" in the toolbar hides categories, search, path boxes, and batch buttons, leaving just the Installed games grid with large cards.
 - `services/catalog_service.py:_script()`: Checkboxes are hidden by default again — only shown when the user clicks "Select games" (multi-select mode). Card-click-to-toggle only works in multi-select mode. Normal browsing is unaffected.

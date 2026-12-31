@@ -196,7 +196,7 @@ class OrganizeView(QFrame):
         if key and key in self.timeline.states:
             if self.timeline.states.get(key) != "active":
                 # Mark any previously active phase as done before starting the new one.
-                for k, v in self.timeline.states.items():
+                for k, v in list(self.timeline.states.items()):
                     if v == "active":
                         self.timeline.done(k)
             self.timeline.start(key)
@@ -206,7 +206,7 @@ class OrganizeView(QFrame):
         if stage == "failed":
             # The stage that died is marked failed; earlier stages are done, later ones pending.
             # Find the currently active phase and fail it.
-            for k, v in self.timeline.states.items():
+            for k, v in list(self.timeline.states.items()):
                 if v == "active":
                     self.timeline.fail(k)
                     break

@@ -307,8 +307,9 @@ class ScanView(QFrame):
         self.activity.clear()
         self.activity.setReadOnly(True)
 
-    def scanning(self):
-        return self._scan_state == "scanning"
+    # Removed the shadowed scanning() method: self.scanning is a bool attribute set in
+    # begin_scan(); keeping a method with the same name made it unreachable. Callers that
+    # need the scan state should read self._scan_state == "scanning" instead.
 
     def set_library(self, path):
         self.library_root = path
@@ -363,7 +364,7 @@ class ScanView(QFrame):
                     pass
 
             try:
-                QTimer.singleShot(0, self, _post)
+                QTimer.singleShot(0, _post)
             except RuntimeError:
                 pass
 

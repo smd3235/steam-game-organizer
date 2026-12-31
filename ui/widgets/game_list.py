@@ -104,7 +104,7 @@ class GameList(QFrame):
 
     def set_filter(self, text, mode=None):
         self.query_text = text
-        self.filter_mode = text if mode is None else mode
+        self.filter_mode = getattr(self, "filter_mode", "All") if mode is None else mode
         self.apply_filter(reset=True)
 
     def select_archive(self, a):

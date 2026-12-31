@@ -199,7 +199,9 @@ class BatchExtractWindow(QDialog):
 
     def _on_progress(self, stage, item, detail=""):
         """Progress callback from BatchExtractJob (runs on the worker thread). Re-post to the Qt thread."""
-        if item is not None:
+        if stage == "finished":
+            self.queue.put(("finished", None))
+        elif item is not None:
             self.queue.put(("progress", item))
 
     def _tick(self):

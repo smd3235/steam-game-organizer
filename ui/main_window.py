@@ -116,6 +116,11 @@ class MainWindow(QMainWindow):
             self.runtime.setText(f"RUNNING  •  {e // 60:02d}:{e % 60:02d}")
             if self.current == "scan":
                 self.views["scan"].set_elapsed(f"{e // 60:02d}:{e % 60:02d}")
+        if self.timer_id:
+            try:
+                self.killTimer(self.timer_id)
+            except RuntimeError:
+                pass
         self.timer_id = self.startTimer(500)
 
     def build(self):

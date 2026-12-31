@@ -188,7 +188,7 @@ class ArtworkPanel(QFrame):
         ordered_assets = sorted(asset_paths.items(), key=lambda item: asset_priority(item[0]))
         candidates.extend(path for name, path in ordered_assets if path not in candidates)
         banner_candidates = [path for path in candidates if path and path.exists() and not self._is_portrait(path)]
-        portrait_candidates = [path for path in candidates if path.exists() and self._is_portrait(path)]
+        portrait_candidates = [path for path in candidates if path and path.exists() and self._is_portrait(path)]
         candidates = banner_candidates or portrait_candidates or [path for path in candidates if path.exists()]
         if not candidates:
             self.label.setPixmap(QPixmap())
@@ -252,8 +252,10 @@ class ArtworkPanel(QFrame):
             img = self._pil_img.resize((new_w, new_h), Image.BICUBIC)
             left = (new_w - tw) // 2
             top = (new_h - th) // 2
-            img = img.crop((left, top, left + tw, top + th))
-            self._set_pixmap_from_pil(img)
+            cropped = img.crop((left, top, left + tw, top + th))
+            cropped = cropped.convert("RGBA")
+            raw = cropped.tobytes("raw", "RGBA")
+            self._set_pixmap_from_bytes(raw, cropped.width, cropped.height)
 
     def _why(self, candidates):
         """Name the reason the picture is missing, rather than a flat refusal.
